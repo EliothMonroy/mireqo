@@ -62,7 +62,9 @@ test('partial failure keeps successful section visible with scoped retry; empty 
     nextCursor: null,
   }));
   fireEvent.press(view.getByRole('button', { name: 'Retry music' }));
-  await waitFor(() => expect(view.queryByText('Music')).toBeNull());
+  // Compare a boolean: a failed toBeNull() prints the whole element tree on every
+  // retry, which can use up the wait on a slow machine.
+  await waitFor(() => expect(view.queryByText('Music') === null).toBe(true));
   expect(view.getByText('Free concert')).toBeTruthy();
   expect(view.queryByRole('button', { name: 'See all music' })).toBeNull();
   view.unmount();
