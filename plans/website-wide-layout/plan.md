@@ -19,8 +19,8 @@ The website brief caps content near 1120px and screenshots near 220–300px. Tha
 
 ## Acceptance
 
-| ID | Outcome |
-| --- | --- |
+| ID   | Outcome                                                                                                                                                        |
+| ---- | -------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | AC01 | At 1920px and wider, the content column is wider than 1120px and each screenshot is wider than 300px, still capped so the row does not span the full viewport. |
-| AC02 | 320px and 390px keep the snap strip. 768px keeps a 3-up grid inside the 1120px cap. No page overflow. |
-| AC03 | Copy, screenshot aspect ratio, and relative assets stay unchanged. |
+| AC02 | 320px and 390px keep the snap strip. 768px keeps a 3-up grid inside the 1120px cap. No page overflow.                                                          |
+| AC03 | Copy, screenshot aspect ratio, and relative assets stay unchanged.                                                                                             |

@@ -10,12 +10,12 @@ Code state: uncommitted HTML/CSS/test changes in `apps/website/` plus these plan
 - `mise exec -- node --test apps/website/test/page.test.mjs` — 8 passed
 - Local preview `http://127.0.0.1:4290/` with CDP viewports:
 
-| Viewport | Result |
-| --- | --- |
+| Viewport | Result                                                                                                                                                     |
+| -------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | 1440×900 | Intro is two columns (352px copy, 728px previews). Cards 232×232×232 with 16px gaps, start-aligned. No document overflow. Features `#app` still reachable. |
-| 768×1024 | Hero stacked above a 3-up grid. Cards ~227px, ~20px gaps, `justify-content: start`. Swipe hint hidden. No overflow. |
-| 390×844 | Snap strip (`flex`, `scroll-snap-type: x mandatory`). Swipe hint visible. No document overflow. |
-| 320×568 | Same snap strip. Cards overflow only inside the strip. No document overflow. |
+| 768×1024 | Hero stacked above a 3-up grid. Cards ~227px, ~20px gaps, `justify-content: start`. Swipe hint hidden. No overflow.                                        |
+| 390×844  | Snap strip (`flex`, `scroll-snap-type: x mandatory`). Swipe hint visible. No document overflow.                                                            |
+| 320×568  | Same snap strip. Cards overflow only inside the strip. No document overflow.                                                                               |
 
 ## Acceptance
 

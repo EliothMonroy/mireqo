@@ -62,6 +62,8 @@ Run commands through `mise exec --`, for example `mise exec -- pnpm run check`.
 | `pnpm run check`                  | Lint, typecheck, format check, then tests; stops on failure                                                |
 | `pnpm run website`                | Serve the static product page from `apps/website/public` on 127.0.0.1:4173                                 |
 
+GitHub Actions runs the full `check` on every pull request and push to `main` through `.github/workflows/check.yml`, installing only Node and pnpm from the repository pins with the mise release above; database integration tests and native builds are not part of that job.
+
 `check` needs no simulator. Passing it does not prove native compilation or launch. Doctor never installs, repairs, regenerates, or changes shell configuration. It checks basic executable/SDK prerequisites, not Xcode Platform Support registration, every native build failure, or device availability. An iOS basic-prerequisite pass still requires the manual Platform Support check above.
 
 Native commands forward arguments to Expo, for example:

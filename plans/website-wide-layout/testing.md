@@ -10,12 +10,12 @@ Code state: uncommitted CSS and page-test changes, plus these plan records.
 - `mise exec -- node --test apps/website/test/page.test.mjs` — 8 passed
 - Local preview `http://127.0.0.1:4292/`
 
-| Viewport | Result |
-| --- | --- |
+| Viewport  | Result                                                                                                                 |
+| --------- | ---------------------------------------------------------------------------------------------------------------------- |
 | 2560×1200 | Content column 1800px, side margin 380px. Screenshots 416px. Hero and feature heading share the top. No page overflow. |
-| 1920×1080 | Content column 1800px, side margin 60px. Screenshots 416px with 28px gaps. No page overflow. |
-| 768×1024 | Stacked intro. 3-up grid, cards 227px, inside a 720px column. Swipe hint hidden. No overflow. |
-| 390×844 | Snap strip. Swipe hint visible. Document scroll width equals the viewport. |
+| 1920×1080 | Content column 1800px, side margin 60px. Screenshots 416px with 28px gaps. No page overflow.                           |
+| 768×1024  | Stacked intro. 3-up grid, cards 227px, inside a 720px column. Swipe hint hidden. No overflow.                          |
+| 390×844   | Snap strip. Swipe hint visible. Document scroll width equals the viewport.                                             |
 
 ## Acceptance
 

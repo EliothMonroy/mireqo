@@ -10,12 +10,12 @@ Code state: uncommitted HTML, CSS, and page-test changes, plus these plan record
 - `mise exec -- node --test apps/website/test/page.test.mjs` — 8 passed
 - Local preview `http://127.0.0.1:4294/`
 
-| Viewport | Result |
-| --- | --- |
+| Viewport  | Result                                                                                                                                    |
+| --------- | ----------------------------------------------------------------------------------------------------------------------------------------- |
 | 3440×1440 | Header spans the window. Intro is a centered 1248px column. Headline is centered. Screenshots are 384px with 40px gaps. No page overflow. |
-| 1280×800 | Intro 1201px. Screenshots 384px. No page overflow. |
-| 768×1024 | Stacked intro and a 3-up grid. Cards 222px. Swipe hint hidden. No page overflow. |
-| 390×844 | Snap strip. Swipe hint visible. Document scroll width equals the viewport. |
+| 1280×800  | Intro 1201px. Screenshots 384px. No page overflow.                                                                                        |
+| 768×1024  | Stacked intro and a 3-up grid. Cards 222px. Swipe hint hidden. No page overflow.                                                          |
+| 390×844   | Snap strip. Swipe hint visible. Document scroll width equals the viewport.                                                                |
 
 ## Acceptance
 

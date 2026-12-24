@@ -15,8 +15,8 @@ On large screens, stop pinning a short side-by-side cluster to the top of the wi
 
 ## Acceptance
 
-| ID | Outcome |
-| --- | --- |
-| AC01 | At 1920px and wider, the headline and screenshots share one content width. The hero is not a narrow column beside the phones. |
+| ID   | Outcome                                                                                                                                    |
+| ---- | ------------------------------------------------------------------------------------------------------------------------------------------ |
+| AC01 | At 1920px and wider, the headline and screenshots share one content width. The hero is not a narrow column beside the phones.              |
 | AC02 | When the page is shorter than the viewport, the header stays at the top, the footer at the bottom, and the main content sits between them. |
-| AC03 | 390px keeps the snap strip. 768px keeps a stacked 3-up grid. No page overflow. Copy and screenshot aspect ratio stay unchanged. |
+| AC03 | 390px keeps the snap strip. 768px keeps a stacked 3-up grid. No page overflow. Copy and screenshot aspect ratio stay unchanged.            |

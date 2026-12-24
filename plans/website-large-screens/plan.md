@@ -15,8 +15,8 @@ Keep the mobile-first page, but make wide viewports feel composed: the hero shou
 
 ## Acceptance
 
-| ID | Outcome |
-| --- | --- |
+| ID   | Outcome                                                                                                                                  |
+| ---- | ---------------------------------------------------------------------------------------------------------------------------------------- |
 | AC01 | At 1440px, hero and three previews share the first screen as one intro group; cards are not spaced to the content edges with large gaps. |
-| AC02 | 320/390 still use the snap strip; 768 still uses a 3-up grid. No page overflow. |
-| AC03 | Screenshot proportions, 1120px cap, relative assets, and copy/claim boundaries unchanged. |
+| AC02 | 320/390 still use the snap strip; 768 still uses a 3-up grid. No page overflow.                                                          |
+| AC03 | Screenshot proportions, 1120px cap, relative assets, and copy/claim boundaries unchanged.                                                |
