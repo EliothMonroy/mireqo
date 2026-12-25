@@ -15,12 +15,12 @@ import { formatReferenceDate } from '../../domain/event-format';
 import { Action } from '../../ui/Action';
 import { useTheme } from '../../ui/theme';
 import {
-  Card,
-  Loading,
   EventCardPlaceholders,
-  Notice,
-  discoveryStyles as styles,
-} from './DiscoveryParts';
+  EventListFooter,
+  EventListNotices,
+} from '../../ui/ListStates';
+import { screenStyles as styles } from '../../ui/screen-styles';
+import { Card } from './DiscoveryParts';
 export function EventListScreen({
   initialScope,
   onBack,
@@ -98,36 +98,20 @@ export function EventListScreen({
                 ? ` Sample catalog: ${formatReferenceDate(first.demo.referenceDate)}.`
                 : ''}
             </Text>
-            {offline && (
-              <Notice message="You’re offline. Showing events loaded earlier in this session, when available." />
-            )}
-            {result.stale && (
-              <Notice message="Updating results. Showing the previous browsing snapshot until fresh results arrive." />
-            )}
-            {refreshError && (
-              <Notice
-                message={`Showing previously loaded events. ${refreshError}`}
-                label="Retry refresh"
-                onPress={() => {
-                  void refresh();
-                }}
-              />
-            )}
-            {result.message && !result.isFetchNextPageError && (
-              <Notice
-                message={`${result.items.length ? 'Showing previously loaded events. ' : ''}${result.message}`}
-                label={result.restart ? 'Restart list' : 'Try again'}
-                onPress={
-                  result.restart
-                    ? () => {
-                        void refresh();
-                      }
-                    : () => {
-                        void result.refetch();
-                      }
-                }
-              />
-            )}
+            <EventListNotices
+              offline={offline}
+              stale={result.stale}
+              refreshError={refreshError}
+              message={result.isFetchNextPageError ? null : result.message}
+              restart={result.restart}
+              hasItems={result.items.length > 0}
+              onRefresh={() => {
+                void refresh();
+              }}
+              onRetry={() => {
+                void result.refetch();
+              }}
+            />
           </View>
         }
         ListEmptyComponent={
@@ -148,45 +132,20 @@ export function EventListScreen({
           ) : null
         }
         ListFooterComponent={
-          <View style={styles.footer}>
-            {result.isFetchingNextPage ? (
-              <Loading label="Loading more events" />
-            ) : result.isFetchNextPageError ? (
-              <Notice
-                message={result.message!}
-                label={result.restart ? 'Restart list' : 'Retry loading more'}
-                onPress={
-                  result.restart
-                    ? () => {
-                        void refresh();
-                      }
-                    : () => {
-                        void result.fetchNextPage();
-                      }
-                }
-              />
-            ) : result.hasNextPage && !result.stale ? (
-              <Action
-                label="Load more events"
-                onPress={() => {
-                  if (!result.isFetching) void result.fetchNextPage();
-                }}
-              />
-            ) : result.items.length > 0 && !result.stale ? (
-              <Text style={[styles.copy, { color: theme.muted }]}>
-                You’ve explored this selection.
-              </Text>
-            ) : null}
-            {result.items.length > 0 && (
-              <Action
-                secondary
-                label="Refresh events"
-                onPress={() => {
-                  void refresh();
-                }}
-              />
-            )}
-          </View>
+          <EventListFooter
+            loadingMore={result.isFetchingNextPage}
+            moreError={result.isFetchNextPageError ? result.message : null}
+            restart={result.restart}
+            stale={result.stale}
+            hasNextPage={result.hasNextPage}
+            hasItems={result.items.length > 0}
+            onLoadMore={() => {
+              if (!result.isFetching) void result.fetchNextPage();
+            }}
+            onRefresh={() => {
+              void refresh();
+            }}
+          />
         }
       />
     </SafeAreaView>

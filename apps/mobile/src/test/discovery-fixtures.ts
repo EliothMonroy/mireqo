@@ -1,9 +1,12 @@
-import type {
-  Area,
-  DiscoveryContextResponse,
-  DiscoveryEventsResponse,
+import {
+  searchCriteria,
+  type Area,
+  type DiscoveryContextResponse,
+  type DiscoveryEventsResponse,
+  type SearchEventsResponse,
 } from '@mireqo/contracts';
 import type { DiscoveryScope } from '../data/discovery-catalog';
+import type { SearchScope } from '../data/search-catalog';
 export const areas: Area[] = ['coacalco', 'tultitlan'].map((id) => ({
   id,
   name: id,
@@ -55,5 +58,26 @@ export function page(
       },
     ],
     nextCursor,
+  };
+}
+export function searchPage(
+  scope: SearchScope,
+  ids: string[] = ['one'],
+  nextCursor: string | null = null,
+  total = ids.length,
+): SearchEventsResponse {
+  const base = page({
+    areaId: scope.areaId,
+    context: scope.context,
+    date: 'default',
+  });
+  return {
+    area: base.area,
+    context: base.context,
+    demo: base.demo,
+    items: ids.map((id) => ({ ...base.items[0]!, id, title: id })),
+    nextCursor,
+    total,
+    query: searchCriteria(scope.search),
   };
 }

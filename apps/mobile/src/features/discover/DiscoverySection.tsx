@@ -3,12 +3,9 @@ import type { DiscoveryScope } from '../../data/discovery-catalog';
 import { useDiscoveryPreview } from '../../data/discovery-results';
 import { Action } from '../../ui/Action';
 import { useTheme } from '../../ui/theme';
-import {
-  Card,
-  EventCardPlaceholders,
-  Notice,
-  discoveryStyles as styles,
-} from './DiscoveryParts';
+import { EventCardPlaceholders, Notice } from '../../ui/ListStates';
+import { screenStyles as styles } from '../../ui/screen-styles';
+import { Card } from './DiscoveryParts';
 export function DiscoverySection({
   scope,
   title,
