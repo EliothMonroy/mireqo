@@ -11,13 +11,18 @@ import { useSearchList } from '../../data/search-results';
 import { scopeTitle } from '../../domain/discovery-filters';
 import { formatReferenceDate } from '../../domain/event-format';
 import { listFilters, listRequest } from '../../domain/list-filters';
-import { countFilters, defaultFilters } from '../../domain/search-filters';
+import {
+  countFilters,
+  defaultFilters,
+  filtersInEffect,
+} from '../../domain/search-filters';
 import { Action } from '../../ui/Action';
 import { chipStyles } from '../../ui/Chip';
 import {
   FilterButton,
   FilterChips,
   FilterModal,
+  PassedDateNotice,
   useFilterSheet,
 } from '../../ui/FilterControls';
 import { useTheme } from '../../ui/theme';
@@ -27,6 +32,8 @@ import {
   EventListNotices,
 } from '../../ui/ListStates';
 import { screenStyles as styles } from '../../ui/screen-styles';
+import { useHeaderInView } from '../../ui/useHeaderInView';
+import { usePullRefresh } from '../../ui/usePullRefresh';
 import { Card } from './DiscoveryParts';
 export function EventListScreen({
   initialScope,
@@ -38,12 +45,19 @@ export function EventListScreen({
   const session = useDiscoverySession();
   const [scope, setScope] = useState(initialScope);
   const renewal = useDiscoveryRefresh(scope.areaId);
-  const refreshing = renewal.refreshing;
   const refreshError = renewal.error;
   // Filters belong to this list: they last until it is left.
   const [list] = useState(() => listFilters(initialScope));
-  const [filters, setFilters] = useState(list.initial);
+  const [chosen, setFilters] = useState(list.initial);
   const sheet = useFilterSheet();
+  // The day of this list's context. It changes only together with it, so the
+  // list keeps its day while the session is on another area.
+  const [day, setDay] = useState(
+    session.context?.area.id === initialScope.areaId
+      ? session.context.context.localDate
+      : undefined,
+  );
+  const filters = filtersInEffect(chosen, day);
   const result = useSearchList(
     scope.areaId,
     scope.context,
@@ -57,29 +71,33 @@ export function EventListScreen({
       token &&
       token !== previousSessionToken.current &&
       session.context?.area.id === initialScope.areaId
-    )
+    ) {
       setScope((current) => ({ ...current, context: token }));
+      setDay(session.context.context.localDate);
+    }
     previousSessionToken.current = token;
   }, [session.context, initialScope.areaId]);
   const theme = useTheme();
   const offline = useIsOffline();
   const first = result.first;
   // The browsing date stays known while a changed filter loads.
-  const today =
-    session.context?.area.id === scope.areaId
-      ? session.context.context.localDate
-      : first?.context.localDate;
+  const today = day ?? first?.context.localDate;
   const filtered = countFilters(filters) > 0;
   async function refresh() {
     const next = await renewal.refresh();
-    if (next)
+    if (next) {
       setScope((current) => ({ ...current, context: next.context.token }));
+      setDay(next.context.localDate);
+    }
   }
+  const pull = usePullRefresh(refresh);
+  const headerView = useHeaderInView();
   return (
     <SafeAreaView
       style={[styles.screen, { backgroundColor: theme.background }]}
     >
       <FlatList
+        onScroll={headerView.onScroll}
         data={result.items}
         keyExtractor={(event) => event.id}
         contentContainerStyle={styles.content}
@@ -88,17 +106,15 @@ export function EventListScreen({
         )}
         refreshControl={
           <RefreshControl
-            refreshing={refreshing || result.isPlaceholderData}
-            onRefresh={() => {
-              void refresh();
-            }}
+            refreshing={pull.refreshing}
+            onRefresh={pull.onRefresh}
             tintColor={theme.accent}
             colors={[theme.accent]}
           />
         }
         ListHeaderComponentStyle={styles.listHeader}
         ListHeaderComponent={
-          <View style={styles.gap}>
+          <View style={styles.gap} onLayout={headerView.onLayout}>
             <Action secondary label="Back to Discover" onPress={onBack} />
             <Text
               accessibilityRole="header"
@@ -130,6 +146,7 @@ export function EventListScreen({
               today={today}
               onChange={setFilters}
             />
+            <PassedDateNotice chosen={chosen} inEffect={filters} />
             {first && (
               <Text
                 accessibilityRole="header"
@@ -140,6 +157,7 @@ export function EventListScreen({
               </Text>
             )}
             <EventListNotices
+              inView={headerView.inView}
               offline={offline}
               stale={result.stale}
               refreshError={refreshError}

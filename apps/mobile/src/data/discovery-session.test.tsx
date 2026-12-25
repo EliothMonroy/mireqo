@@ -79,7 +79,9 @@ test('failed clock refresh preserves previous context with explicit error and re
   jest
     .mocked(getDiscoveryContext)
     .mockRejectedValueOnce(new Error('API unavailable'));
-  act(() => view.result.current.refresh());
+  act(() => {
+    void view.result.current.refresh();
+  });
   await waitFor(() =>
     expect(view.result.current.contextError).toBe('API unavailable'),
   );
@@ -87,10 +89,39 @@ test('failed clock refresh preserves previous context with explicit error and re
   jest
     .mocked(getDiscoveryContext)
     .mockResolvedValueOnce(context('coacalco', 'fresh'));
-  act(() => view.result.current.refresh());
+  act(() => {
+    void view.result.current.refresh();
+  });
   await waitFor(() =>
     expect(view.result.current.context?.context.token).toBe('fresh'),
   );
+  view.unmount();
+  view.client.clear();
+});
+test('a refresh during a renewal ends when that renewal does', async () => {
+  const view = await setup();
+  await waitFor(() => expect(view.result.current.context).toBeDefined());
+  let resolve!: (value: DiscoveryContextResponse) => void;
+  jest.mocked(getDiscoveryContext).mockImplementationOnce(
+    () =>
+      new Promise((done) => {
+        resolve = done;
+      }),
+  );
+  const calls = jest.mocked(getDiscoveryContext).mock.calls.length;
+  let ended = false;
+  await act(async () => {
+    void view.result.current.refresh();
+  });
+  await act(async () => {
+    void view.result.current.refresh().then(() => {
+      ended = true;
+    });
+  });
+  expect(ended).toBe(false);
+  await act(async () => resolve(context('coacalco', 'fresh')));
+  expect(ended).toBe(true);
+  expect(getDiscoveryContext).toHaveBeenCalledTimes(calls + 1);
   view.unmount();
   view.client.clear();
 });

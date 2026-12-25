@@ -81,3 +81,18 @@ export function searchPage(
     query: searchCriteria(scope.search),
   };
 }
+// A catalog of `total` events, paged the way the API pages them.
+export function pagedSearch(total: number) {
+  return async (scope: SearchScope, cursor: string | null, limit: number) => {
+    const start = Number(cursor ?? 0);
+    const end = Math.min(start + limit, total);
+    return searchPage(
+      scope,
+      numbered(end).slice(start),
+      end < total ? String(end) : null,
+      total,
+    );
+  };
+}
+export const numbered = (count: number) =>
+  Array.from({ length: count }, (_, index) => `event-${index + 1}`);

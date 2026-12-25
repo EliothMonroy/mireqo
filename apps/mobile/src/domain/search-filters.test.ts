@@ -4,6 +4,7 @@ import {
   countFilters,
   defaultFilters,
   filterChips,
+  filtersInEffect,
   isCompleteFilters,
   removeRecentSearch,
   searchRequest,
@@ -69,4 +70,22 @@ test('suggestions match recents and categories, and show every recent when empty
   ]);
   expect(searchSuggestions(recent, '!!').recent).toEqual([]);
   expect(normalizeSearchText('Música')).toBe('musica');
+});
+
+test('passed days of a custom date are not in effect', () => {
+  // `combined` runs from 2026-12-30 to 2027-01-02.
+  expect(filtersInEffect(combined, '2026-12-30')).toBe(combined);
+  expect(filtersInEffect(combined, '2027-01-01')).toEqual({
+    ...combined,
+    range: { from: '2027-01-01', to: '2027-01-02' },
+  });
+  expect(filtersInEffect(combined, '2027-01-03')).toEqual({
+    ...combined,
+    date: 'any',
+    range: null,
+  });
+  // The area's day is not known yet.
+  expect(filtersInEffect(combined, undefined)).toBe(combined);
+  const named: SearchFilters = { ...defaultFilters, date: 'weekend' };
+  expect(filtersInEffect(named, '2027-01-03')).toBe(named);
 });

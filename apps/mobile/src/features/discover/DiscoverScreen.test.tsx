@@ -1,4 +1,5 @@
-import { fireEvent, render } from '@testing-library/react-native';
+import { act, fireEvent, render } from '@testing-library/react-native';
+import { RefreshControl } from 'react-native';
 import type { DiscoverySession } from '../../data/discovery-session';
 import { context } from '../../test/discovery-fixtures';
 import { DiscoverScreen } from './DiscoverScreen';
@@ -23,7 +24,6 @@ const data: DiscoverySession = {
   context: context(),
   contextError: null,
   contextLoading: false,
-  refreshing: false,
   refresh: jest.fn(),
   isOffline: false,
 };
@@ -112,4 +112,30 @@ test('initial context loading preserves event-card structure and announces one b
     }),
   ).toHaveLength(2);
   expect(view.queryByText(/No events match/)).toBeNull();
+});
+test('the spinner shows for a pull only, until the refresh succeeds or fails', async () => {
+  let finish!: () => void;
+  let fail!: (error: Error) => void;
+  const refresh = jest.fn(
+    () =>
+      new Promise<void>((resolve, reject) => {
+        finish = resolve;
+        fail = reject;
+      }),
+  );
+  const view = render(
+    <DiscoverScreen
+      data={{ ...data, refresh }}
+      onChangeArea={jest.fn()}
+      onOpen={jest.fn()}
+    />,
+  );
+  const control = () => view.UNSAFE_getByType(RefreshControl).props;
+  expect(control().refreshing).toBe(false);
+  for (const end of [() => finish(), () => fail(new Error('Catalog down'))]) {
+    act(() => control().onRefresh());
+    expect(control().refreshing).toBe(true);
+    await act(async () => end());
+    expect(control().refreshing).toBe(false);
+  }
 });

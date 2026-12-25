@@ -5,7 +5,7 @@ import {
   type SearchPrice,
   type SearchTime,
 } from '@mireqo/contracts';
-import type { DateRange } from './calendar';
+import { remainingRange, type DateRange } from './calendar';
 import { categories } from './discovery-filters';
 
 export interface SearchFilters {
@@ -46,6 +46,19 @@ export const searchTimes: { id: SearchTime; label: string }[] = [
 ];
 export function isCompleteFilters(filters: SearchFilters): boolean {
   return filters.date !== 'custom' || filters.range !== null;
+}
+// The filters that apply on `today`: passed days of a custom date are dropped,
+// and a date with no day left is removed.
+export function filtersInEffect(
+  filters: SearchFilters,
+  today: string | undefined,
+): SearchFilters {
+  if (!today || !filters.range) return filters;
+  const range = remainingRange(filters.range, today);
+  if (range === filters.range) return filters;
+  return range
+    ? { ...filters, range }
+    : { ...filters, date: 'any', range: null };
 }
 export function toggleCategory(
   filters: SearchFilters,

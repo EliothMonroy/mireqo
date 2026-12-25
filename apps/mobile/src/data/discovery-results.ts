@@ -49,11 +49,8 @@ function matchesScope(page: DiscoveryEventsResponse, scope: DiscoveryScope) {
 
 export function useDiscoveryRefresh(areaId: string) {
   const client = useQueryClient();
-  const [refreshing, setRefreshing] = useState(false);
   const [error, setError] = useState<string | null>(null);
   async function refresh() {
-    if (refreshing) return null;
-    setRefreshing(true);
     setError(null);
     try {
       // Use the shared query so overlapping foreground/manual renewals are
@@ -67,9 +64,7 @@ export function useDiscoveryRefresh(areaId: string) {
     } catch (failure) {
       setError(discoveryError(failure));
       return null;
-    } finally {
-      setRefreshing(false);
     }
   }
-  return { refreshing, error, refresh };
+  return { error, refresh };
 }

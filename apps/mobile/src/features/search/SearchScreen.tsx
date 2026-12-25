@@ -23,11 +23,13 @@ import { useDiscoveryRefresh } from '../../data/discovery-results';
 import type { DiscoverySession } from '../../data/discovery-session';
 import { useEventCard } from '../../data/event-card';
 import { useRecentSearches } from '../../data/recent-searches-context';
+import { useRetainedData } from '../../data/retained-data';
 import { useSearchList } from '../../data/search-results';
 import { formatReferenceDate } from '../../domain/event-format';
 import {
   countFilters,
   defaultFilters,
+  filtersInEffect,
   searchRequest,
   toggleCategory,
   type SearchFilters,
@@ -39,6 +41,7 @@ import {
   FilterButton,
   FilterChips,
   FilterModal,
+  PassedDateNotice,
   useFilterSheet,
 } from '../../ui/FilterControls';
 import {
@@ -49,6 +52,8 @@ import {
 } from '../../ui/ListStates';
 import { screenStyles } from '../../ui/screen-styles';
 import { useTheme } from '../../ui/theme';
+import { useHeaderInView } from '../../ui/useHeaderInView';
+import { usePullRefresh } from '../../ui/usePullRefresh';
 import { SearchStart, Suggestions } from './SearchParts';
 
 function ResultCard({
@@ -86,15 +91,18 @@ export function SearchScreen({
 }) {
   const theme = useTheme();
   const input = useRef<TextInput>(null);
+  const list = useRef<FlatList>(null);
   const [text, setText] = useState('');
   const [query, setQuery] = useState<string | null>(null);
-  const [filters, setFilters] = useState<SearchFilters>(defaultFilters);
+  const [chosen, setFilters] = useState<SearchFilters>(defaultFilters);
   const [focused, setFocused] = useState(false);
   const [invalid, setInvalid] = useState(false);
   const sheet = useFilterSheet();
   const recents = useRecentSearches();
   const area = data.selectedArea;
-  const today = data.context?.context.localDate;
+  // The last known day stays while another area loads or fails.
+  const today = useRetainedData(data.context?.context.localDate, 'today');
+  const filters = filtersInEffect(chosen, today);
   const filterCount = countFilters(filters);
   const active = query !== null || filterCount > 0;
   const result = useSearchList(
@@ -117,6 +125,12 @@ export function SearchScreen({
     );
     return () => hidden.remove();
   }, []);
+
+  // Another area starts from the top. The area can change while this tab is
+  // hidden, and Android then keeps a position past the end of a shorter list.
+  useEffect(() => {
+    list.current?.scrollToOffset({ offset: 0, animated: false });
+  }, [area.id]);
 
   function dismiss() {
     input.current?.blur();
@@ -149,6 +163,8 @@ export function SearchScreen({
   function refresh() {
     void renewal.refresh();
   }
+  const pull = usePullRefresh(renewal.refresh);
+  const headerView = useHeaderInView();
   function openFilters() {
     dismiss();
     sheet.show();
@@ -156,7 +172,7 @@ export function SearchScreen({
   const contextError = active ? data.contextError : null;
 
   const header = (
-    <View style={screenStyles.gap}>
+    <View style={screenStyles.gap} onLayout={headerView.onLayout}>
       <Text
         accessibilityRole="header"
         maxFontSizeMultiplier={1.6}
@@ -239,6 +255,7 @@ export function SearchScreen({
         />
       </View>
       <FilterChips filters={filters} today={today} onChange={setFilters} />
+      <PassedDateNotice chosen={chosen} inEffect={filters} />
       {data.persistenceError && (
         <Notice
           message={data.persistenceError}
@@ -285,6 +302,7 @@ export function SearchScreen({
               : ''}
           </Text>
           <EventListNotices
+            inView={headerView.inView}
             offline={data.isOffline}
             stale={result.stale}
             refreshError={renewal.error ?? (items.length ? contextError : null)}
@@ -313,6 +331,8 @@ export function SearchScreen({
       style={[screenStyles.screen, { backgroundColor: theme.background }]}
     >
       <FlatList
+        ref={list}
+        onScroll={headerView.onScroll}
         data={items}
         keyExtractor={(event) => event.id}
         contentContainerStyle={screenStyles.content}
@@ -332,8 +352,8 @@ export function SearchScreen({
         refreshControl={
           <RefreshControl
             enabled={active}
-            refreshing={renewal.refreshing}
-            onRefresh={refresh}
+            refreshing={pull.refreshing}
+            onRefresh={pull.onRefresh}
             tintColor={theme.accent}
             colors={[theme.accent]}
           />

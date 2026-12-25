@@ -1,3 +1,4 @@
+import { memo } from 'react';
 import { ActivityIndicator, StyleSheet, Text, View } from 'react-native';
 import { Action } from './Action';
 import { screenStyles } from './screen-styles';
@@ -90,47 +91,52 @@ interface ListState {
   stale: boolean;
   hasItems: boolean;
 }
-// Recovery messages above a paged event list.
-export function EventListNotices({
-  offline,
-  stale,
-  refreshError,
-  message,
-  restart,
-  hasItems,
-  onRefresh,
-  onRetry,
-}: ListState & {
-  offline: boolean;
-  refreshError: string | null;
-  onRefresh: () => void;
-  onRetry: () => void;
-}) {
-  return (
-    <>
-      {offline && (
-        <Notice message="You’re offline. Showing events loaded earlier in this session, when available." />
-      )}
-      {stale && (
-        <Notice message="Updating results. Showing the previous browsing snapshot until fresh results arrive." />
-      )}
-      {refreshError && (
-        <Notice
-          message={`Showing previously loaded events. ${refreshError}`}
-          label="Retry refresh"
-          onPress={onRefresh}
-        />
-      )}
-      {message && (
-        <Notice
-          message={`${hasItems ? 'Showing previously loaded events. ' : ''}${message}`}
-          label={restart ? 'Restart list' : 'Try again'}
-          onPress={restart ? onRefresh : onRetry}
-        />
-      )}
-    </>
-  );
-}
+// Recovery messages above a paged event list. Out of view they stay as they
+// were: changing their height would move the rows being read.
+export const EventListNotices = memo(
+  function EventListNotices({
+    offline,
+    stale,
+    refreshError,
+    message,
+    restart,
+    hasItems,
+    onRefresh,
+    onRetry,
+  }: ListState & {
+    inView: boolean;
+    offline: boolean;
+    refreshError: string | null;
+    onRefresh: () => void;
+    onRetry: () => void;
+  }) {
+    return (
+      <>
+        {offline && (
+          <Notice message="You’re offline. Showing events loaded earlier in this session, when available." />
+        )}
+        {stale && (
+          <Notice message="Updating results. Showing the previous browsing snapshot until fresh results arrive." />
+        )}
+        {refreshError && (
+          <Notice
+            message={`Showing previously loaded events. ${refreshError}`}
+            label="Retry refresh"
+            onPress={onRefresh}
+          />
+        )}
+        {message && (
+          <Notice
+            message={`${hasItems ? 'Showing previously loaded events. ' : ''}${message}`}
+            label={restart ? 'Restart list' : 'Try again'}
+            onPress={restart ? onRefresh : onRetry}
+          />
+        )}
+      </>
+    );
+  },
+  (_, next) => !next.inView && next.hasItems,
+);
 // Pagination and refresh actions below a paged event list.
 export function EventListFooter({
   loadingMore,
@@ -159,9 +165,14 @@ export function EventListFooter({
           label={restart ? 'Restart list' : 'Retry loading more'}
           onPress={restart ? onRefresh : onLoadMore}
         />
-      ) : hasNextPage && !stale ? (
-        <Action label="Load more events" onPress={onLoadMore} />
-      ) : hasItems && !stale ? (
+      ) : hasNextPage ? (
+        // Stays while results update, so the end of the list does not move.
+        <Action
+          label="Load more events"
+          disabled={stale}
+          onPress={onLoadMore}
+        />
+      ) : hasItems ? (
         <Text style={[screenStyles.copy, { color: theme.muted }]}>
           You’ve explored this selection.
         </Text>

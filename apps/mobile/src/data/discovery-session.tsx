@@ -47,10 +47,9 @@ function useSession() {
     staleTime: Infinity,
     refetchOnWindowFocus: false,
   });
-  const refresh = () => {
-    if (!context.isFetching) void context.refetch();
-  };
   const { refetch } = context;
+  // Joins a renewal already under way, and ends when it does.
+  const refresh = (): Promise<unknown> => refetch({ cancelRefetch: false });
   useEffect(() => {
     if (!selectedArea) return;
     const listener = AppState.addEventListener('change', (state) => {
@@ -106,7 +105,6 @@ function useSession() {
     context: context.data,
     contextError: discoveryError(context.error),
     contextLoading: !!selectedArea && context.isPending,
-    refreshing: context.isFetching && !!context.data,
     refresh,
     isOffline: useIsOffline(),
   };
