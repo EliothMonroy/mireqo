@@ -37,8 +37,8 @@ Keep mise on PATH during native extension builds. No shell activation is require
 - **Android:** Android SDK platform 36, build-tools 36.0.0, platform-tools, and an emulator with a suitable system image or a connected development device. Gradle obtains additional pinned native components such as the NDK on first build; accepted Android SDK licenses and network access are required. Use Android Studio's SDK Manager for initial SDK/device setup.
 - **Android SDK path:** set `ANDROID_HOME` (or `ANDROID_SDK_ROOT`) when needed. Native commands default to `~/Library/Android/sdk` on this macOS setup. Other hosts must configure their SDK path explicitly.
 - **Java:** mise selects JDK 17 and provides `JAVA_HOME`; no manual system JDK symlink is necessary.
-- **iOS:** macOS, Xcode 26.4 or newer, command-line tools selected for that Xcode, completed first-launch setup, and an installed simulator runtime compatible with Xcode. The validation host uses Xcode 26.6 with iOS SDK 26.5. Xcode's installed SDK and an entry under “Other Installed Platforms” are not sufficient if Platform Support is missing. In Xcode Settings > Components, install the iOS entry under **Platform Support** (on this host: iOS 26.5.1 + iOS 26.5 Simulator). `xcodebuild -downloadPlatform` may install only the runtime; verify Platform Support if destinations remain ineligible.
-- **Known problem, iOS 27:** an app built with Xcode 27 (iOS 27 SDK) stops at launch on iOS 27, because the generated project does not adopt the UIScene life cycle. A build made with the iOS 26.5 SDK runs there. See [Discover list filters testing](plans/discover-list-filters/testing.md#ios-27-launch-problem).
+- **iOS:** macOS, Xcode 26.4 or newer, command-line tools selected for that Xcode, completed first-launch setup, and an installed simulator runtime compatible with Xcode. The validation host uses Xcode 27.3 with iOS SDK 27.3. Xcode's installed SDK and an entry under “Other Installed Platforms” are not sufficient if Platform Support is missing. In Xcode Settings > Components, install the iOS entry under **Platform Support**. `xcodebuild -downloadPlatform` may install only the runtime; verify Platform Support if destinations remain ineligible.
+- **iOS 27:** an app built with Xcode 27 must adopt the UIScene life cycle, or iOS 27 stops it at launch. `ios.enableSceneSupport` of `expo-build-properties` in `apps/mobile/app.json` turns this on. An `ios/` project generated before this setting must be regenerated clean: `mise exec -- pnpm --filter @mireqo/mobile exec expo prebuild --platform ios --no-install`, then the `pod install` command below. Remove the setting when upgrading to Expo SDK 58 or later.
 - **Physical devices:** may require signing, trust, developer mode, or USB debugging. Simulator/emulator validation does not establish physical-device signing readiness.
 
 Initial setup downloads runtimes, dependencies, native artifacts, and possibly emulator images. Subsequent local builds reuse caches. Cloud builds and Expo accounts are not prerequisites.
@@ -83,7 +83,7 @@ With `--no-bundler`, start Metro separately. For an Android emulator, `adb rever
 
 ```sh
 mise exec -- pnpm --filter @mireqo/mobile exec expo prebuild --no-clean --no-install
-mise exec -- bundle exec pod install --project-directory=apps/mobile/ios
+(cd apps/mobile && mise exec -- bundle exec pod install --project-directory=ios)
 ```
 
 SDK 57 `expo prebuild` cleans native directories by default. Omit `--no-clean` only deliberately after checking for manual native changes; the default deletes and regenerates native directories. Represent required changes in configuration/plugins first. Generated Podfiles/Gradle files are not the place for lasting edits.

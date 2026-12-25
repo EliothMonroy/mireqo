@@ -13,6 +13,10 @@
     "android": {
       "package": "com.mireqo.app"
     },
-    "plugins": ["expo-router", "expo-system-ui"]
+    "plugins": [
+      "expo-router",
+      "expo-system-ui",
+      ["expo-build-properties", { "ios": { "enableSceneSupport": true } }]
+    ]
   }
 }
