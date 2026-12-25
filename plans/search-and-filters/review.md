@@ -25,5 +25,5 @@ Reviewed the change on base `0513471ba1127ef6437141fb861296fc20ba8b60` against [
 ### Follow-ups outside this change
 
 - Keep loaded pages when the browsing context is renewed, for Search and Discover (D10).
-- Add filters to Discover's event lists (D09).
+- Add filters to Discover's event lists (D09). Done in [Discover list filters](../discover-list-filters/plan.md).
 - Fix the clipped search placeholder and the tab label position at Android's largest text.

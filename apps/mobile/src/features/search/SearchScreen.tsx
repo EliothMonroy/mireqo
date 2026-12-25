@@ -2,7 +2,6 @@ import { useEffect, useRef, useState } from 'react';
 import {
   FlatList,
   Keyboard,
-  Modal,
   Platform,
   Pressable,
   RefreshControl,
@@ -29,7 +28,6 @@ import { formatReferenceDate } from '../../domain/event-format';
 import {
   countFilters,
   defaultFilters,
-  filterChips,
   searchRequest,
   toggleCategory,
   type SearchFilters,
@@ -38,6 +36,12 @@ import { Action } from '../../ui/Action';
 import { Chip, chipStyles } from '../../ui/Chip';
 import { EventResultCard } from '../../ui/EventResultCard';
 import {
+  FilterButton,
+  FilterChips,
+  FilterModal,
+  useFilterSheet,
+} from '../../ui/FilterControls';
+import {
   EventCardPlaceholders,
   EventListFooter,
   EventListNotices,
@@ -45,7 +49,6 @@ import {
 } from '../../ui/ListStates';
 import { screenStyles } from '../../ui/screen-styles';
 import { useTheme } from '../../ui/theme';
-import { FilterSheet } from './FilterSheet';
 import { SearchStart, Suggestions } from './SearchParts';
 
 function ResultCard({
@@ -88,8 +91,7 @@ export function SearchScreen({
   const [filters, setFilters] = useState<SearchFilters>(defaultFilters);
   const [focused, setFocused] = useState(false);
   const [invalid, setInvalid] = useState(false);
-  // A new id gives every opening of the sheet a fresh draft.
-  const [sheet, setSheet] = useState({ open: false, id: 0 });
+  const sheet = useFilterSheet();
   const recents = useRecentSearches();
   const area = data.selectedArea;
   const today = data.context?.context.localDate;
@@ -149,9 +151,8 @@ export function SearchScreen({
   }
   function openFilters() {
     dismiss();
-    setSheet(({ id }) => ({ open: true, id: id + 1 }));
+    sheet.show();
   }
-  const closeFilters = () => setSheet(({ id }) => ({ open: false, id }));
   const contextError = active ? data.contextError : null;
 
   const header = (
@@ -231,39 +232,13 @@ export function SearchScreen({
             onChangeArea();
           }}
         />
-        <Pressable
-          accessibilityRole="button"
-          accessibilityState={{ expanded: sheet.open }}
+        <FilterButton
+          filters={filters}
+          expanded={sheet.open}
           onPress={openFilters}
-          style={[
-            styles.filters,
-            {
-              backgroundColor: filterCount ? theme.accent : theme.accentSoft,
-            },
-          ]}
-        >
-          <Text
-            style={[
-              styles.filtersText,
-              { color: filterCount ? theme.background : theme.text },
-            ]}
-          >
-            {filterCount ? `Filters (${filterCount})` : 'Filters'}
-          </Text>
-        </Pressable>
+        />
       </View>
-      {filterCount > 0 && (
-        <View style={chipStyles.row}>
-          {filterChips(filters, today).map((chip) => (
-            <Chip
-              key={chip.key}
-              label={`${chip.label}  ×`}
-              accessibilityLabel={`Remove filter: ${chip.label}`}
-              onPress={() => setFilters(chip.without)}
-            />
-          ))}
-        </View>
-      )}
+      <FilterChips filters={filters} today={today} onChange={setFilters} />
       {data.persistenceError && (
         <Notice
           message={data.persistenceError}
@@ -351,7 +326,7 @@ export function SearchScreen({
             onLeave={dismiss}
           />
         )}
-        ListHeaderComponentStyle={styles.header}
+        ListHeaderComponentStyle={screenStyles.listHeader}
         ListHeaderComponent={header}
         // Always present: adding it later would remount the list and the field.
         refreshControl={
@@ -434,28 +409,16 @@ export function SearchScreen({
           ) : null
         }
       />
-      <Modal
-        visible={sheet.open}
-        animationType="slide"
-        presentationStyle="pageSheet"
-        onRequestClose={closeFilters}
-      >
-        <FilterSheet
-          key={sheet.id}
-          applied={filters}
-          today={today}
-          onClose={closeFilters}
-          onApply={(next) => {
-            setFilters(next);
-            closeFilters();
-          }}
-        />
-      </Modal>
+      <FilterModal
+        sheet={sheet}
+        applied={filters}
+        today={today}
+        onApply={setFilters}
+      />
     </SafeAreaView>
   );
 }
 const styles = StyleSheet.create({
-  header: { marginBottom: 16 },
   field: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -475,16 +438,6 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
-  filters: {
-    minHeight: 48,
-    minWidth: 48,
-    paddingHorizontal: 20,
-    paddingVertical: 12,
-    borderRadius: 24,
-    justifyContent: 'center',
-    alignItems: 'center',
-  },
-  filtersText: { fontSize: 14, fontWeight: '700' },
   empty: { paddingVertical: 32, gap: 16 },
   centered: { textAlign: 'center' },
 });

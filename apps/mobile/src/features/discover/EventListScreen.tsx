@@ -6,13 +6,20 @@ import {
   useDiscoverySession,
   useIsOffline,
 } from '../../data/discovery-session';
-import {
-  useDiscoveryList,
-  useDiscoveryRefresh,
-} from '../../data/discovery-results';
-import { scopeDateLabel, scopeTitle } from '../../domain/discovery-filters';
+import { useDiscoveryRefresh } from '../../data/discovery-results';
+import { useSearchList } from '../../data/search-results';
+import { scopeTitle } from '../../domain/discovery-filters';
 import { formatReferenceDate } from '../../domain/event-format';
+import { listFilters, listRequest } from '../../domain/list-filters';
+import { countFilters, defaultFilters } from '../../domain/search-filters';
 import { Action } from '../../ui/Action';
+import { chipStyles } from '../../ui/Chip';
+import {
+  FilterButton,
+  FilterChips,
+  FilterModal,
+  useFilterSheet,
+} from '../../ui/FilterControls';
 import { useTheme } from '../../ui/theme';
 import {
   EventCardPlaceholders,
@@ -33,7 +40,16 @@ export function EventListScreen({
   const renewal = useDiscoveryRefresh(scope.areaId);
   const refreshing = renewal.refreshing;
   const refreshError = renewal.error;
-  const result = useDiscoveryList(scope);
+  // Filters belong to this list: they last until it is left.
+  const [list] = useState(() => listFilters(initialScope));
+  const [filters, setFilters] = useState(list.initial);
+  const sheet = useFilterSheet();
+  const result = useSearchList(
+    scope.areaId,
+    scope.context,
+    listRequest(list.fixed, filters),
+    true,
+  );
   const previousSessionToken = useRef(session.context?.context.token);
   useEffect(() => {
     const token = session.context?.context.token;
@@ -47,7 +63,13 @@ export function EventListScreen({
   }, [session.context, initialScope.areaId]);
   const theme = useTheme();
   const offline = useIsOffline();
-  const first = result.data?.pages[0];
+  const first = result.first;
+  // The browsing date stays known while a changed filter loads.
+  const today =
+    session.context?.area.id === scope.areaId
+      ? session.context.context.localDate
+      : first?.context.localDate;
+  const filtered = countFilters(filters) > 0;
   async function refresh() {
     const next = await renewal.refresh();
     if (next)
@@ -74,6 +96,7 @@ export function EventListScreen({
             colors={[theme.accent]}
           />
         }
+        ListHeaderComponentStyle={styles.listHeader}
         ListHeaderComponent={
           <View style={styles.gap}>
             <Action secondary label="Back to Discover" onPress={onBack} />
@@ -81,16 +104,13 @@ export function EventListScreen({
               accessibilityRole="header"
               style={[styles.title, { color: theme.text }]}
             >
-              {scopeTitle(scope)}
+              {scopeTitle(scope, filters.date === 'any')}
             </Text>
             <Text style={[styles.copy, { color: theme.muted }]}>
               {first?.area.name ??
                 session.areas.find((area) => area.id === scope.areaId)?.name ??
-                'Selected area'}{' '}
-              · {scopeDateLabel(scope)}
-              {first
-                ? ` · Browsing date ${formatReferenceDate(first.context.localDate)}`
-                : ''}
+                'Selected area'}
+              {today ? ` · Browsing date ${formatReferenceDate(today)}` : ''}
             </Text>
             <Text style={[styles.copy, { color: theme.muted }]}>
               Demo events. These are not real listings.
@@ -98,6 +118,27 @@ export function EventListScreen({
                 ? ` Sample catalog: ${formatReferenceDate(first.demo.referenceDate)}.`
                 : ''}
             </Text>
+            <View style={chipStyles.row}>
+              <FilterButton
+                filters={filters}
+                expanded={sheet.open}
+                onPress={sheet.show}
+              />
+            </View>
+            <FilterChips
+              filters={filters}
+              today={today}
+              onChange={setFilters}
+            />
+            {first && (
+              <Text
+                accessibilityRole="header"
+                accessibilityLiveRegion="polite"
+                style={[styles.heading, { color: theme.text }]}
+              >
+                {first.total} {first.total === 1 ? 'event' : 'events'}
+              </Text>
+            )}
             <EventListNotices
               offline={offline}
               stale={result.stale}
@@ -120,9 +161,16 @@ export function EventListScreen({
           ) : !result.error ? (
             <View style={styles.section}>
               <Text style={[styles.copy, { color: theme.muted }]}>
-                No events match this selection. Return to Discover to choose
-                another date, category or area.
+                {filtered
+                  ? 'No events match these filters.'
+                  : 'No events match this selection. Return to Discover to choose another date, category or area.'}
               </Text>
+              {filtered && (
+                <Action
+                  label="Clear filters"
+                  onPress={() => setFilters(defaultFilters)}
+                />
+              )}
               <Action
                 secondary
                 label="Choose another selection"
@@ -147,6 +195,13 @@ export function EventListScreen({
             }}
           />
         }
+      />
+      <FilterModal
+        sheet={sheet}
+        applied={filters}
+        today={today}
+        hiddenSection={list.section}
+        onApply={setFilters}
       />
     </SafeAreaView>
   );

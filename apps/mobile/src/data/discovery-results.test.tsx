@@ -1,11 +1,7 @@
 import { act, renderHook, waitFor } from '@testing-library/react-native';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import type { PropsWithChildren } from 'react';
-import {
-  useDiscoveryList,
-  useDiscoveryPreview,
-  useDiscoveryRefresh,
-} from './discovery-results';
+import { useDiscoveryPreview, useDiscoveryRefresh } from './discovery-results';
 import {
   getDiscoveryEvents,
   getDiscoveryContext,
@@ -32,48 +28,6 @@ function setup() {
   return { client, wrapper };
 }
 beforeEach(() => jest.clearAllMocks());
-test('preview-to-list starts at first event and pagination failure preserves rows for retry', async () => {
-  jest
-    .mocked(getDiscoveryEvents)
-    .mockImplementation(async (s, cursor) =>
-      page(s, cursor ? 'two' : 'one', cursor ? null : 'next'),
-    );
-  const { client, wrapper } = setup();
-  const preview = renderHook(() => useDiscoveryPreview(scope), { wrapper });
-  await waitFor(() =>
-    expect(preview.result.current.data?.items[0]?.id).toBe('one'),
-  );
-  const list = renderHook(() => useDiscoveryList(scope), { wrapper });
-  await waitFor(() => expect(list.result.current.items[0]?.id).toBe('one'));
-  expect(getDiscoveryEvents).toHaveBeenCalledWith(
-    scope,
-    null,
-    6,
-    expect.anything(),
-  );
-  jest
-    .mocked(getDiscoveryEvents)
-    .mockRejectedValueOnce(new Error('Network interrupted'));
-  await act(async () => {
-    await list.result.current.fetchNextPage();
-  });
-  await waitFor(() =>
-    expect(list.result.current.isFetchNextPageError).toBe(true),
-  );
-  expect(list.result.current.items.map((item) => item.id)).toEqual(['one']);
-  await act(async () => {
-    await list.result.current.fetchNextPage();
-  });
-  await waitFor(() =>
-    expect(list.result.current.items.map((item) => item.id)).toEqual([
-      'one',
-      'two',
-    ]),
-  );
-  preview.unmount();
-  list.unmount();
-  client.clear();
-});
 test('a failed new-generation section retains old content and identifies its stale snapshot', async () => {
   jest.mocked(getDiscoveryEvents).mockImplementation(async (s) => page(s));
   const { client, wrapper } = setup();
@@ -106,16 +60,16 @@ test('changing filter while a request is pending never borrows old filter conten
     .mocked(getDiscoveryEvents)
     .mockImplementation(async (s) => page(s, 'old-filter'));
   const { client, wrapper } = setup();
-  const view = renderHook((props: DiscoveryScope) => useDiscoveryList(props), {
-    wrapper,
-    initialProps: scope,
-  });
-  await waitFor(() => expect(view.result.current.items).toHaveLength(1));
+  const view = renderHook(
+    (props: DiscoveryScope) => useDiscoveryPreview(props),
+    { wrapper, initialProps: scope },
+  );
+  await waitFor(() => expect(view.result.current.data?.items).toHaveLength(1));
   jest
     .mocked(getDiscoveryEvents)
     .mockImplementation(() => new Promise(() => {}));
   view.rerender({ ...scope, date: 'tomorrow' });
-  expect(view.result.current.items).toHaveLength(0);
+  expect(view.result.current.data).toBeUndefined();
   expect(view.result.current.isPending).toBe(true);
   view.unmount();
   client.clear();
