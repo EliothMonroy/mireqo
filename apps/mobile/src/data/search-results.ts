@@ -1,5 +1,10 @@
-import { searchCriteria } from '@mireqo/contracts';
-import { useInfiniteQuery } from '@tanstack/react-query';
+import { searchCriteria, type SearchEventsResponse } from '@mireqo/contracts';
+import {
+  useInfiniteQuery,
+  useQueryClient,
+  type InfiniteData,
+  type QueryClient,
+} from '@tanstack/react-query';
 import { CatalogError } from './catalog';
 import { discoveryError } from './discovery-session';
 import { useRetainedData } from './retained-data';
@@ -9,7 +14,81 @@ import {
   searchIdentity,
   searchKey,
   type SearchRequest,
+  type SearchScope,
 } from './search-catalog';
+
+const PAGE = 6;
+// The most events the API returns for one request.
+const MAX_LIMIT = 30;
+
+// The first `count` events as one page, in as many requests as the API needs.
+export async function getFirstSearchEvents(
+  scope: SearchScope,
+  count: number,
+  signal?: AbortSignal,
+) {
+  let page = await getSearchEvents(
+    scope,
+    null,
+    Math.min(count, MAX_LIMIT),
+    signal,
+  );
+  const items = [...page.items];
+  for (
+    let left = count - MAX_LIMIT;
+    left > 0 && page.nextCursor;
+    left -= MAX_LIMIT
+  ) {
+    page = await getSearchEvents(
+      scope,
+      page.nextCursor,
+      Math.min(left, MAX_LIMIT),
+      signal,
+    );
+    items.push(...page.items);
+  }
+  return { ...page, items };
+}
+
+// A new browsing context loads as many events as the same selection had loaded,
+// so renewing it never shortens a list. The cache answers for every screen that
+// shares the selection.
+async function loadFirstPage(
+  client: QueryClient,
+  scope: SearchScope,
+  signal: AbortSignal,
+) {
+  type Pages = InfiniteData<SearchEventsResponse>;
+  const key = searchKey(scope);
+  const identity = key[2];
+  const current = client.getQueryData<Pages>(key);
+  const latest = client
+    .getQueryCache()
+    .findAll({
+      queryKey: ['search'],
+      predicate: (query) =>
+        query.queryKey[2] === identity && query.state.data !== undefined,
+    })
+    .sort((a, b) => b.state.dataUpdatedAt - a.state.dataUpdatedAt)[0];
+  const loaded = current
+    ? current.pages[0]?.items.length
+    : (latest?.state.data as Pages | undefined)?.pages.flatMap(
+        (page) => page.items,
+      ).length;
+  const page = await getFirstSearchEvents(
+    scope,
+    Math.max(PAGE, loaded ?? 0),
+    signal,
+  );
+  // Only the newest context is needed to size the next one.
+  client.removeQueries({
+    queryKey: ['search'],
+    type: 'inactive',
+    predicate: (query) =>
+      query.queryKey[2] === identity && query.queryKey[1] !== scope.context,
+  });
+  return page;
+}
 
 export function useSearchList(
   areaId: string,
@@ -19,14 +98,19 @@ export function useSearchList(
 ) {
   const scope = { areaId, context: context ?? '', search };
   const enabled = active && !!context;
+  const client = useQueryClient();
   const query = useInfiniteQuery({
     queryKey: searchKey(scope),
     queryFn: ({ signal, pageParam }) =>
-      getSearchEvents(scope, pageParam, 6, signal),
+      pageParam === null
+        ? loadFirstPage(client, scope, signal)
+        : getSearchEvents(scope, pageParam, PAGE, signal),
     enabled,
     initialPageParam: null as string | null,
     getNextPageParam: (page) => page.nextCursor,
     staleTime: Infinity,
+    // A reload that keeps failing must still know how much was loaded.
+    gcTime: Infinity,
     refetchOnWindowFocus: false,
     placeholderData: (previous) => {
       const first = previous?.pages[0];
@@ -43,6 +127,8 @@ export function useSearchList(
     data,
     first: data?.pages[0],
     items: data?.pages.flatMap((page) => page.items) ?? [],
+    // Of the rows shown, also while they are updated.
+    hasNextPage: !!data?.pages.at(-1)?.nextCursor,
     stale: query.isPlaceholderData || (!query.data && !!data),
     message: discoveryError(query.error),
     restart:

@@ -7,6 +7,7 @@ import {
 } from '../domain/search-filters';
 import { Chip, chipStyles } from './Chip';
 import { FilterSheet } from './FilterSheet';
+import { Notice } from './ListStates';
 import { useTheme } from './theme';
 
 export function useFilterSheet() {
@@ -71,6 +72,18 @@ export function FilterChips({
       ))}
     </View>
   );
+}
+// Shown while a chosen custom date is left out because its days have passed.
+export function PassedDateNotice({
+  chosen,
+  inEffect,
+}: {
+  chosen: SearchFilters;
+  inEffect: SearchFilters;
+}) {
+  return chosen.date === 'custom' && inEffect.date !== 'custom' ? (
+    <Notice message="The date you chose has passed, so it was removed." />
+  ) : null;
 }
 export function FilterModal({
   sheet,

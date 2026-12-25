@@ -14,6 +14,7 @@ import { formatReferenceDate } from '../../domain/event-format';
 import { useTheme } from '../../ui/theme';
 import { EventCardPlaceholders, Notice } from '../../ui/ListStates';
 import { screenStyles as styles } from '../../ui/screen-styles';
+import { usePullRefresh } from '../../ui/usePullRefresh';
 import { DateChoices } from './DiscoveryParts';
 import { DiscoverySection } from './DiscoverySection';
 export function DiscoverScreen({
@@ -27,6 +28,7 @@ export function DiscoverScreen({
 }) {
   const theme = useTheme();
   const context = data.context;
+  const pull = usePullRefresh(data.refresh);
   const scope: DiscoveryScope | null =
     data.selectedArea && context
       ? {
@@ -44,8 +46,8 @@ export function DiscoverScreen({
         contentContainerStyle={styles.content}
         refreshControl={
           <RefreshControl
-            refreshing={data.refreshing}
-            onRefresh={data.refresh}
+            refreshing={pull.refreshing}
+            onRefresh={pull.onRefresh}
             tintColor={theme.accent}
             colors={[theme.accent]}
           />

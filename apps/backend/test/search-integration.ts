@@ -400,6 +400,17 @@ export async function verifySearch(db: Kysely<Database>, url: string) {
     assert.ok(expected.length > 1);
     assert.deepEqual(await all(combined, 1), expected);
     assert.deepEqual(await all({ q: 'zzzz' }), []);
+    // A renewed list asks for a large first page and continues in small ones.
+    const head = await catalog.searchEvents({ ...base, limit: 30 });
+    const tail = await catalog.searchEvents({
+      ...base,
+      limit: 6,
+      cursor: head.nextCursor!,
+    });
+    assert.deepEqual(
+      [...head.items, ...tail.items].map((e) => e.id),
+      (await all({}, 6)).slice(0, 36),
+    );
     // Search shares discovery's eligibility and calendar ranges.
     for (const [date, discovery] of [
       ['any', 'default'],

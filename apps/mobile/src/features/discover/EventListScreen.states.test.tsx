@@ -5,7 +5,7 @@ import {
   QueryClientProvider,
 } from '@tanstack/react-query';
 import type { ReactNode } from 'react';
-import { Modal } from 'react-native';
+import { FlatList, Modal, RefreshControl } from 'react-native';
 import type { SearchEventsResponse } from '@mireqo/contracts';
 import { CatalogError } from '../../data/catalog';
 import {
@@ -17,7 +17,13 @@ import { SavedContext } from '../../data/saved-context';
 import { createSavedStore } from '../../data/saved-store';
 import { getSearchEvents, type SearchScope } from '../../data/search-catalog';
 import { useSearchList } from '../../data/search-results';
-import { context, searchPage, areas } from '../../test/discovery-fixtures';
+import {
+  areas,
+  context,
+  numbered,
+  pagedSearch,
+  searchPage,
+} from '../../test/discovery-fixtures';
 import { EventListScreen } from './EventListScreen';
 
 jest.mock('expo-router', () => ({ useRouter: () => ({ push: jest.fn() }) }));
@@ -485,27 +491,148 @@ test('a rejected context with filters offers Restart list and keeps them', async
   });
 });
 
-test('local midnight keeps a custom date that has passed, and the sheet asks again', async () => {
+const passed = 'The date you chose has passed, so it was removed.';
+
+test('local midnight removes a custom date that has passed, says so and keeps the other filters', async () => {
   const screen = await setup();
   await screen.appears('2 events');
-  screen.apply('Date: Custom date', 'Friday, September 18, 2026');
+  screen.apply(
+    'Date: Custom date',
+    'Friday, September 18, 2026',
+    'Price: Free',
+  );
+  await screen.appears('2 events');
+  expect(screen.shows(passed)).toBe(false);
+  session('midnight', '2026-09-19');
+  screen.rerender();
+  await waitFor(() => expect(lastSearch().context).toBe('midnight'));
+  expect(lastSearch().search).toMatchObject({ date: 'any', price: 'free' });
+  expect(lastSearch().search).not.toHaveProperty('from');
+  expect(screen.chips()).toEqual(['Remove filter: Free']);
+  expect(screen.view.getByRole('button', { name: 'Filters (1)' })).toBeTruthy();
+  expect(screen.shows(passed)).toBe(true);
+  screen.open();
+  expect(
+    screen.view.getByRole('button', { name: 'Date: Any date' }).props
+      .accessibilityState,
+  ).toMatchObject({ selected: true });
+  screen.press('Close filters without applying');
+  expect(screen.shows(passed)).toBe(true);
+  screen.press('Remove filter: Free');
+  expect(screen.shows(passed)).toBe(false);
+  expect(screen.chips()).toEqual([]);
+});
+
+test('a partly passed range keeps its remaining days, without a notice', async () => {
+  const screen = await setup();
+  await screen.appears('2 events');
+  screen.apply(
+    'Date: Custom date',
+    'Friday, September 18, 2026',
+    'Sunday, September 20, 2026',
+  );
   await screen.appears('2 events');
   session('midnight', '2026-09-19');
   screen.rerender();
   await waitFor(() => expect(lastSearch().context).toBe('midnight'));
-  // As in Search: the applied day stays until changed; only the sheet's draft
-  // drops it (R02 in the search records).
   expect(lastSearch().search).toMatchObject({
     date: 'custom',
-    from: '2026-09-18',
-    to: '2026-09-18',
+    from: '2026-09-19',
+    to: '2026-09-20',
   });
-  expect(screen.chips()).toEqual(['Remove filter: Sep 18']);
-  screen.open();
-  expect(
-    screen.view.getByRole('button', { name: 'Apply filters' }).props
-      .accessibilityState,
-  ).toMatchObject({ disabled: true });
+  expect(screen.chips()).toEqual(['Remove filter: Sep 19 – Sep 20']);
+  expect(screen.shows(passed)).toBe(false);
+});
+
+test('a removed date stays removed while the session is on another area or has no context', async () => {
+  const screen = await setup();
+  await screen.appears('2 events');
+  screen.apply('Date: Custom date', 'Friday, September 18, 2026');
+  await screen.appears('2 events');
+  expect(screen.shows('All events')).toBe(true);
+  session('midnight', '2026-09-19');
+  screen.rerender();
+  await waitFor(() => expect(lastSearch().context).toBe('midnight'));
+  expect(screen.shows('All upcoming events')).toBe(true);
+  for (const other of [context('tultitlan', 'elsewhere'), undefined]) {
+    jest.mocked(useDiscoverySession).mockReturnValue({
+      context: other,
+      areas,
+    } as ReturnType<typeof useDiscoverySession>);
+    screen.rerender();
+    await settled();
+    expect(screen.chips()).toEqual([]);
+    expect(screen.shows(passed)).toBe(true);
+    expect(screen.shows('All upcoming events')).toBe(true);
+    expect(screen.shows(/Browsing date 19 /)).toBe(false);
+    expect(screen.shows(/Browsing date .*19/)).toBe(true);
+    expect(lastSearch().search).toMatchObject({ date: 'any' });
+  }
+});
+
+test('a list refreshed while the session is on another area uses the new day', async () => {
+  const screen = await setup();
+  await screen.appears('2 events');
+  screen.apply('Date: Custom date', 'Friday, September 18, 2026');
+  await screen.appears('2 events');
+  jest.mocked(useDiscoverySession).mockReturnValue({
+    context: context('tultitlan', 'elsewhere'),
+    areas,
+  } as ReturnType<typeof useDiscoverySession>);
+  screen.rerender();
+  const next = context('coacalco', 'renewed');
+  next.context.localDate = '2026-09-19';
+  jest.mocked(getDiscoveryContext).mockResolvedValue(next);
+  search.mockClear();
+  screen.press('Refresh events');
+  await waitFor(() => expect(lastSearch().context).toBe('renewed'));
+  await settled();
+  expect(search.mock.calls.map(([scope]) => scope.search.date)).toEqual([
+    'any',
+  ]);
+  expect(screen.chips()).toEqual([]);
+  expect(screen.shows(passed)).toBe(true);
+  expect(screen.shows(/Browsing date .*19/)).toBe(true);
+});
+
+// ---- Pull spinner ----------------------------------------------------------
+
+test('the list shows the spinner for a pull only', async () => {
+  const screen = await setup();
+  await screen.appears('2 events');
+  const control = () => screen.view.UNSAFE_getByType(RefreshControl).props;
+  search.mockImplementation(() => new Promise(() => {}));
+  session('renewed');
+  screen.rerender();
+  expect(screen.shows(/Updating results/)).toBe(true);
+  expect(control().refreshing).toBe(false);
+
+  let finish!: (value: ReturnType<typeof context>) => void;
+  let fail!: (error: Error) => void;
+  jest.mocked(getDiscoveryContext).mockImplementation(
+    () =>
+      new Promise((resolve, reject) => {
+        finish = resolve;
+        fail = reject;
+      }),
+  );
+  screen.press('Refresh events');
+  await settled();
+  expect(control().refreshing).toBe(false);
+  await act(async () => finish(context('coacalco', 'renewed')));
+  await settled();
+
+  for (const end of [
+    () => finish(context('coacalco', 'pulled')),
+    () => fail(new Error('Catalog down')),
+  ]) {
+    act(() => control().onRefresh());
+    await settled();
+    expect(control().refreshing).toBe(true);
+    await act(async () => end());
+    await settled();
+    expect(control().refreshing).toBe(false);
+  }
 });
 
 // ---- Empty, error, offline, placeholders -----------------------------------
@@ -547,6 +674,24 @@ test('one result is counted in the singular', async () => {
   search.mockImplementation(async (scope) => searchPage(scope, ['only']));
   const screen = await setup();
   await screen.appears('1 event');
+});
+
+test('a renewed context keeps every loaded page of the list', async () => {
+  search.mockImplementation(pagedSearch(40));
+  const screen = await setup();
+  const ids = () =>
+    (screen.view.UNSAFE_getByType(FlatList).props.data as { id: string }[]).map(
+      (event) => event.id,
+    );
+  await screen.appears('40 events');
+  screen.press('Load more events');
+  await waitFor(() => expect(ids()).toEqual(numbered(12)));
+  session('renewed');
+  screen.rerender();
+  expect(ids()).toEqual(numbered(12));
+  await waitFor(() => expect(screen.shows(/Updating results/)).toBe(false));
+  expect(lastSearch().context).toBe('renewed');
+  expect(ids()).toEqual(numbered(12));
 });
 
 // ---- Pages shared with Search ----------------------------------------------
@@ -641,3 +786,56 @@ test.each(['Search first', 'list first'])(
     expect(tab().items).toHaveLength(2);
   },
 );
+// ---- Position --------------------------------------------------------------
+
+test('nothing above or below the rows changes height during a reload once the header is out of view', async () => {
+  const screen = await setup();
+  await screen.appears('2 events');
+  const list = () => screen.view.UNSAFE_getByType(FlatList).props;
+  const scrollTo = (y: number) =>
+    act(() => list().onScroll({ nativeEvent: { contentOffset: { x: 0, y } } }));
+  act(() =>
+    screen.view
+      .UNSAFE_getByProps({
+        onLayout: list().ListHeaderComponent.props.onLayout,
+      })
+      .props.onLayout({ nativeEvent: { layout: { height: 300 } } }),
+  );
+  const more = () =>
+    screen.view.getByRole('button', { name: 'Load more events' }).props
+      .accessibilityState;
+  scrollTo(301);
+  search.mockImplementation(() => new Promise(() => {}));
+  session('renewed');
+  screen.rerender();
+  await settled();
+  expect(screen.shows(/Updating results/)).toBe(false);
+  expect(more()).toMatchObject({ disabled: true });
+  scrollTo(300);
+  expect(screen.shows(/Updating results/)).toBe(true);
+  // Leaving the header behind does not take the notice away.
+  scrollTo(301);
+  search.mockImplementation(async (scope) => answer(scope));
+  session('renewed again');
+  screen.rerender();
+  await settled();
+  expect(screen.shows(/Updating results/)).toBe(true);
+  expect(more()).toMatchObject({ disabled: false });
+  scrollTo(0);
+  expect(screen.shows(/Updating results/)).toBe(false);
+});
+
+test('an empty list shows its error even when no scroll event says the header is back', async () => {
+  const screen = await setup();
+  await screen.appears('2 events');
+  act(() =>
+    screen.view
+      .UNSAFE_getByType(FlatList)
+      .props.onScroll({ nativeEvent: { contentOffset: { x: 0, y: 900 } } }),
+  );
+  search.mockRejectedValue(new Error('Catalog down'));
+  screen.apply('Price: Free');
+  await screen.appears('Catalog down');
+  expect(screen.rows()).toEqual([]);
+  expect(screen.view.getByRole('button', { name: 'Try again' })).toBeTruthy();
+});

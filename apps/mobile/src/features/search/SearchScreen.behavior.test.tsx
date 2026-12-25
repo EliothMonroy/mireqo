@@ -1,6 +1,6 @@
 import { act, fireEvent, render, waitFor } from '@testing-library/react-native';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { FlatList, Keyboard, Modal } from 'react-native';
+import { FlatList, Keyboard, Modal, RefreshControl } from 'react-native';
 import { SearchScreen } from './SearchScreen';
 import { CatalogError } from '../../data/catalog';
 import { getDiscoveryContext } from '../../data/discovery-catalog';
@@ -10,7 +10,13 @@ import { RecentSearchesContext } from '../../data/recent-searches-context';
 import { SavedContext } from '../../data/saved-context';
 import { createSavedStore } from '../../data/saved-store';
 import { getSearchEvents } from '../../data/search-catalog';
-import { areas, context, searchPage } from '../../test/discovery-fixtures';
+import {
+  areas,
+  context,
+  numbered,
+  pagedSearch,
+  searchPage,
+} from '../../test/discovery-fixtures';
 
 jest.mock('expo-router', () => ({ useRouter: () => ({ push: jest.fn() }) }));
 jest.mock('../../data/search-catalog', () => ({
@@ -356,4 +362,196 @@ test('keeps the keyboard for short text and closes it when an event opens', asyn
   expect(dismiss).not.toHaveBeenCalled();
   fireEvent.press(screen.view.getByText('Jazz night'));
   expect(dismiss).toHaveBeenCalledTimes(1);
+});
+
+const passed = 'The date you chose has passed, so it was removed.';
+const onDay = (localDate: string) => {
+  const value = context('coacalco', localDate);
+  value.context.localDate = localDate;
+  return session({ context: value });
+};
+const applyRange = (
+  screen: Awaited<ReturnType<typeof setup>>,
+  ...days: string[]
+) => {
+  screen.press('Filters');
+  screen.press('Date: Custom date');
+  days.forEach(screen.press);
+  screen.press('Apply filters');
+};
+const lastRequest = () => search.mock.calls.at(-1)![0];
+
+test('a passed custom date is removed with a notice until a filter changes', async () => {
+  const screen = await setup();
+  screen.submit('jazz');
+  applyRange(screen, 'Friday, September 18, 2026');
+  await screen.appears('Jazz night');
+  screen.update(onDay('2026-09-19'));
+  await waitFor(() => expect(lastRequest().context).toBe('2026-09-19'));
+  expect(lastRequest().search).toMatchObject({ q: 'jazz', date: 'any' });
+  expect(lastRequest().search).not.toHaveProperty('from');
+  expect(screen.has('Filters')).toBe(true);
+  expect(screen.has('Remove filter: Sep 18')).toBe(false);
+  expect(screen.shows(passed)).toBe(true);
+  screen.press('Filters');
+  expect(screen.state('Date: Any date').selected).toBe(true);
+  screen.press('Close filters without applying');
+  expect(screen.shows(passed)).toBe(true);
+  screen.press('Filters');
+  screen.press('Category: Art');
+  screen.press('Apply filters');
+  expect(screen.shows(passed)).toBe(false);
+});
+
+test('a passed date that was the only condition leaves the search start', async () => {
+  const screen = await setup();
+  applyRange(screen, 'Friday, September 18, 2026');
+  await screen.appears('Jazz night');
+  screen.update(onDay('2026-09-19'));
+  expect(screen.shows('Jazz night')).toBe(false);
+  expect(screen.shows(passed)).toBe(true);
+  expect(screen.has('Show Art events')).toBe(true);
+  // A category added from here starts from the filters in effect.
+  screen.press('Show Art events');
+  expect(screen.has('Filters (1)')).toBe(true);
+  expect(screen.shows(passed)).toBe(false);
+  await waitFor(() => expect(lastRequest().search.date).toBe('any'));
+});
+
+test('a partly passed range uses the remaining days everywhere', async () => {
+  const screen = await setup();
+  applyRange(
+    screen,
+    'Friday, September 18, 2026',
+    'Sunday, September 20, 2026',
+  );
+  await screen.appears('Jazz night');
+  screen.update(onDay('2026-09-19'));
+  await waitFor(() =>
+    expect(lastRequest().search).toMatchObject({
+      date: 'custom',
+      from: '2026-09-19',
+      to: '2026-09-20',
+    }),
+  );
+  expect(screen.has('Remove filter: Sep 19 – Sep 20')).toBe(true);
+  expect(screen.shows(passed)).toBe(false);
+});
+
+test('a renewed context keeps every loaded page', async () => {
+  search.mockImplementation(pagedSearch(40));
+  const screen = await setup();
+  const ids = () =>
+    (screen.view.UNSAFE_getByType(FlatList).props.data as { id: string }[]).map(
+      (event) => event.id,
+    );
+  screen.submit('jazz');
+  await screen.appears('40 events for “jazz”');
+  screen.press('Load more events');
+  await waitFor(() => expect(ids()).toEqual(numbered(12)));
+  screen.update(session({ context: context('coacalco', 'renewed') }));
+  expect(ids()).toEqual(numbered(12));
+  await waitFor(() => expect(screen.shows(/Updating results/)).toBe(false));
+  expect(lastRequest().context).toBe('renewed');
+  expect(ids()).toEqual(numbered(12));
+});
+
+test('a removed date stays removed while another area loads or fails', async () => {
+  const screen = await setup();
+  screen.submit('jazz');
+  applyRange(screen, 'Friday, September 18, 2026');
+  await screen.appears('Jazz night');
+  screen.update(onDay('2026-09-19'));
+  await waitFor(() => expect(lastRequest().context).toBe('2026-09-19'));
+  for (const contextError of [null, 'Catalog down']) {
+    screen.update(
+      session({
+        selectedArea: areas[1]!,
+        context: undefined,
+        contextError,
+      }),
+    );
+    expect(screen.has('Filters')).toBe(true);
+    expect(screen.has('Remove filter: Sep 18')).toBe(false);
+    expect(screen.shows(passed)).toBe(true);
+  }
+});
+
+test('the spinner shows for a pull only, until the refresh succeeds or fails', async () => {
+  const screen = await setup();
+  screen.submit('jazz');
+  await screen.appears('Jazz night');
+  const control = () => screen.view.UNSAFE_getByType(RefreshControl).props;
+  let finish!: (value: ReturnType<typeof context>) => void;
+  let fail!: (error: Error) => void;
+  jest.mocked(getDiscoveryContext).mockImplementation(
+    () =>
+      new Promise((resolve, reject) => {
+        finish = resolve;
+        fail = reject;
+      }),
+  );
+  screen.update(session({ context: context('coacalco', 'foreground') }));
+  expect(control().refreshing).toBe(false);
+  screen.press('Refresh events');
+  await waitFor(() => expect(getDiscoveryContext).toHaveBeenCalledTimes(1));
+  expect(control().refreshing).toBe(false);
+  await act(async () => finish(context('coacalco', 'renewed')));
+
+  for (const end of [
+    () => finish(context('coacalco', 'pulled')),
+    () => fail(new Error('Catalog down')),
+  ]) {
+    const calls = jest.mocked(getDiscoveryContext).mock.calls.length;
+    act(() => control().onRefresh());
+    await waitFor(() =>
+      expect(getDiscoveryContext).toHaveBeenCalledTimes(calls + 1),
+    );
+    expect(control().refreshing).toBe(true);
+    await act(async () => end());
+    await waitFor(() => expect(control().refreshing).toBe(false));
+  }
+});
+
+test('a reload moves nothing around the rows once the header is out of view', async () => {
+  search.mockImplementation(pagedSearch(40));
+  const screen = await setup();
+  screen.submit('jazz');
+  await screen.appears('40 events for “jazz”');
+  const list = () => screen.view.UNSAFE_getByType(FlatList).props;
+  const scrollTo = (y: number) =>
+    act(() => list().onScroll({ nativeEvent: { contentOffset: { x: 0, y } } }));
+  act(() =>
+    list().ListHeaderComponent.props.onLayout({
+      nativeEvent: { layout: { height: 300 } },
+    }),
+  );
+  scrollTo(301);
+  search.mockImplementation(() => new Promise(() => {}));
+  screen.update(session({ context: context('coacalco', 'renewed') }));
+  expect(screen.shows(/Updating results/)).toBe(false);
+  expect(screen.state('Load more events').disabled).toBe(true);
+  const calls = search.mock.calls.length;
+  act(() => screen.endReached());
+  expect(search).toHaveBeenCalledTimes(calls);
+  scrollTo(0);
+  expect(screen.shows(/Updating results/)).toBe(true);
+});
+
+test('another area starts from the top of the results', async () => {
+  const top = jest.spyOn(FlatList.prototype, 'scrollToOffset');
+  const screen = await setup();
+  screen.submit('jazz');
+  await screen.appears('Jazz night');
+  top.mockClear();
+  screen.update(session({ context: context('coacalco', 'renewed') }));
+  expect(top).not.toHaveBeenCalled();
+  screen.update(
+    session({
+      selectedArea: areas.find((area) => area.id === 'tultitlan'),
+      context: context('tultitlan', 'elsewhere'),
+    }),
+  );
+  expect(top).toHaveBeenCalledWith({ offset: 0, animated: false });
+  top.mockRestore();
 });
