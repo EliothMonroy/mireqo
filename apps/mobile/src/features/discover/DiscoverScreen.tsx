@@ -12,12 +12,9 @@ import type { DiscoveryScope } from '../../data/discovery-catalog';
 import { categories, collections } from '../../domain/discovery-filters';
 import { formatReferenceDate } from '../../domain/event-format';
 import { useTheme } from '../../ui/theme';
-import {
-  DateChoices,
-  EventCardPlaceholders,
-  Notice,
-  discoveryStyles as styles,
-} from './DiscoveryParts';
+import { EventCardPlaceholders, Notice } from '../../ui/ListStates';
+import { screenStyles as styles } from '../../ui/screen-styles';
+import { DateChoices } from './DiscoveryParts';
 import { DiscoverySection } from './DiscoverySection';
 export function DiscoverScreen({
   data,

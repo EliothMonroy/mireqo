@@ -13,6 +13,7 @@ import {
 } from './discovery-catalog';
 import { discoveryError } from './discovery-session';
 import { CatalogError } from './catalog';
+import { useRetainedData } from './retained-data';
 export function useDiscoveryPreview(scope: DiscoveryScope) {
   const query = useQuery({
     queryKey: discoveryKey(scope, 'preview'),
@@ -22,7 +23,7 @@ export function useDiscoveryPreview(scope: DiscoveryScope) {
     placeholderData: (previous) =>
       previous && matchesScope(previous, scope) ? previous : undefined,
   });
-  const data = useRetainedData(query.data, scope);
+  const data = useRetainedData(query.data, scopeIdentity(scope));
   return {
     ...query,
     data,
@@ -47,7 +48,7 @@ export function useDiscoveryList(scope: DiscoveryScope) {
         ? previous
         : undefined,
   });
-  const data = useRetainedData(query.data, scope);
+  const data = useRetainedData(query.data, scopeIdentity(scope));
   return {
     ...query,
     data,
@@ -60,25 +61,13 @@ export function useDiscoveryList(scope: DiscoveryScope) {
   };
 }
 
-// Keep prior successful content only within the same area and filter scope. A
-// new generation can fail without discarding usable rows from that scope.
-function useRetainedData<T>(
-  current: T | undefined,
-  scope: DiscoveryScope,
-): T | undefined {
-  const key = JSON.stringify([
+function scopeIdentity(scope: DiscoveryScope) {
+  return JSON.stringify([
     scope.areaId,
     scope.date,
     scope.category,
     scope.collection,
   ]);
-  const [previous, setPrevious] = useState({ key, data: current });
-  if (
-    previous.key !== key ||
-    (current !== undefined && current !== previous.data)
-  )
-    setPrevious({ key, data: current });
-  return current ?? (previous.key === key ? previous.data : undefined);
 }
 function matchesScope(page: DiscoveryEventsResponse, scope: DiscoveryScope) {
   return (
