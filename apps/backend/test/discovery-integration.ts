@@ -6,6 +6,7 @@ import {
   type DiscoveryDate,
   type DiscoveryEventsQuery,
   type EventSummary,
+  type SearchEventsQuery,
 } from '@mireqo/contracts';
 import type { Database } from '../src/db/database.ts';
 import { seedDemo } from '../src/db/demo.ts';
@@ -178,6 +179,77 @@ export async function verifyDiscovery(db: Kysely<Database>, url: string) {
         await all({ ...base, date, collection: 'music' }),
         await all({ ...base, date, category: 'music' }),
       );
+    }
+    // Event lists read search without a query. With nothing chosen in a list,
+    // that must return exactly what the Discover scope it came from returns.
+    const areaIds = (
+      await db
+        .selectFrom('catalog_events')
+        .select('area_id')
+        .distinct()
+        .execute()
+    ).map((r) => r.area_id);
+    assert.ok(areaIds.length > 1);
+    async function searched(query: SearchEventsQuery) {
+      let cursor: string | null = null;
+      const ids: string[] = [];
+      do {
+        const page = await catalog.searchEvents({
+          ...query,
+          limit: 30,
+          ...(cursor ? { cursor } : {}),
+        });
+        ids.push(...page.items.map((e) => e.id));
+        cursor = page.nextCursor;
+      } while (cursor);
+      return ids;
+    }
+    for (const areaId of areaIds) {
+      const scope = {
+        areaId,
+        context: (await catalog.discoveryContext(areaId)).context.token,
+      };
+      for (const date of [
+        'default',
+        'today',
+        'tomorrow',
+        'weekend',
+        'week',
+      ] as const) {
+        const chosen = date === 'default' ? 'any' : date;
+        const pairs: [
+          Partial<DiscoveryEventsQuery>,
+          Partial<SearchEventsQuery>,
+        ][] = [
+          [{}, {}],
+          ...(['music', 'market', 'art', 'outdoors'] as const).map(
+            (
+              category,
+            ): [Partial<DiscoveryEventsQuery>, Partial<SearchEventsQuery>] => [
+              { category },
+              { category: [category] },
+            ],
+          ),
+          [{ collection: 'free' }, { price: 'free' }],
+          [{ collection: 'music' }, { category: ['music'] }],
+          // Temporal collections exist only under the default date.
+          ...(date === 'default'
+            ? ([
+                [{ collection: 'today' }, { date: 'today' }],
+                [{ collection: 'weekend' }, { date: 'weekend' }],
+              ] satisfies [
+                Partial<DiscoveryEventsQuery>,
+                Partial<SearchEventsQuery>,
+              ][])
+            : []),
+        ];
+        for (const [discovery, search] of pairs)
+          assert.deepEqual(
+            await searched({ ...scope, date: chosen, ...search }),
+            await all({ ...scope, date, ...discovery }),
+            JSON.stringify([areaId, date, discovery]),
+          );
+      }
     }
     assert.deepEqual(await all({ ...base, collection: 'today' }), today);
     assert.deepEqual(

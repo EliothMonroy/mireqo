@@ -1,3 +1,4 @@
+2026-12-24 — Add filters to Discover's event lists: date, category, price and time of day, with removable chips and a count of matching events. The condition a list is named after stays fixed.
 2026-12-24 — Add a Search tab on Android and iOS with keyword search, recent searches, and date, category, price and time-of-day filters including a custom date range.
 2026-12-24 — Add a backend search API that finds events in an area by keyword and combines date, category, price and time-of-day filters, with totals and stable paging.
 2026-12-24 — Run the full repository check on every pull request and push to main, fix the formatting that made it fail, and stop one Discover test from timing out on slow machines.

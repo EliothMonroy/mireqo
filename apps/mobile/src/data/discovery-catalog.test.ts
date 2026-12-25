@@ -54,8 +54,8 @@ test('passes full filter context and cancellation, rejecting mismatched response
     );
   }
 });
-test('query identities include every scope and distinguish preview from full list', () => {
-  const baseline = discoveryKey(scope, 'preview');
+test('query identities include every scope', () => {
+  const baseline = discoveryKey(scope);
   for (const override of [
     { areaId: 'tultitlan' },
     { context: 'next' },
@@ -63,8 +63,5 @@ test('query identities include every scope and distinguish preview from full lis
     { category: 'market' as const },
     { collection: 'free' as const },
   ])
-    expect(discoveryKey({ ...scope, ...override }, 'preview')).not.toEqual(
-      baseline,
-    );
-  expect(discoveryKey(scope, 'list')).not.toEqual(baseline);
+    expect(discoveryKey({ ...scope, ...override })).not.toEqual(baseline);
 });

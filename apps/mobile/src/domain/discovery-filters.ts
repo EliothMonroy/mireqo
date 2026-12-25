@@ -31,17 +31,16 @@ export const collections: { id: DiscoveryCollection; label: string }[] = [
 ];
 export function scopeTitle(
   scope: Pick<DiscoveryScope, 'category' | 'collection' | 'date'>,
+  // A list's date filter can change after it was opened.
+  anyDate = scope.date === 'default',
 ): string {
   return (
     (scope.collection &&
       collections.find((item) => item.id === scope.collection)?.label) ||
     (scope.category &&
       categories.find((item) => item.id === scope.category)?.label) ||
-    (scope.date === 'default' ? 'All upcoming events' : 'All events')
+    (anyDate ? 'All upcoming events' : 'All events')
   );
-}
-export function dateLabel(date: DiscoveryDate): string {
-  return dates.find((item) => item.id === date)!.label;
 }
 // Route values are external input, including deep links. Never coerce arrays or unknown filters.
 export function parseDiscoveryRoute(
@@ -84,14 +83,4 @@ export function parseDiscoveryRoute(
     ...(category ? { category: category as DiscoveryCategory } : {}),
     ...(collection ? { collection: collection as DiscoveryCollection } : {}),
   };
-}
-
-export function scopeDateLabel(
-  scope: Pick<DiscoveryScope, 'date' | 'collection'>,
-): string {
-  return dateLabel(
-    scope.collection === 'today' || scope.collection === 'weekend'
-      ? scope.collection
-      : scope.date,
-  );
 }

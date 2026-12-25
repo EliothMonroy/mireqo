@@ -1,10 +1,6 @@
 import { useState } from 'react';
 import type { DiscoveryEventsResponse } from '@mireqo/contracts';
-import {
-  useInfiniteQuery,
-  useQuery,
-  useQueryClient,
-} from '@tanstack/react-query';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   discoveryKey,
   getDiscoveryEvents,
@@ -16,7 +12,7 @@ import { CatalogError } from './catalog';
 import { useRetainedData } from './retained-data';
 export function useDiscoveryPreview(scope: DiscoveryScope) {
   const query = useQuery({
-    queryKey: discoveryKey(scope, 'preview'),
+    queryKey: discoveryKey(scope),
     queryFn: ({ signal }) => getDiscoveryEvents(scope, null, 2, signal),
     staleTime: Infinity,
     refetchOnWindowFocus: false,
@@ -34,33 +30,6 @@ export function useDiscoveryPreview(scope: DiscoveryScope) {
       query.error.code === 'INVALID_REQUEST',
   };
 }
-export function useDiscoveryList(scope: DiscoveryScope) {
-  const query = useInfiniteQuery({
-    queryKey: discoveryKey(scope, 'list'),
-    queryFn: ({ signal, pageParam }) =>
-      getDiscoveryEvents(scope, pageParam, 6, signal),
-    initialPageParam: null as string | null,
-    getNextPageParam: (page) => page.nextCursor,
-    staleTime: Infinity,
-    refetchOnWindowFocus: false,
-    placeholderData: (previous) =>
-      previous?.pages[0] && matchesScope(previous.pages[0], scope)
-        ? previous
-        : undefined,
-  });
-  const data = useRetainedData(query.data, scopeIdentity(scope));
-  return {
-    ...query,
-    data,
-    stale: query.isPlaceholderData || (!query.data && !!data),
-    items: data?.pages.flatMap((page) => page.items) ?? [],
-    message: discoveryError(query.error),
-    restart:
-      query.error instanceof CatalogError &&
-      query.error.code === 'INVALID_REQUEST',
-  };
-}
-
 function scopeIdentity(scope: DiscoveryScope) {
   return JSON.stringify([
     scope.areaId,

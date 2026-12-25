@@ -1,8 +1,8 @@
 import { useState, type ReactNode } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { pickDay, remainingRange } from '../../domain/calendar';
-import { categories } from '../../domain/discovery-filters';
+import { pickDay, remainingRange } from '../domain/calendar';
+import { categories } from '../domain/discovery-filters';
 import {
   defaultFilters,
   isCompleteFilters,
@@ -12,21 +12,24 @@ import {
   searchTimes,
   toggleCategory,
   type SearchFilters,
-} from '../../domain/search-filters';
-import { Action } from '../../ui/Action';
-import { Calendar } from '../../ui/Calendar';
-import { Chip, chipStyles } from '../../ui/Chip';
-import { useTheme } from '../../ui/theme';
+} from '../domain/search-filters';
+import { Action } from './Action';
+import { Calendar } from './Calendar';
+import { Chip, chipStyles } from './Chip';
+import { useTheme } from './theme';
 
 // Edits stay in this draft until Apply; closing the sheet unmounts it.
 export function FilterSheet({
   applied,
   today,
+  hiddenSection,
   onApply,
   onClose,
 }: {
   applied: SearchFilters;
   today?: string;
+  // A condition the screen fixes cannot be changed here.
+  hiddenSection?: 'date' | 'category' | 'price';
   onApply: (filters: SearchFilters) => void;
   onClose: () => void;
 }) {
@@ -75,25 +78,26 @@ export function FilterSheet({
         </Pressable>
       </View>
       <ScrollView contentContainerStyle={styles.content}>
-        {section(
-          'Date',
-          searchDates.map((item) => (
-            <Chip
-              key={item.id}
-              label={item.label}
-              accessibilityLabel={`Date: ${item.label}`}
-              selected={draft.date === item.id}
-              onPress={() =>
-                setDraft({
-                  ...draft,
-                  date: item.id,
-                  range: item.id === 'custom' ? draft.range : null,
-                })
-              }
-            />
-          )),
-        )}
-        {draft.date === 'custom' && (
+        {hiddenSection !== 'date' &&
+          section(
+            'Date',
+            searchDates.map((item) => (
+              <Chip
+                key={item.id}
+                label={item.label}
+                accessibilityLabel={`Date: ${item.label}`}
+                selected={draft.date === item.id}
+                onPress={() =>
+                  setDraft({
+                    ...draft,
+                    date: item.id,
+                    range: item.id === 'custom' ? draft.range : null,
+                  })
+                }
+              />
+            )),
+          )}
+        {hiddenSection !== 'date' && draft.date === 'custom' && (
           <View style={styles.calendar}>
             <Text
               accessibilityLiveRegion="polite"
@@ -118,30 +122,32 @@ export function FilterSheet({
             )}
           </View>
         )}
-        {section(
-          'Category',
-          categories.map((item) => (
-            <Chip
-              key={item.id}
-              label={item.label}
-              accessibilityLabel={`Category: ${item.label}`}
-              selected={draft.category.includes(item.id)}
-              onPress={() => setDraft(toggleCategory(draft, item.id))}
-            />
-          )),
-        )}
-        {section(
-          'Price',
-          searchPrices.map((item) => (
-            <Chip
-              key={item.id}
-              label={item.label}
-              accessibilityLabel={`Price: ${item.label}`}
-              selected={draft.price === item.id}
-              onPress={() => setDraft({ ...draft, price: item.id })}
-            />
-          )),
-        )}
+        {hiddenSection !== 'category' &&
+          section(
+            'Category',
+            categories.map((item) => (
+              <Chip
+                key={item.id}
+                label={item.label}
+                accessibilityLabel={`Category: ${item.label}`}
+                selected={draft.category.includes(item.id)}
+                onPress={() => setDraft(toggleCategory(draft, item.id))}
+              />
+            )),
+          )}
+        {hiddenSection !== 'price' &&
+          section(
+            'Price',
+            searchPrices.map((item) => (
+              <Chip
+                key={item.id}
+                label={item.label}
+                accessibilityLabel={`Price: ${item.label}`}
+                selected={draft.price === item.id}
+                onPress={() => setDraft({ ...draft, price: item.id })}
+              />
+            )),
+          )}
         {section(
           'Time of day',
           searchTimes.map((item) => (

@@ -39,10 +39,9 @@ export async function getDiscoveryEvents(
     throw new Error('Discovery context mismatch');
   return result;
 }
-export const discoveryKey = (scope: DiscoveryScope, kind: 'preview' | 'list') =>
+export const discoveryKey = (scope: DiscoveryScope) =>
   [
     'discovery',
-    kind,
     scope.areaId,
     scope.context,
     scope.date,

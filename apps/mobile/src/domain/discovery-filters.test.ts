@@ -1,8 +1,4 @@
-import {
-  parseDiscoveryRoute,
-  scopeTitle,
-  scopeDateLabel,
-} from './discovery-filters';
+import { parseDiscoveryRoute, scopeTitle } from './discovery-filters';
 const valid = {
   areaId: 'coacalco',
   context: 'token',
@@ -27,14 +23,7 @@ test('collection and category titles remain meaningful independently of date', (
     'Free Events',
   );
   expect(scopeTitle({ date: 'default' })).toBe('All upcoming events');
-});
-
-test('temporal collection labels identify their calendar range rather than default upcoming eligibility', () => {
-  expect(scopeDateLabel({ date: 'default', collection: 'today' })).toBe(
-    'Today',
-  );
-  expect(scopeDateLabel({ date: 'default', collection: 'weekend' })).toBe(
-    'This Weekend',
-  );
-  expect(scopeDateLabel({ date: 'today', collection: 'free' })).toBe('Today');
+  // In a list the current date filter decides, not the date it was opened with.
+  expect(scopeTitle({ date: 'today' }, true)).toBe('All upcoming events');
+  expect(scopeTitle({ date: 'default' }, false)).toBe('All events');
 });

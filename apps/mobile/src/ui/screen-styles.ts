@@ -1,5 +1,6 @@
 import { StyleSheet } from 'react-native';
 export const screenStyles = StyleSheet.create({
+  listHeader: { marginBottom: 16 },
   screen: { flex: 1 },
   content: {
     padding: 24,
