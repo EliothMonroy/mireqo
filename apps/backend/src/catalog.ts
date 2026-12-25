@@ -8,10 +8,13 @@ import {
   type EventsResponse,
 } from '@mireqo/contracts';
 import { createDiscovery, type Discovery } from './discovery.ts';
+import { createSearch, type Search } from './search.ts';
+import { createSigner } from './signing.ts';
+import { requireDemoCatalog } from './browsing.ts';
 import type { Database } from './db/database.ts';
 import { CatalogError, toArea } from './catalog-model.ts';
 export { CatalogError } from './catalog-model.ts';
-export interface Catalog extends Discovery {
+export interface Catalog extends Discovery, Search {
   eventDetails(eventId: string): Promise<EventDetailsResponse>;
   areas(): Promise<{ items: Area[] }>;
   events(query: EventsQuery): Promise<EventsResponse>;
@@ -40,16 +43,12 @@ export function createCatalog(
   enabled: boolean,
   clock: () => Date = () => new Date(),
 ): Catalog {
-  function guard() {
-    if (!enabled)
-      throw new CatalogError(
-        503,
-        'CATALOG_UNAVAILABLE',
-        'Demo catalog is available only in local development',
-      );
-  }
+  // Search accepts the contexts that discovery issues.
+  const signer = createSigner();
+  const guard = () => requireDemoCatalog(enabled);
   return {
-    ...createDiscovery(db, enabled, clock),
+    ...createDiscovery(db, enabled, clock, signer),
+    ...createSearch(db, enabled, clock, signer),
     async eventDetails(eventId) {
       guard();
       // A single joined statement observes event and dataset metadata together.

@@ -111,3 +111,45 @@ test('relative calendar ranges use selected-area dates and calendar boundaries',
   });
   assert.equal(dateRange('2026-09-18', 'default'), null);
 });
+
+test('search date ranges cross week, month and year boundaries', async () => {
+  const { searchDateRange } = await import('../src/discovery-date.ts');
+  for (const [today, start, end] of [
+    // Monday and Sunday of one week share the following week.
+    ['2026-09-14', '2026-09-21', '2026-09-27'],
+    ['2026-09-20', '2026-09-21', '2026-09-27'],
+    ['2026-09-21', '2026-09-28', '2026-10-04'],
+    ['2026-12-24', '2026-12-28', '2027-01-03'],
+    ['2026-12-31', '2027-01-04', '2027-01-10'],
+    ['2024-02-22', '2024-02-26', '2024-03-03'],
+  ] as const)
+    assert.deepEqual(
+      searchDateRange(today, { date: 'next-week', from: null, to: null }),
+      { start, end },
+      today,
+    );
+  assert.deepEqual(
+    searchDateRange('2026-09-18', {
+      date: 'custom',
+      from: '2026-12-31',
+      to: '2027-01-01',
+    }),
+    { start: '2026-12-31', end: '2027-01-01' },
+  );
+  assert.deepEqual(
+    searchDateRange('2026-12-31', { date: 'week', from: null, to: null }),
+    { start: '2026-12-31', end: '2027-01-03' },
+  );
+  assert.equal(
+    searchDateRange('2026-09-18', { date: 'any', from: null, to: null }),
+    null,
+  );
+});
+
+test('time-of-day windows divide the whole day', async () => {
+  const { hoursOfDay } = await import('../src/discovery-date.ts');
+  assert.deepEqual(hoursOfDay('morning'), [5, 6, 7, 8, 9, 10, 11]);
+  assert.deepEqual(hoursOfDay('afternoon'), [12, 13, 14, 15, 16, 17]);
+  assert.deepEqual(hoursOfDay('evening'), [18, 19, 20, 21]);
+  assert.deepEqual(hoursOfDay('night'), [22, 23, 0, 1, 2, 3, 4]);
+});
