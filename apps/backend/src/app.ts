@@ -9,6 +9,8 @@ import {
   DiscoveryContextResponseSchema,
   DiscoveryEventsQuerySchema,
   DiscoveryEventsResponseSchema,
+  SearchEventsQuerySchema,
+  SearchEventsResponseSchema,
   AreasResponseSchema,
   EventsResponseSchema,
   EventsQuerySchema,
@@ -190,6 +192,31 @@ export async function createApp(
       try {
         if (!catalog) throw new Error();
         return await catalog.discoveryEvents(request.query);
+      } catch (error) {
+        const problem = failure(error);
+        return reply
+          .code(problem.statusCode as 400 | 404 | 503)
+          .send({ error: { code: problem.code, message: problem.message } });
+      }
+    },
+  );
+  app.get(
+    '/v1/search/events',
+    {
+      schema: {
+        querystring: SearchEventsQuerySchema,
+        response: {
+          200: SearchEventsResponseSchema,
+          400: ErrorSchema,
+          404: ErrorSchema,
+          503: ErrorSchema,
+        },
+      },
+    },
+    async (request, reply) => {
+      try {
+        if (!catalog) throw new Error();
+        return await catalog.searchEvents(request.query);
       } catch (error) {
         const problem = failure(error);
         return reply

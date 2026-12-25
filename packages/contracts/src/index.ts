@@ -24,3 +24,4 @@ export * from './catalog.ts';
 
 export * from './discovery.ts';
 export * from './event-details.ts';
+export * from './search.ts';

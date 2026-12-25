@@ -4,6 +4,8 @@ import {
 } from './event-details-integration.ts';
 import { verifyDiscovery } from './discovery-integration.ts';
 import { verifyCatalog } from './catalog-integration.ts';
+import { verifySearch } from './search-integration.ts';
+import { verifySearchBoundaries } from './search-boundaries-integration.ts';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
@@ -67,6 +69,8 @@ test('real PostGIS, migrations, isolation, imports and process-loss recovery', a
     );
     await verifyEventDetails(db, url);
     await verifyDiscovery(db, url);
+    await verifySearch(db, url);
+    await verifySearchBoundaries(db, url);
     await verifyCatalog(db, url);
     const spatial = await sql<{
       distance: number;
