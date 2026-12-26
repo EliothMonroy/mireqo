@@ -11,4 +11,4 @@ Measured on the 14-core, 24 GB development Mac on 2026-12-25, with other project
 
 - On a 2 GB VM both databases became healthy and `pnpm test:integration` passed, using 453 MB of memory in the VM.
 - `pnpm db:test:stop` stopped only the test database.
-- These runs used a start period of 1 minute. It was raised to 3 minutes afterwards, and that version has only been validated with `docker compose config`.
+- These runs used a start period of 1 minute and a check over the local socket. The final version uses 3 minutes and TCP; see [testing.md](testing.md).

@@ -1,22 +1,18 @@
 # Testing
 
-Verdict: **not complete; no defect found**. The required run against a database was not done. Tested the uncommitted working tree on `ff2dbb7`, 2026-12-25.
+Verdict: **PASS**, after one defect was fixed. Run on 2026-12-25 on this branch merged with `main` at `8a64632`, in the 2 GB VM, at a load of 40 to 80. The independent tester had only read the change, because another session was using the VM; the coordinator, who wrote it, made these runs.
 
-## Why it is blocked
+## Found and fixed
 
-- The `mireqo` VM was already running. The worktree `toolcall-integration-timeouts` had created both containers at 19:41 and was running integration tests. `pnpm db:up` from this branch would have recreated its containers, because the Compose configuration hashes differ.
-- An isolated Compose project with other ports was refused by the permission system, so it was not started. The VM was neither started nor stopped by the tester.
+- `db:test:up` reported a new container as healthy about 8 seconds too early, and the integration tests then failed with "Connection terminated unexpectedly". First-time setup runs a temporary server that listens only on the local socket, and the check every second caught it. The check now uses TCP (`-h 127.0.0.1`), which that server does not accept.
 
-## Results
+## Results after the fix
 
-- `docker compose config` accepts the file and resolves the health check to `start_period` 3m, `start_interval` 1s, `interval` 1m, `timeout` 5s and `retries` 3 for both services. The engine is 29.5.2.
-- `db:test:stop` names only `test-db` (read, not run).
-- The other worktree's two databases, with the old health checks, used 216 MB and 66 MB in this 2 GB VM.
+- Three times in a row: `db:test:stop`, `db:test:up` (12 to 16 s until healthy), then `test:integration` (exit 0 in 47, 75 and 83 s).
+- `db:test:up` and `db:test:stop` did not touch the development container.
+- `db:up` recreated the development container in 13 s. Row counts and content hashes of its events, source records, areas and migrations were the same before and after.
+- Once healthy, the checks ran one minute apart. The idle test database used 0.5 CPU s per minute over three minutes.
 
-## Not verified by the tester
+## Not explained
 
-- `--wait` with the new health check, the check interval once healthy, `db:test:stop`, keeping development data, and `pnpm test:integration` from this branch. The implementer reports most of these as passing.
-
-## Note
-
-- Until every worktree has this change, `db:up` or `db:test:up` from a worktree with the other version recreates the shared containers. That drops open connections and the test data; the development volume is kept.
+- The VM refused connections for some minutes around 21:38 on the same day, at 2 GB. The session using it found no out-of-memory, hung-task or lockup message in the guest's journal. The cause is unknown.
