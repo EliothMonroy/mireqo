@@ -77,6 +77,16 @@ mise exec -- pnpm run dev
 
 With `--no-bundler`, start Metro separately. For an Android emulator, `adb reverse tcp:8081 tcp:8081` connects its localhost to Metro when needed. A simulator can reach host localhost; a physical device needs an appropriate reachable network address. Use the default Metro listener for both platforms. With this Node/Expo combination, `--localhost` can bind only IPv6 while the generated bundle URL uses IPv4; avoid that flag if the app cannot reach Metro. The first native command installs the development build. JavaScript-only edits normally use Metro; rebuild after native dependency or configuration changes.
 
+### Reusing native builds
+
+`apps/mobile/build-cache.cjs` is an Expo build cache provider. After a Debug build for a simulator or an Android device, `pnpm ios` and `pnpm android` keep a copy in `~/Library/Caches/mireqo-native-builds` (`~/.cache/mireqo-native-builds` outside macOS). Later runs in any worktree with the same native inputs install that copy instead of compiling. The key is Expo's fingerprint of `app.json` and autolinking, every installed package version, and the Xcode version for iOS or the device architecture for Android. The app's own JavaScript is not part of it because Metro serves it. The two most recently used builds are kept for each platform.
+
+- `--no-build-cache` ignores the copy and compiles. Use it after editing generated native files by hand.
+- Release builds and `--scheme` builds always compile.
+- A build is shared only if `pnpm ios` or `pnpm android` generated its `ios/` or `android/` project, and neither the native inputs nor that project have changed since. After a configuration change with an existing native project, regenerate the project as described below; the build then works as before but is not shared. To share it, delete the ignored `ios/` or `android/` directory first and let the command generate it.
+- Direct `xcodebuild` and `gradlew` calls bypass this. Use `--device generic` with `pnpm ios` to build without a simulator.
+- When connected Android devices have different architectures, the build is compiled and not shared, unless `--all-arch` is used.
+
 ## Native configuration and environment
 
 `apps/mobile/app.json` and config plugins own lasting native settings. Generated `android/` and `ios/` are ignored. Ordinary native commands create missing projects but do not silently clean existing ones. After configuration changes, explicitly run:

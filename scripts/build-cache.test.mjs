@@ -1,0 +1,138 @@
+import assert from 'node:assert/strict';
+import {
+  chmodSync,
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readdirSync,
+  readFileSync,
+  readlinkSync,
+  rmSync,
+  statSync,
+  symlinkSync,
+  utimesSync,
+  writeFileSync,
+} from 'node:fs';
+import { tmpdir } from 'node:os';
+import path from 'node:path';
+import test from 'node:test';
+import provider from '../apps/mobile/build-cache.cjs';
+
+function setup(t) {
+  const root = mkdtempSync(path.join(tmpdir(), 'mireqo-build-cache-'));
+  const directory = path.join(root, 'cache');
+  t.after(() => {
+    delete process.env.MIREQO_NATIVE_GENERATED;
+    rmSync(root, { recursive: true, force: true });
+  });
+  const worktree = (name) => {
+    const projectRoot = path.join(root, name);
+    const native = path.join(projectRoot, 'ios');
+    mkdirSync(native, { recursive: true });
+    writeFileSync(path.join(native, 'Podfile'), 'generated');
+    const buildPath = path.join(projectRoot, 'Mireqo.app');
+    mkdirSync(buildPath);
+    writeFileSync(path.join(buildPath, 'Mireqo'), name);
+    chmodSync(path.join(buildPath, 'Mireqo'), 0o755);
+    symlinkSync('Mireqo', path.join(buildPath, 'link'));
+    const call = (fingerprintHash) => ({
+      projectRoot,
+      platform: 'ios',
+      fingerprintHash,
+      buildPath,
+    });
+    return {
+      native,
+      // `generated`: Expo creates the native project in this same command.
+      resolve: (hash, generated = false) => {
+        process.env.MIREQO_NATIVE_GENERATED = generated ? 'ios' : '';
+        return provider.resolveBuildCache(call(hash), { directory });
+      },
+      upload: (hash) => provider.uploadBuildCache(call(hash), { directory }),
+    };
+  };
+  return { directory, worktree };
+}
+
+test('a build is reused by another worktree with the same native inputs only', async (t) => {
+  const { worktree } = setup(t);
+  const first = worktree('first');
+  assert.equal(await first.resolve('a', true), null);
+  await first.upload('a');
+  const second = worktree('second');
+  const build = await second.resolve('a', true);
+  assert.equal(readFileSync(path.join(build, 'Mireqo'), 'utf8'), 'first');
+  assert.equal(statSync(path.join(build, 'Mireqo')).mode & 0o777, 0o755);
+  assert.equal(readlinkSync(path.join(build, 'link')), 'Mireqo');
+  assert.equal(await second.resolve('b', true), null);
+});
+
+test('a build of a native project older than the configuration is not shared', async (t) => {
+  const { directory, worktree } = setup(t);
+  const tree = worktree('tree');
+  await tree.resolve('a');
+  assert.equal(await tree.upload('a'), null, 'origin of the project unknown');
+  await tree.resolve('a', true);
+  await tree.resolve('b');
+  assert.equal(await tree.upload('b'), null, 'configuration changed since');
+  assert.equal(existsSync(directory), false);
+});
+
+test('a native project edited after generation is not shared, build output aside', async (t) => {
+  const { directory, worktree } = setup(t);
+  const tree = worktree('tree');
+  await tree.resolve('a', true);
+  mkdirSync(path.join(tree.native, 'Pods'));
+  writeFileSync(path.join(tree.native, 'Pods/output'), 'x');
+  writeFileSync(path.join(tree.native, 'Podfile'), 'edited');
+  assert.equal(await tree.upload('a'), null);
+  writeFileSync(path.join(tree.native, 'Podfile'), 'generated');
+  assert.ok(await tree.upload('a'));
+  writeFileSync(path.join(directory, 'ios-a/.DS_Store'), '');
+  assert.match(await tree.resolve('a'), /Mireqo\.app$/);
+});
+
+test('only the two latest used builds are kept', async (t) => {
+  const { directory, worktree } = setup(t);
+  const tree = worktree('tree');
+  for (const [age, hash] of ['a', 'b', 'c'].entries()) {
+    await tree.resolve(hash, true);
+    if (hash === 'c') await tree.resolve('a');
+    await tree.upload(hash);
+    const time = new Date(Date.now() - (10 - age) * 60_000);
+    if (hash !== 'c')
+      utimesSync(path.join(directory, `ios-${hash}`), time, time);
+  }
+  assert.deepEqual(readdirSync(directory).sort(), ['ios-a', 'ios-c']);
+});
+
+test('an unreadable device compiles as usual instead of stopping the command', async (t) => {
+  const previous = process.env.ANDROID_HOME;
+  t.after(() => {
+    if (previous === undefined) delete process.env.ANDROID_HOME;
+    else process.env.ANDROID_HOME = previous;
+  });
+  t.mock.method(console, 'warn', () => {});
+  process.env.ANDROID_HOME = '/nonexistent';
+  assert.equal(
+    await provider.calculateFingerprintHash({
+      projectRoot: '/nonexistent',
+      platform: 'android',
+      runOptions: {},
+    }),
+    null,
+  );
+});
+
+test('Release, custom scheme and --no-build-cache builds are never shared', async () => {
+  const hash = (platform, runOptions) =>
+    provider.calculateFingerprintHash({
+      projectRoot: '/nonexistent',
+      platform,
+      runOptions,
+    });
+  assert.equal(await hash('ios', { configuration: 'Release' }), null);
+  assert.equal(await hash('ios', { scheme: 'Other' }), null);
+  assert.equal(await hash('ios', { buildCache: false }), null);
+  assert.equal(await hash('android', { variant: 'release' }), null);
+});
