@@ -57,6 +57,7 @@ If commit, push, PR creation, or cleanup cannot complete, preserve the work and 
 
 - Use the documented branch/worktree inventory and Git state to identify only resources created for this feature.
 - Confirm no agent is still using a worktree before removing it.
+- Remove the scratch copies and Xcode DerivedData of removed worktrees as described in the [compute budget](implement_new_feature.md#compute-budget).
 - Inspect each candidate for uncommitted/untracked files and work not preserved in the delivered feature. Divergent commits or dirty files require investigation, not forced deletion.
 - Remove temporary task worktrees and branches only after their relevant work is safely preserved and delivery has succeeded. Never delete unrelated resources or use blanket cleanup commands.
 - Preserve the PR's source branch while the PR remains open. Preserve any worktree containing unpreserved work, including delivery notes. Report resources intentionally retained and why.

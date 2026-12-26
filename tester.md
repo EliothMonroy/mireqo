@@ -14,6 +14,7 @@ Follow [AGENTS.md](AGENTS.md), the workflow in [implement_new_feature.md](implem
 - Add or improve tests where meaningful coverage is missing. Do not weaken expectations to fit the implementation or fix application code yourself.
 - Record verification in `plans/<feature-name>/testing.md`: requirement/task references, tested code state, commands, outcomes, platform/device context, evidence, failures, and unverified behavior.
 - Distinguish automated checks, manual verification, native build results, and device tests. Missing required verification blocks a passing handoff.
+- Follow the [compute budget](implement_new_feature.md#compute-budget): repeat a full check only when it covers a state the implementer's record does not.
 - After fixes, rerun affected checks and relevant regressions. If code changes after testing, reassess the affected evidence before handing off.
 
 ## Backend and integration verification

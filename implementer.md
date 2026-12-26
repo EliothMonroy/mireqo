@@ -22,6 +22,7 @@ Follow [AGENTS.md](AGENTS.md), the workflow in [implement_new_feature.md](implem
 - Route unclear requirements, material deviations, or decisions outside the plan back to the planner for clarification with the user.
 - Add or update meaningful tests alongside changes and run the applicable available checks.
 - Keep `tasks.md` current and write `implementation.md` with changes, relevant files, decisions within scope, commands/results, platform verification, limitations, and handoff details.
+- Follow the [compute budget](implement_new_feature.md#compute-budget), and record the exact state your last full check covered so the tester does not have to repeat it.
 - Separate implemented, verified, and blocked work. Never treat unavailable required verification as a pass.
 - Address defects returned by the tester or reviewer without silently changing intended behavior. After fixes, repeat affected checks and hand back to the tester.
 
