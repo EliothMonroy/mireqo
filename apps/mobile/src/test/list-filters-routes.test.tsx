@@ -105,6 +105,7 @@ test('each list starts from its own selection, through Discover, tabs and detail
       '(tabs)/(discover)/events': EventsRoute,
       '(tabs)/search': SearchExperience,
       '(tabs)/saved': () => <Text>Saved tab</Text>,
+      '(tabs)/settings': () => null,
       event: () => <Text>Event details</Text>,
     },
     { initialUrl: '/' },

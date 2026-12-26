@@ -103,6 +103,7 @@ test('Search keeps its state across details and tabs, apart from Discover but sh
       '(tabs)/(discover)/index': DiscoverExperience,
       '(tabs)/search': SearchExperience,
       '(tabs)/saved': () => <Text>Saved tab</Text>,
+      '(tabs)/settings': () => null,
       event: () => <Text>Event details</Text>,
     },
     { initialUrl: '/search' },
