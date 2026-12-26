@@ -85,7 +85,9 @@ function useSession() {
       void areas.refetch();
     },
     selectedArea,
-    hydrating: preference.hydrating,
+    // A stored area is only known once the list of areas has loaded.
+    hydrating:
+      preference.hydrating || (preference.areaId !== null && areas.isPending),
     persistenceError: preference.error,
     retryPersistence: preference.retryPersistence,
     selectArea: (id: string) => {

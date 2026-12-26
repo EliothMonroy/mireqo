@@ -4,15 +4,18 @@ import { LocationSelector } from '../features/location/LocationSelector';
 
 export function AreaSelector({
   data,
+  title,
   onChosen,
   onClose,
 }: {
   data: DiscoverySession;
+  title?: string;
   onChosen: () => void;
   onClose?: () => void;
 }) {
   return (
     <LocationSelector
+      title={title}
       areas={data.areas}
       selectedId={data.selectedArea?.id}
       loading={data.areasLoading}

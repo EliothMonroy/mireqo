@@ -7,7 +7,16 @@ import { Notice } from '../../ui/ListStates';
 import { screenStyles as styles } from '../../ui/screen-styles';
 import { useTheme } from '../../ui/theme';
 
-export function InterestsScreen({ onDone }: { onDone: () => void }) {
+export function InterestsScreen({
+  onDone,
+  doneLabel = 'Done',
+  areaProblem,
+}: {
+  onDone: () => void;
+  doneLabel?: string;
+  // Shown where the area was chosen just before this screen.
+  areaProblem?: { message: string; label: string; onPress: () => void } | null;
+}) {
   const theme = useTheme();
   const { items, problem, store } = useInterests();
   return (
@@ -25,6 +34,7 @@ export function InterestsScreen({ onDone }: { onDone: () => void }) {
         <Text style={[styles.copy, { color: theme.muted }]}>
           Pick any number. You will still see everything else.
         </Text>
+        {areaProblem && <Notice {...areaProblem} />}
         {problem && <Notice {...problem} />}
         {categories.map((category) => {
           const checked = items.includes(category.id);
@@ -64,7 +74,7 @@ export function InterestsScreen({ onDone }: { onDone: () => void }) {
           );
         })}
         <View style={local.done}>
-          <Action label="Done" onPress={onDone} />
+          <Action label={doneLabel} onPress={onDone} />
         </View>
       </ScrollView>
     </SafeAreaView>
