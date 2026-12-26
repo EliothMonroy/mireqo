@@ -8,6 +8,7 @@
     "dev": "pnpm --filter @mireqo/mobile dev",
     "android": "pnpm --filter @mireqo/mobile android",
     "ios": "pnpm --filter @mireqo/mobile ios",
+    "android:ui": "node scripts/android-ui.mjs",
     "lint": "eslint scripts --config apps/mobile/eslint.config.cjs && pnpm -r --if-present lint",
     "typecheck": "pnpm -r --if-present typecheck",
     "format:check": "prettier --check . --cache --cache-strategy content",

@@ -55,6 +55,7 @@ Run commands through `mise exec --`, for example `mise exec -- pnpm run check`.
 | `pnpm run dev`                    | Start Metro for the installed development app                                                              |
 | `pnpm run android`                | Check prerequisites, generate native files if absent, compile/install/launch Android locally               |
 | `pnpm run ios`                    | Check prerequisites and run the iOS build/install/launch under the repository CocoaPods bundle             |
+| `pnpm run android:ui STEP...`     | Tap, type, read and wait on the running Android app; see "Driving the Android app" below                   |
 | `pnpm run lint`                   | ESLint conventions and architecture import boundaries                                                      |
 | `pnpm run typecheck`              | Strict TypeScript checking without emission                                                                |
 | `pnpm run format:check`           | Prettier check without edits                                                                               |
@@ -86,6 +87,18 @@ With `--no-bundler`, start Metro separately. For an Android emulator, `adb rever
 - A build is shared only if `pnpm ios` or `pnpm android` generated its `ios/` or `android/` project, and neither the native inputs nor that project have changed since. After a configuration change with an existing native project, regenerate the project as described below; the build then works as before but is not shared. To share it, delete the ignored `ios/` or `android/` directory first and let the command generate it.
 - Direct `xcodebuild` and `gradlew` calls bypass this. Use `--device generic` with `pnpm ios` to build without a simulator.
 - When connected Android devices have different architectures, the build is compiled and not shared, unless `--all-arch` is used.
+
+### Driving the Android app
+
+`scripts/android-ui.mjs` reads and operates the screen of a running emulator or development device, for native verification. Each argument is one step, and steps run in order until one fails:
+
+```sh
+mise exec -- node scripts/android-ui.mjs 'tap Filters' 'wait Apply filters' 'tap Price: Free' 'tap Apply filters' 'gone Apply filters' ls
+```
+
+Run it without arguments for the list of steps. Use it instead of `adb shell uiautomator dump`, which spends seconds on a new process for every read, and `wait` or `gone` instead of a fixed `sleep`. Put the steps of a journey in one command. `tap` waits for the element and for it to stop moving. `ls` right after an input step waits up to 5 seconds for something on screen to change. That can be the first of several changes, so put a `wait` for the expected content before it. Do the same before `shot`, which does not wait. `--timeout SECONDS` changes the 10-second limit of each step, and `ANDROID_SERIAL` selects a device when several are connected.
+
+The first use compiles `scripts/android-ui/Driver.java` with the pinned JDK and Android SDK into `node_modules/.cache/mireqo` and starts it on the device from `/data/local/tmp`; it installs no app. It holds Android's only UiAutomation connection until 10 idle minutes pass, so run the `stop` step before using `uiautomator`, Maestro or instrumented tests. `type` accepts ASCII only. iOS has no equivalent yet.
 
 ## Native configuration and environment
 
