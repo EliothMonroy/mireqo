@@ -6,6 +6,7 @@
     "scheme": "mireqo",
     "orientation": "default",
     "userInterfaceStyle": "automatic",
+    "buildCacheProvider": { "plugin": "./build-cache.cjs" },
     "ios": {
       "supportsTablet": true,
       "bundleIdentifier": "com.mireqo.app"
