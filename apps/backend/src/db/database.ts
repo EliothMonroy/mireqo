@@ -35,15 +35,18 @@ export interface Database {
   };
   fixture_state: { source: string; executions: number };
 }
-export function connect(url: string) {
+export const defaultTimeouts = {
+  connectionTimeoutMillis: 1500,
+  statement_timeout: 2000,
+  query_timeout: 2500,
+};
+export function connect(url: string, timeouts = defaultTimeouts) {
   return new Kysely<Database>({
     dialect: new PostgresDialect({
       pool: new pg.Pool({
         connectionString: url,
         max: 5,
-        connectionTimeoutMillis: 1500,
-        statement_timeout: 2000,
-        query_timeout: 2500,
+        ...timeouts,
       }),
     }),
   });

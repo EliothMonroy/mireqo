@@ -1,7 +1,7 @@
-import { connect } from '../src/db/database.ts';
+import { connectForTest } from './connect.ts';
 import { requireTestTarget } from '../src/config.ts';
 import { runJob } from '../src/worker/jobs.ts';
-const db = connect(requireTestTarget(process.env.TEST_DATABASE_URL!));
+const db = connectForTest(requireTestTarget(process.env.TEST_DATABASE_URL!));
 try {
   await runJob(db, {
     source: 'fixture:crash',
