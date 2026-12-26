@@ -1,5 +1,8 @@
 2026-12-26 — Complete the privacy information in About: what is kept on the phone may be in its backups, and the server is asked for the events you open or have saved.
 2026-12-25 — Add a Settings tab to change your area and interests, choose a light, dark or system appearance, and read what Mireqo does with your data and which version you have.
+2026-12-25 — Tell coding agents to run slow work in the background, wait for the actual condition instead of a guessed time, and report commands that finish without exiting.
+2026-12-25 — Let the database integration tests pass on a busy machine by giving their connections longer limits than the API's, and end the run with the cause when its lock process fails to start.
+2026-12-25 — Add `pnpm run android:ui`, which taps, types, reads and waits on the running Android app from one command, many times faster than `uiautomator dump` for each look at the screen.
 2026-12-25 — Add Interests: choose the kinds of events you like from Discover, see them first under Recommended For You, and open the full list with filters. Choices stay on the phone.
 2026-12-25 — Keep loaded events and the scroll position in Search and Discover's lists when returning to the app or refreshing, remove a chosen date once it has passed with a short notice, and fix a blank Search on Android after changing the area.
 2026-12-24 — Fix the iOS app stopping at launch on iOS 27 when built with Xcode 27, by turning on Expo's scene support, and update the Expo packages within SDK 57.
