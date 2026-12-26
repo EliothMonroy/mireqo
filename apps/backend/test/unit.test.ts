@@ -1,3 +1,4 @@
+import { defaultTimeouts } from '../src/db/database.ts';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { Type } from '@sinclair/typebox';
@@ -152,4 +153,11 @@ test('time-of-day windows divide the whole day', async () => {
   assert.deepEqual(hoursOfDay('afternoon'), [12, 13, 14, 15, 16, 17]);
   assert.deepEqual(hoursOfDay('evening'), [18, 19, 20, 21]);
   assert.deepEqual(hoursOfDay('night'), [22, 23, 0, 1, 2, 3, 4]);
+});
+test('the API and worker give up on a slow database quickly by default', () => {
+  assert.deepEqual(defaultTimeouts, {
+    connectionTimeoutMillis: 1500,
+    statement_timeout: 2000,
+    query_timeout: 2500,
+  });
 });
