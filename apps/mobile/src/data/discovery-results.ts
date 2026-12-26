@@ -1,6 +1,15 @@
 import { useState } from 'react';
-import type { DiscoveryEventsResponse } from '@mireqo/contracts';
-import { useQuery, useQueryClient } from '@tanstack/react-query';
+import {
+  searchCriteria,
+  type DiscoveryCategory,
+  type DiscoveryDate,
+  type DiscoveryEventsResponse,
+} from '@mireqo/contracts';
+import {
+  useQuery,
+  useQueryClient,
+  type UseQueryResult,
+} from '@tanstack/react-query';
 import {
   discoveryKey,
   getDiscoveryEvents,
@@ -10,6 +19,8 @@ import {
 import { discoveryError } from './discovery-session';
 import { CatalogError } from './catalog';
 import { useRetainedData } from './retained-data';
+import { getSearchEvents, sameCriteria } from './search-catalog';
+import { listFilters, listRequest } from '../domain/list-filters';
 export function useDiscoveryPreview(scope: DiscoveryScope) {
   const query = useQuery({
     queryKey: discoveryKey(scope),
@@ -20,6 +31,40 @@ export function useDiscoveryPreview(scope: DiscoveryScope) {
       previous && matchesScope(previous, scope) ? previous : undefined,
   });
   const data = useRetainedData(query.data, scopeIdentity(scope));
+  return previewState(query, data);
+}
+// The first events of the recommendations list, asked for the same way. The key
+// stays outside 'search', whose entries are paged lists.
+export function useRecommendedPreview({
+  areaId,
+  context,
+  date,
+  interests,
+}: {
+  areaId: string;
+  context: string;
+  date: DiscoveryDate;
+  interests: DiscoveryCategory[];
+}) {
+  const { fixed, initial } = listFilters({ date, interests });
+  const search = listRequest(fixed, initial);
+  const identity = JSON.stringify([areaId, searchCriteria(search)]);
+  const query = useQuery({
+    queryKey: ['recommended', context, identity],
+    queryFn: ({ signal }) =>
+      getSearchEvents({ areaId, context, search }, null, 2, signal),
+    staleTime: Infinity,
+    refetchOnWindowFocus: false,
+    placeholderData: (previous) =>
+      previous &&
+      previous.area.id === areaId &&
+      sameCriteria(previous.query, searchCriteria(search))
+        ? previous
+        : undefined,
+  });
+  return previewState(query, useRetainedData(query.data, identity));
+}
+function previewState<T>(query: UseQueryResult<T>, data: T | undefined) {
   return {
     ...query,
     data,

@@ -4,10 +4,8 @@ import { act, fireEvent, render, waitFor } from '@testing-library/react-native';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { Modal } from 'react-native';
 import { EventListScreen } from './EventListScreen';
-import {
-  getDiscoveryContext,
-  type DiscoveryScope,
-} from '../../data/discovery-catalog';
+import { getDiscoveryContext } from '../../data/discovery-catalog';
+import type { DiscoveryScope } from '../../domain/discovery-filters';
 import { useDiscoverySession } from '../../data/discovery-session';
 import { getSearchEvents } from '../../data/search-catalog';
 import { context, searchPage, areas } from '../../test/discovery-fixtures';
@@ -318,4 +316,43 @@ test('an empty list without filters keeps its message', async () => {
   await screen.appears(/No events match this selection\./);
   expect(screen.has('Clear filters')).toBe(false);
   expect(screen.has('Choose another selection')).toBe(true);
+});
+test('a recommendations list keeps its interests fixed and combines them with filters', async () => {
+  const { view, press, has, appears, apply } = await setup({
+    interests: ['music', 'art'],
+    date: 'today',
+  });
+  await appears('Jazz night');
+  expect(
+    view.getByRole('header', { name: 'Recommended For You' }),
+  ).toBeTruthy();
+  expect(view.getByText('Based on your interests: Music, Art')).toBeTruthy();
+  expect(has('Filters (1)')).toBe(true);
+  expect(has('Remove filter: Music')).toBe(false);
+  expect(request()).toEqual({
+    date: 'today',
+    category: ['music', 'art'],
+    price: 'any',
+    time: 'any',
+  });
+  press('Filters (1)');
+  expect(view.queryByRole('header', { name: 'Category' })).toBeNull();
+  press('Close filters without applying');
+  apply('Price: Free');
+  await appears('Jazz night');
+  expect(request()).toMatchObject({
+    category: ['music', 'art'],
+    price: 'free',
+  });
+  press('Filters (2)');
+  press('Reset');
+  press('Apply filters');
+  await appears('Jazz night');
+  expect(request()).toEqual({
+    date: 'any',
+    category: ['music', 'art'],
+    price: 'any',
+    time: 'any',
+  });
+  expect(has('Filters')).toBe(true);
 });

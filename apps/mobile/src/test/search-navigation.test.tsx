@@ -14,6 +14,8 @@ import {
 } from '../data/discovery-catalog';
 import { DiscoverySessionProvider } from '../data/discovery-session';
 import { AreaPreferenceContext } from '../data/preferences';
+import { createInterests } from '../data/interests';
+import { InterestsContext } from '../data/interests-context';
 import { createRecentSearches } from '../data/recent-searches';
 import { RecentSearchesContext } from '../data/recent-searches-context';
 import { SavedContext } from '../data/saved-context';
@@ -61,12 +63,22 @@ test('Search keeps its state across details and tabs, apart from Discover but sh
     read: async () => null,
     write: async () => {},
   });
+  const interests = createInterests({
+    initialize: async () => {},
+    read: async () => null,
+    write: async () => {},
+  });
   const saved = createSavedStore({
     initialize: async () => {},
     read: async () => [],
     write: async () => {},
   });
-  await Promise.all([preference.hydrate(), recents.hydrate(), saved.hydrate()]);
+  await Promise.all([
+    preference.hydrate(),
+    recents.hydrate(),
+    interests.hydrate(),
+    saved.hydrate(),
+  ]);
   const client = new QueryClient({
     defaultOptions: { queries: { retry: false, gcTime: Infinity } },
   });
@@ -77,9 +89,11 @@ test('Search keeps its state across details and tabs, apart from Discover but sh
           <AreaPreferenceContext.Provider value={preference}>
             <SavedContext.Provider value={saved}>
               <RecentSearchesContext.Provider value={recents}>
-                <DiscoverySessionProvider>
-                  <Stack screenOptions={{ headerShown: false }} />
-                </DiscoverySessionProvider>
+                <InterestsContext.Provider value={interests}>
+                  <DiscoverySessionProvider>
+                    <Stack screenOptions={{ headerShown: false }} />
+                  </DiscoverySessionProvider>
+                </InterestsContext.Provider>
               </RecentSearchesContext.Provider>
             </SavedContext.Provider>
           </AreaPreferenceContext.Provider>

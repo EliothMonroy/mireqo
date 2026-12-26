@@ -15,14 +15,16 @@ export function listFilters({
   date,
   category,
   collection,
-}: Pick<DiscoveryScope, 'date' | 'category' | 'collection'>): {
+  interests,
+}: Pick<DiscoveryScope, 'date' | 'category' | 'collection' | 'interests'>): {
   section?: keyof FixedFilters;
   fixed: FixedFilters;
   initial: SearchFilters;
 } {
-  const named = collection === 'music' ? 'music' : category;
+  const one = collection === 'music' ? 'music' : category;
+  const named = interests ?? (one ? [one] : undefined);
   const fixed: FixedFilters = named
-    ? { category: [named] }
+    ? { category: named }
     : collection === 'free'
       ? { price: 'free' }
       : collection === 'today' || collection === 'weekend'
