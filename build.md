@@ -60,7 +60,7 @@ Run commands through `mise exec --`, for example `mise exec -- pnpm run check`.
 | `pnpm run format:check`           | Prettier check without edits                                                                               |
 | `pnpm run format`                 | Apply formatting to maintained application/tooling documents and code                                      |
 | `pnpm run test`                   | Node tooling tests and Jest/Testing Library component tests, once                                          |
-| `pnpm run check`                  | Lint, typecheck, format check, then tests; stops on failure                                                |
+| `pnpm run check`                  | Build, lint, typecheck, format check, then tests; stops on failure                                         |
 | `pnpm run website`                | Serve the static product page from `apps/website/public` on 127.0.0.1:4173                                 |
 
 GitHub Actions runs the full `check` on every pull request and push to `main` through `.github/workflows/check.yml`, installing only Node and pnpm from the repository pins with the mise release above; database integration tests and native builds are not part of that job.
@@ -100,7 +100,7 @@ Native verification must record the actual emulator/simulator, OS, build command
 
 ## Workspace and backend
 
-The workspace contains `apps/mobile`, `apps/backend`, `apps/website`, and `packages/contracts`. Root mobile commands forward arguments to Expo from its application directory. Gemfile and the local bundle stay at root; native wrappers set BUNDLE_GEMFILE explicitly. Install from root with the frozen lockfile. `pnpm build` compiles contracts before backend and does not build the website. `pnpm check` builds, lints, checks types/format, and runs tooling, contracts, mobile, backend HTTP, and website page tests.
+The workspace contains `apps/mobile`, `apps/backend`, `apps/website`, and `packages/contracts`. Root mobile commands forward arguments to Expo from its application directory. Gemfile and the local bundle stay at root; native wrappers set BUNDLE_GEMFILE explicitly. Install from root with the frozen lockfile. `pnpm build` compiles contracts before backend and does not build the website. `pnpm check` builds, lints, checks types/format, and runs tooling, contracts, mobile, backend HTTP, and website page tests. Its build already type-checks contracts and backend with the same compiler options, so its typecheck step covers only the other packages; `pnpm typecheck` still covers all of them. The format check reuses Prettier's content-keyed cache in `node_modules/.cache/prettier`.
 
 ### Product website
 
