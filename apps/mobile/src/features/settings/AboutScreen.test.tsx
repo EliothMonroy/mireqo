@@ -10,8 +10,8 @@ test('About tells what Mireqo is, what it does with data and its version', () =>
   for (const text of [
     'Mireqo helps you find events in the area you choose.',
     /These are not real event listings/,
-    'Mireqo has no accounts. Your area, interests, appearance, recent searches and saved events are kept on this phone.',
-    "To show events, the app sends Mireqo's server the area, dates, filters and words you search for. Interests are sent as a category filter, without anything that says who you are.",
+    "Mireqo has no accounts. Your area, interests, appearance, recent searches and saved events are kept on this phone, and may be included in your phone's own backups.",
+    "To show events, the app sends Mireqo's server the area, dates, filters and words you search for, and which events you open or have saved when it updates them. Interests are sent as a category filter, without anything that says who you are.",
     "Mireqo does not use your phone's location. Directions, event links and sharing open other apps or websites, which have their own rules. Event pictures can load from other websites too.",
     'Version 9.8.7',
   ])

@@ -15,7 +15,7 @@ Tab labels no longer grow with the phone's text size on Android, so that four fi
 
 ### Follow-ups outside this change
 
-- The approved privacy text leaves out two facts found during the work: the phone's own backups can include Mireqo's data, and event IDs are sent when an event is opened or a saved one is refreshed. Corrected wording was proposed to the user and waits for an answer.
+- The approved privacy text leaves out two facts found during the work: the phone's own backups can include Mireqo's data, and event IDs are sent when an event is opened or a saved one is refreshed. The user approved the corrected wording on 2026-12-26; it was delivered as a separate change.
 - A tap on an area while the stored one is still loading is dropped, as before this change. The window is very short.
 - The system launch screen follows the phone rather than the choice in Mireqo.
 - Add reminders to Settings when they are built, and a contact to About when the user chooses one.
