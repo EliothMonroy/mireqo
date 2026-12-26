@@ -158,6 +158,12 @@ These reminders highlight requirements that cut across features. Consult the rel
 - Reuse product components and respect native platform conventions, accessibility, and light/dark appearance.
 - Keep ticket purchases external. Keep optional features outside the task unless explicitly requested.
 
+## Waiting for slow work
+
+- Run builds, full checks and servers as background jobs. Meanwhile, continue with other ready work that does not change the files being checked. Act on the notice that a job has ended; do not `sleep` for a guessed time, because the job usually ends earlier.
+- When there is no such notice, wait for the condition itself, such as a process ending, a port answering, or a line in a log. Check every second and set a time limit.
+- Give every foreground command a time limit based on its usual duration, with room for a busy machine. When a command passes that limit, read its output: a finished summary without an exit is a hang, not slow work. Report it with the result.
+
 ## Verification and completion
 
 - Verify changes against the relevant spec's acceptance criteria, including affected edge cases.
