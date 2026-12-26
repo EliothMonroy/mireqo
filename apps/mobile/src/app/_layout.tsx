@@ -1,12 +1,12 @@
-import { Stack } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import { AppProviders } from '../bootstrap/AppProviders';
+import { RootNavigator } from '../bootstrap/RootNavigator';
 
 export default function RootLayout() {
   return (
     <AppProviders>
       <StatusBar style="auto" />
-      <Stack screenOptions={{ headerShown: false }} />
+      <RootNavigator />
     </AppProviders>
   );
 }

@@ -1,6 +1,6 @@
 # Mireqo architecture
 
-This document records the agreed architecture for Mireqo's Android and iOS MVP. The Expo application, pnpm workspace, backend API/worker foundation, and Discover area browsing, date/category filters and collection lists are implemented. Discover uses shared area/event contracts, a local-development PostgreSQL demo catalog, TanStack Query session data and an Expo SQLite area preference. Discovery uses backend-issued time contexts and independent section queries. Event Details, local Saved Events, the backend search API, the mobile Search tab, Interests, and Settings with appearance and About are implemented; live ingestion and later product stages remain pending. See [stage-2 decisions](plans/discover-collections/decisions.md).
+This document records the agreed architecture for Mireqo's Android and iOS MVP. The Expo application, pnpm workspace, backend API/worker foundation, and Discover area browsing, date/category filters and collection lists are implemented. Discover uses shared area/event contracts, a local-development PostgreSQL demo catalog, TanStack Query session data and an Expo SQLite area preference. Discovery uses backend-issued time contexts and independent section queries. Event Details, local Saved Events, the backend search API, the mobile Search tab, Interests, Settings with appearance and About, and onboarding are implemented; live ingestion and later product stages remain pending. See [stage-2 decisions](plans/discover-collections/decisions.md).
 
 Product scope and behavior remain defined by the [high-level specification](spec/high-level-spec.md), [feature specification](spec/feature-spec.md), and [UI specification](spec/ui-spec.md). Repository guidance is defined in [AGENTS.md](AGENTS.md); the code-change workflow is defined in [implement_new_feature.md](implement_new_feature.md). Development environment setup, dependency installation, native build configuration, and build/check commands are defined in [build.md](build.md), which distinguishes the agreed workflow from pending implementation.
 
@@ -86,8 +86,10 @@ For example, `EventCard` receives saved state and an `onSave` callback. A featur
 | --- | --- | --- |
 | Discovery collections, search results, event details | Catalog operations with TanStack Query | Session cache with refresh |
 | Saved membership and saved event snapshots | Shared local-data layer backed by SQLite | Across app restarts |
-| Selected city, interests, appearance, onboarding completion, recent searches | Shared local-data layer backed by SQLite | Across app restarts |
+| Selected city, interests, appearance, recent searches | Shared local-data layer backed by SQLite | Across app restarts |
 | Search input, applied filters, draft filters, browsing position | Relevant screen or navigation context | Preserved during navigation and tab switching |
+
+Onboarding completion is not stored: a stored area means it is done (see Onboarding).
 
 Do not copy all categories into a single global store. A reactive in-memory view of persisted data must be coordinated by the shared local-data layer; individual screens must not create competing authorities.
 
@@ -338,6 +340,12 @@ Search is the middle tab, composed in `bootstrap/SearchExperience`. `bootstrap/A
 `features/interests` is the selection screen, behind the thin `/interests` route above the tabs. `data/interests` stores the chosen categories in the `interests` row of `mireqo_preferences`; it and recent searches share `data/preference-list` for loading, early changes, ordered writes and retry. Stored values are reduced to known categories in catalog order.
 
 Recommendations are an ordinary category filter on `/v1/search/events`; the API stores nothing. An empty category list means every category there, so Discover asks only once stored interests have loaded and at least one is chosen. The two-event preview has its own `recommended` query key, outside the paged `search` entries, and builds its request with the same `domain/list-filters` rules as the full list. That list receives the interests as one validated route param and keeps them while open.
+
+## Onboarding
+
+`bootstrap/RootNavigator` owns the root stack and decides once per process which routes it has. It draws nothing until the stored area has been read. A successful read that finds no area makes the person new; a failed read does not, so the existing area selector and its retry are shown, and a later successful retry decides. The decision is kept outside React until onboarding ends, because step 2 stores the area while step 3 is still to come.
+
+`Stack.Protected` gives a new person the `onboarding` stack (Welcome, area, interests) in place of the tabs, `/interests` and `/about`, and removes it from history when onboarding ends. `/event` is not protected, so event links open first; leaving one returns to Welcome. The steps reuse the location selector and the interests screen (`bootstrap/OnboardingExperience`); Welcome is in `features/onboarding`.
 
 ## Settings and appearance
 

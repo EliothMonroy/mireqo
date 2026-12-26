@@ -1,5 +1,6 @@
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { View, Text } from 'react-native';
+import { useOnboarding } from '../bootstrap/RootNavigator';
 import { EventDetailsScreen } from '../features/event-details/EventDetailsScreen';
 import { validEventId } from '../domain/saved-event';
 import { Action } from '../ui/Action';
@@ -8,7 +9,10 @@ export default function EventRoute() {
   const { id } = useLocalSearchParams();
   const router = useRouter();
   const theme = useTheme();
-  const back = () => (router.canGoBack() ? router.back() : router.replace('/'));
+  // Discover is not there to go to until onboarding ends.
+  const home = useOnboarding().pending ? '/onboarding' : '/';
+  const back = () =>
+    router.canGoBack() ? router.back() : router.replace(home);
   if (!validEventId(id))
     return (
       <View

@@ -12,6 +12,8 @@ import type { Area } from '@mireqo/contracts';
 import { useTheme } from '../../ui/theme';
 import { Action } from '../../ui/Action';
 export interface LocationSelectorProps {
+  // Replaces the picture, the heading and the question under it.
+  title?: string;
   areas: Area[];
   selectedId?: string;
   loading: boolean;
@@ -23,6 +25,7 @@ export interface LocationSelectorProps {
   onClose?: () => void;
 }
 export function LocationSelector({
+  title,
   areas,
   selectedId,
   loading,
@@ -52,7 +55,7 @@ export function LocationSelector({
             </Pressable>
           )}
         </View>
-        {!onClose && (
+        {!onClose && !title && (
           <Image
             accessible={false}
             source={require('../../../assets/catalog/market.png')}
@@ -61,16 +64,20 @@ export function LocationSelector({
         )}
         <Text
           accessibilityRole="header"
+          maxFontSizeMultiplier={title ? 1.6 : undefined}
           style={[styles.title, { color: theme.text }]}
         >
-          {onClose ? 'A change of scene.' : 'Good things\nare close by.'}
+          {title ??
+            (onClose ? 'A change of scene.' : 'Good things\nare close by.')}
         </Text>
         <Text style={[styles.description, { color: theme.muted }]}>
           Choose an area to explore. No account or location permission needed.
         </Text>
-        <Text style={[styles.eyebrow, { color: theme.accent }]}>
-          WHERE SHALL WE GO?
-        </Text>
+        {!title && (
+          <Text style={[styles.eyebrow, { color: theme.accent }]}>
+            WHERE SHALL WE GO?
+          </Text>
+        )}
         {loading && (
           <ActivityIndicator
             accessibilityLabel="Loading supported areas"

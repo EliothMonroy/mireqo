@@ -1,3 +1,4 @@
+2026-12-26 — Add onboarding for a first launch: a Welcome screen, a choice of area and optional interests, then Discover. People who already chose an area go straight to Discover.
 2026-12-26 — Complete the privacy information in About: what is kept on the phone may be in its backups, and the server is asked for the events you open or have saved.
 2026-12-25 — Add a Settings tab to change your area and interests, choose a light, dark or system appearance, and read what Mireqo does with your data and which version you have.
 2026-12-25 — Tell coding agents to run slow work in the background, wait for the actual condition instead of a guessed time, and report commands that finish without exiting.
