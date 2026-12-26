@@ -10,10 +10,14 @@ services:
     ports: ['127.0.0.1:54329:5432']
     volumes: ['development:/var/lib/postgresql/data']
     healthcheck:
-      test: ['CMD-SHELL', 'pg_isready -U mireqo -d mireqo_dev']
-      interval: 2s
-      timeout: 2s
-      retries: 30
+      test: ['CMD-SHELL', 'pg_isready -h 127.0.0.1 -U mireqo -d mireqo_dev']
+      # Each check starts an emulated process, so poll fast only while starting.
+      # TCP, because first-time setup runs a temporary server on the socket only.
+      start_period: 3m
+      start_interval: 1s
+      interval: 1m
+      timeout: 5s
+      retries: 3
   test-db:
     image: postgis/postgis:17-3.5@sha256:01a6a70e41e6c4467c8f55f6063555ed72db2d6662cd0d571040d42eadaeb6f6
     platform: linux/amd64
@@ -25,9 +29,14 @@ services:
     ports: ['127.0.0.1:54330:5432']
     tmpfs: ['/var/lib/postgresql/data']
     healthcheck:
-      test: ['CMD-SHELL', 'pg_isready -U mireqo_test -d mireqo_test']
-      interval: 2s
-      timeout: 2s
-      retries: 30
+      test:
+        ['CMD-SHELL', 'pg_isready -h 127.0.0.1 -U mireqo_test -d mireqo_test']
+      # Each check starts an emulated process, so poll fast only while starting.
+      # TCP, because first-time setup runs a temporary server on the socket only.
+      start_period: 3m
+      start_interval: 1s
+      interval: 1m
+      timeout: 5s
+      retries: 3
 volumes:
   development:

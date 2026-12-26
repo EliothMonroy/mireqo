@@ -125,7 +125,7 @@ Backend packages are pinned in their manifests: Fastify 5.12.3, Kysely 0.29.5 wi
 Install Colima, Docker CLI, and Compose as host prerequisites. The verified host uses Colima 0.10.3, Docker CLI 29.8.0, Compose 5.5.1, and engine 29.5.2. On Apple Silicon start the dedicated profile with:
 
 ```sh
-colima start --profile mireqo --vm-type vz --vz-rosetta --cpu 2 --memory 4 --disk 20
+colima start --profile mireqo --vm-type vz --vz-rosetta --cpu 2 --memory 2 --disk 20
 docker context use colima-mireqo
 mise exec -- pnpm db:up
 mise exec -- pnpm db:test:up
@@ -136,10 +136,13 @@ mise exec -- pnpm db:seed
 
 `infrastructure/compose.yaml` pins official PostGIS 17-3.5 by immutable digest, using linux/amd64 and VZ/Rosetta on this host. Ports bind loopback only. Development uses port 54329 and persistent volume `mireqo_development`; isolated tests use port 54330, separate credentials/database, and disposable tmpfs storage. Example credentials are local development values only.
 
+Two running databases use about 0.5 GB inside the VM, so 2 GB is enough. An existing profile keeps its size until it is stopped and started with the new value. Health checks run every second only while a container starts, then once a minute: each one starts an emulated process, and polling every two seconds kept a fifth of a core busy on an idle host. When no more database work is planned, run `mise exec -- pnpm db:test:stop` and `mise exec -- pnpm db:stop`, then `colima stop --profile mireqo` to return the VM's memory. Development data is kept. Check first that no other agent or worktree is using them.
+
 | Command                                         | Behavior                                                                                              |
 | ----------------------------------------------- | ----------------------------------------------------------------------------------------------------- |
 | `pnpm db:up` / `pnpm db:stop`                   | Start/wait for or stop development database, preserving data                                          |
 | `pnpm db:test:up`                               | Start isolated integration database                                                                   |
+| `pnpm db:test:stop`                             | Stop the integration database; its data is disposable                                                 |
 | `pnpm db:migrate`                               | Apply versioned Kysely migrations explicitly                                                          |
 | `pnpm db:seed`                                  | Insert deterministic operational fixture seed if absent                                               |
 | `pnpm db:reset --delete-local-development-data` | Destructively remove the fixed local development container and volume; recreate and migrate afterward |
