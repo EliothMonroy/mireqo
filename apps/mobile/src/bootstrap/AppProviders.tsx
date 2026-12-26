@@ -17,6 +17,8 @@ import { AreaPreferenceContext } from '../data/preferences';
 import { sqlitePreferences } from '../data/preference-sqlite';
 import { createRecentSearches } from '../data/recent-searches';
 import { RecentSearchesContext } from '../data/recent-searches-context';
+import { createInterests } from '../data/interests';
+import { InterestsContext } from '../data/interests-context';
 
 export function AppProviders({ children }: PropsWithChildren) {
   const [client] = useState(
@@ -32,11 +34,13 @@ export function AppProviders({ children }: PropsWithChildren) {
     createAreaPreference(sqliteAreaStorage(keyValues)),
   );
   const [recents] = useState(() => createRecentSearches(keyValues));
+  const [interests] = useState(() => createInterests(keyValues));
   const [saved] = useState(() => createSavedStore(sqliteSavedStorage()));
   useEffect(() => {
     void saved.hydrate();
     void preferences.hydrate();
     void recents.hydrate();
+    void interests.hydrate();
     focusManager.setFocused(AppState.currentState === 'active');
     const appState = AppState.addEventListener('change', (state) =>
       focusManager.setFocused(state === 'active'),
@@ -61,13 +65,15 @@ export function AppProviders({ children }: PropsWithChildren) {
       appState.remove();
       network.remove();
     };
-  }, [preferences, recents, saved]);
+  }, [preferences, recents, interests, saved]);
   return (
     <QueryClientProvider client={client}>
       <AreaPreferenceContext.Provider value={preferences}>
         <SavedContext.Provider value={saved}>
           <RecentSearchesContext.Provider value={recents}>
-            <DiscoverySessionProvider>{children}</DiscoverySessionProvider>
+            <InterestsContext.Provider value={interests}>
+              <DiscoverySessionProvider>{children}</DiscoverySessionProvider>
+            </InterestsContext.Provider>
           </RecentSearchesContext.Provider>
         </SavedContext.Provider>
       </AreaPreferenceContext.Provider>

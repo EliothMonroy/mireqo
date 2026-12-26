@@ -1,3 +1,4 @@
+import type { ComponentProps } from 'react';
 import {
   Pressable,
   RefreshControl,
@@ -7,24 +8,37 @@ import {
   View,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
+import type { DiscoveryCategory } from '@mireqo/contracts';
 import type { DiscoverySession } from '../../data/discovery-session';
 import type { DiscoveryScope } from '../../data/discovery-catalog';
-import { categories, collections } from '../../domain/discovery-filters';
+import {
+  categories,
+  categoryNames,
+  collections,
+  type DiscoveryScope as ScreenScope,
+} from '../../domain/discovery-filters';
 import { formatReferenceDate } from '../../domain/event-format';
+import { Action } from '../../ui/Action';
 import { useTheme } from '../../ui/theme';
 import { EventCardPlaceholders, Notice } from '../../ui/ListStates';
 import { screenStyles as styles } from '../../ui/screen-styles';
 import { usePullRefresh } from '../../ui/usePullRefresh';
 import { DateChoices } from './DiscoveryParts';
-import { DiscoverySection } from './DiscoverySection';
+import { DiscoverySection, RecommendedSection } from './DiscoverySection';
 export function DiscoverScreen({
   data,
+  interests,
+  interestsProblem = null,
+  onChooseInterests,
   onChangeArea,
   onOpen,
 }: {
   data: DiscoverySession;
+  interests: DiscoveryCategory[];
+  interestsProblem?: ComponentProps<typeof Notice> | null;
+  onChooseInterests: () => void;
   onChangeArea: () => void;
-  onOpen: (scope: DiscoveryScope) => void;
+  onOpen: (scope: ScreenScope) => void;
 }) {
   const theme = useTheme();
   const context = data.context;
@@ -133,11 +147,31 @@ export function DiscoverScreen({
             </Pressable>
           ))}
         </View>
+        <View style={local.interests}>
+          <Action
+            secondary
+            label={
+              interests.length
+                ? `Edit interests: ${categoryNames(interests)}`
+                : 'Choose interests'
+            }
+            onPress={onChooseInterests}
+          />
+          {interestsProblem && <Notice {...interestsProblem} />}
+        </View>
         {data.contextLoading && (
           <EventCardPlaceholders label="Preparing discovery" />
         )}
         {scope && (
           <View key={`${scope.areaId}:${scope.date}`}>
+            {interests.length > 0 && (
+              <RecommendedSection
+                scope={scope}
+                interests={interests}
+                onOpen={onOpen}
+                onRestart={data.refresh}
+              />
+            )}
             <DiscoverySection
               scope={scope}
               title={
@@ -157,6 +191,11 @@ export function DiscoverScreen({
                 (collection) =>
                   data.date === 'default' ||
                   (collection.id !== 'today' && collection.id !== 'weekend'),
+              )
+              // It would repeat the recommendations.
+              .filter(
+                (collection) =>
+                  collection.id !== 'music' || interests.join() !== 'music',
               )
               .map((collection) => (
                 <DiscoverySection
@@ -190,6 +229,7 @@ const local = StyleSheet.create({
     gap: 6,
   },
   demoTitle: { fontSize: 14, fontWeight: '700' },
+  interests: { marginTop: 14 },
   categories: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 14 },
   category: {
     minHeight: 48,

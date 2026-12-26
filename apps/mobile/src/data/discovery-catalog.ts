@@ -3,8 +3,9 @@ import {
   parseDiscoveryEventsResponse,
 } from '@mireqo/contracts';
 import { request } from './catalog';
-import type { DiscoveryScope } from '../domain/discovery-filters';
-export type { DiscoveryScope } from '../domain/discovery-filters';
+import type { DiscoveryScope as ScreenScope } from '../domain/discovery-filters';
+// The discovery operation has no interests; recommendations use search.
+export type DiscoveryScope = Omit<ScreenScope, 'interests'>;
 export async function getDiscoveryContext(
   areaId: string,
   signal?: AbortSignal,

@@ -9,6 +9,8 @@ export interface DiscoveryScope {
   date: DiscoveryDate;
   category?: DiscoveryCategory;
   collection?: DiscoveryCollection;
+  // The condition of a recommendations list.
+  interests?: DiscoveryCategory[];
 }
 export const dates: { id: DiscoveryDate; label: string }[] = [
   { id: 'default', label: 'Upcoming' },
@@ -23,6 +25,18 @@ export const categories: { id: DiscoveryCategory; label: string }[] = [
   { id: 'art', label: 'Art' },
   { id: 'outdoors', label: 'Outdoors' },
 ];
+// Known categories, once each, in catalog order.
+export function inCatalogOrder(
+  values: readonly unknown[],
+): DiscoveryCategory[] {
+  return categories.map((item) => item.id).filter((id) => values.includes(id));
+}
+export function categoryNames(ids: readonly DiscoveryCategory[]): string {
+  return categories
+    .filter((item) => ids.includes(item.id))
+    .map((item) => item.label)
+    .join(', ');
+}
 export const collections: { id: DiscoveryCollection; label: string }[] = [
   { id: 'today', label: 'Happening Today' },
   { id: 'weekend', label: 'This Weekend' },
@@ -30,11 +44,12 @@ export const collections: { id: DiscoveryCollection; label: string }[] = [
   { id: 'music', label: 'Music' },
 ];
 export function scopeTitle(
-  scope: Pick<DiscoveryScope, 'category' | 'collection' | 'date'>,
+  scope: Pick<DiscoveryScope, 'category' | 'collection' | 'date' | 'interests'>,
   // A list's date filter can change after it was opened.
   anyDate = scope.date === 'default',
 ): string {
   return (
+    (scope.interests && 'Recommended For You') ||
     (scope.collection &&
       collections.find((item) => item.id === scope.collection)?.label) ||
     (scope.category &&
@@ -46,7 +61,7 @@ export function scopeTitle(
 export function parseDiscoveryRoute(
   params: Record<string, string | string[] | undefined>,
 ): DiscoveryScope | null {
-  const { areaId, context, date, category, collection } = params;
+  const { areaId, context, date, category, collection, interests } = params;
   if (
     typeof areaId !== 'string' ||
     !areaId ||
@@ -71,6 +86,15 @@ export function parseDiscoveryRoute(
   )
     return null;
   if (category && collection) return null;
+  // One comma-separated param.
+  let chosen: DiscoveryCategory[] | undefined;
+  if (interests !== undefined) {
+    if (typeof interests !== 'string' || category || collection) return null;
+    const values = interests.split(',');
+    chosen = inCatalogOrder(values);
+    // Anything unknown, repeated or empty makes the counts differ.
+    if (chosen.length !== values.length) return null;
+  }
   if (
     (collection === 'today' || collection === 'weekend') &&
     date !== 'default'
@@ -82,5 +106,6 @@ export function parseDiscoveryRoute(
     date: date as DiscoveryDate,
     ...(category ? { category: category as DiscoveryCategory } : {}),
     ...(collection ? { collection: collection as DiscoveryCollection } : {}),
+    ...(chosen ? { interests: chosen } : {}),
   };
 }

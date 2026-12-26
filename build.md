@@ -60,7 +60,7 @@ Run commands through `mise exec --`, for example `mise exec -- pnpm run check`.
 | `pnpm run format:check`           | Prettier check without edits                                                                               |
 | `pnpm run format`                 | Apply formatting to maintained application/tooling documents and code                                      |
 | `pnpm run test`                   | Node tooling tests and Jest/Testing Library component tests, once                                          |
-| `pnpm run check`                  | Lint, typecheck, format check, then tests; stops on failure                                                |
+| `pnpm run check`                  | Build, lint, typecheck, format check, then tests; stops on failure; skips steps that already passed        |
 | `pnpm run website`                | Serve the static product page from `apps/website/public` on 127.0.0.1:4173                                 |
 
 GitHub Actions runs the full `check` on every pull request and push to `main` through `.github/workflows/check.yml`, installing only Node and pnpm from the repository pins with the mise release above; database integration tests and native builds are not part of that job.
@@ -76,6 +76,16 @@ mise exec -- pnpm run dev
 ```
 
 With `--no-bundler`, start Metro separately. For an Android emulator, `adb reverse tcp:8081 tcp:8081` connects its localhost to Metro when needed. A simulator can reach host localhost; a physical device needs an appropriate reachable network address. Use the default Metro listener for both platforms. With this Node/Expo combination, `--localhost` can bind only IPv6 while the generated bundle URL uses IPv4; avoid that flag if the app cannot reach Metro. The first native command installs the development build. JavaScript-only edits normally use Metro; rebuild after native dependency or configuration changes.
+
+### Reusing native builds
+
+`apps/mobile/build-cache.cjs` is an Expo build cache provider. After a Debug build for a simulator or an Android device, `pnpm ios` and `pnpm android` keep a copy in `~/Library/Caches/mireqo-native-builds` (`~/.cache/mireqo-native-builds` outside macOS). Later runs in any worktree with the same native inputs install that copy instead of compiling. The key is Expo's fingerprint of `app.json` and autolinking, every installed package version, and the Xcode version for iOS or the device architecture for Android. The app's own JavaScript is not part of it because Metro serves it. The two most recently used builds are kept for each platform.
+
+- `--no-build-cache` ignores the copy and compiles. Use it after editing generated native files by hand.
+- Release builds and `--scheme` builds always compile.
+- A build is shared only if `pnpm ios` or `pnpm android` generated its `ios/` or `android/` project, and neither the native inputs nor that project have changed since. After a configuration change with an existing native project, regenerate the project as described below; the build then works as before but is not shared. To share it, delete the ignored `ios/` or `android/` directory first and let the command generate it.
+- Direct `xcodebuild` and `gradlew` calls bypass this. Use `--device generic` with `pnpm ios` to build without a simulator.
+- When connected Android devices have different architectures, the build is compiled and not shared, unless `--all-arch` is used.
 
 ## Native configuration and environment
 
@@ -100,7 +110,9 @@ Native verification must record the actual emulator/simulator, OS, build command
 
 ## Workspace and backend
 
-The workspace contains `apps/mobile`, `apps/backend`, `apps/website`, and `packages/contracts`. Root mobile commands forward arguments to Expo from its application directory. Gemfile and the local bundle stay at root; native wrappers set BUNDLE_GEMFILE explicitly. Install from root with the frozen lockfile. `pnpm build` compiles contracts before backend and does not build the website. `pnpm check` builds, lints, checks types/format, and runs tooling, contracts, mobile, backend HTTP, and website page tests.
+The workspace contains `apps/mobile`, `apps/backend`, `apps/website`, and `packages/contracts`. Root mobile commands forward arguments to Expo from its application directory. Gemfile and the local bundle stay at root; native wrappers set BUNDLE_GEMFILE explicitly. Install from root with the frozen lockfile. `pnpm build` compiles contracts before backend and does not build the website. `pnpm check` builds, lints, checks types/format, and runs tooling, contracts, mobile, backend HTTP, and website page tests. Its build already type-checks contracts and backend with the same compiler options, so its typecheck step covers only the other packages; `pnpm typecheck` still covers all of them. The format check reuses Prettier's content-keyed cache in `node_modules/.cache/prettier`.
+
+`pnpm check` records each step that passes, keyed by the content of the files it reads, the Node version and the installed packages, in `node_modules/.cache/mireqo-check`. Running it again on the same files repeats only the build and names the steps it did not run, with the time they passed. A change to Markdown repeats only the format check; any other change repeats every step. The record belongs to one worktree, so CI and new worktrees always run everything. Use `pnpm run check --force` to run every step, for example when looking for an unreliable test. Quote a skipped step as an earlier pass, not as a new run.
 
 ### Product website
 
