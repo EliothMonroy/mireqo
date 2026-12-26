@@ -9,10 +9,10 @@ import {
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useSaved, useEventClock } from '../../data/saved-context';
-import { getEventDetails } from '../../data/event-details';
+import { refreshSavedEvents } from '../../data/saved-refresh';
+import { useReminders } from '../../data/reminders-context';
 import { useIsOffline } from '../../data/discovery-session';
 import {
-  detailSnapshot,
   sortSnapshots,
   sortPastSnapshots,
   temporalState,
@@ -32,31 +32,18 @@ export function SavedScreen() {
   const [refreshing, setRefreshing] = useState(false);
   const [refreshError, setRefreshError] = useState<string | null>(null);
   const active = useRef(false);
+  const reminders = useReminders();
+  // What a tap on the card could not do is said here, where it was tapped.
+  const [answered, setAnswered] = useState(false);
   async function refresh() {
     if (active.current || !saved.ready) return;
     active.current = true;
     setRefreshing(true);
     setRefreshError(null);
-    const entries = Object.values(saved.store.getSnapshot().entries);
-    let failures = 0;
-    let missing = 0;
-    // Bounded sequential requests; each response carries the membership revision at request start.
-    for (const entry of entries) {
-      const id = entry.event.id;
-      if (!saved.store.getSnapshot().entries[id]) continue;
-      const revision = saved.store.revision(id);
-      try {
-        saved.store.enrich(detailSnapshot(await getEventDetails(id)), revision);
-      } catch (error) {
-        failures++;
-        if (
-          error instanceof Error &&
-          'code' in error &&
-          error.code === 'NOT_FOUND'
-        )
-          missing++;
-      }
-    }
+    const { failures, missing } = await refreshSavedEvents(
+      saved.store,
+      Object.keys(saved.store.getSnapshot().entries),
+    );
     if (failures)
       setRefreshError(
         `${failures} saved event${failures === 1 ? '' : 's'} could not be refreshed.${missing ? ' Current details are unavailable for some events.' : ''} Your saved snapshots were kept.`,
@@ -74,6 +61,15 @@ export function SavedScreen() {
   const dated = filtered.filter((s) => temporalState(s, now) !== 'undated');
   if (past) dated.sort(sortPastSnapshots);
   const undated = filtered.filter((s) => temporalState(s, now) === 'undated');
+  // Only a successful read can tell that a person never chose.
+  const offerReminders =
+    saved.ready &&
+    reminders.restored &&
+    reminders.choice === null &&
+    entries.some(
+      (s) =>
+        s.event.status === 'scheduled' && temporalState(s, now) === 'upcoming',
+    );
   return (
     <SafeAreaView style={{ flex: 1, backgroundColor: theme.background }}>
       <ScrollView
@@ -138,6 +134,63 @@ export function SavedScreen() {
             message={refreshError}
             label="Retry refresh"
             onRetry={() => void refresh()}
+          />
+        )}
+        {offerReminders && (
+          <View
+            style={{
+              padding: 16,
+              gap: 12,
+              borderRadius: 16,
+              backgroundColor: theme.accentSoft,
+            }}
+          >
+            <Text
+              maxFontSizeMultiplier={2.5}
+              style={{ color: theme.text, fontSize: 18, fontWeight: '600' }}
+            >
+              Want a reminder before your saved events?
+            </Text>
+            <Action
+              label="Turn on"
+              maxFontSizeMultiplier={2.5}
+              onPress={() => {
+                setAnswered(true);
+                void reminders.turnOn();
+              }}
+            />
+            <Action
+              secondary
+              label="Not now"
+              maxFontSizeMultiplier={2.5}
+              onPress={() => {
+                setAnswered(true);
+                reminders.choose('off');
+              }}
+            />
+          </View>
+        )}
+        {answered && reminders.problem && (
+          <EventNotice
+            message={reminders.problem.message}
+            label={reminders.problem.label}
+            onRetry={reminders.problem.onPress}
+          />
+        )}
+        {answered &&
+          reminders.on &&
+          (reminders.permission === 'denied' ||
+            reminders.permission === 'askable') && (
+            <EventNotice
+              message="Your phone does not allow notifications from Mireqo, so no reminder will appear."
+              label="Open phone settings"
+              onRetry={reminders.openSettings}
+            />
+          )}
+        {answered && reminders.on && reminders.failed && (
+          <EventNotice
+            message="Reminders could not be scheduled. Mireqo will try again when you next open it."
+            onRetry={reminders.retryScheduling}
           />
         )}
         {saved.ready && entries.length === 0 && (

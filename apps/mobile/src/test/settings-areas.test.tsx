@@ -22,7 +22,9 @@ import { InterestsContext } from '../data/interests-context';
 import { AreaPreferenceContext } from '../data/preferences';
 import { createRecentSearches } from '../data/recent-searches';
 import { RecentSearchesContext } from '../data/recent-searches-context';
+import { RemindersContext } from '../data/reminders-context';
 import { SavedContext } from '../data/saved-context';
+import { testReminders } from './reminders-fixtures';
 import { createSavedStore } from '../data/saved-store';
 import { getSearchEvents } from '../data/search-catalog';
 import { areas, context, page, searchPage } from './discovery-fixtures';
@@ -92,6 +94,7 @@ test('changes made in Settings reach Discover and Search that are already open',
     defaultOptions: { queries: { retry: false, gcTime: Infinity } },
   });
   clients.push(client);
+  const reminders = testReminders(saved);
   renderRouter(
     {
       _layout: () => (
@@ -100,11 +103,13 @@ test('changes made in Settings reach Discover and Search that are already open',
             <SavedContext.Provider value={saved}>
               <RecentSearchesContext.Provider value={recents}>
                 <InterestsContext.Provider value={interests}>
-                  <AppearanceContext.Provider value={appearance}>
-                    <DiscoverySessionProvider>
-                      <Stack screenOptions={{ headerShown: false }} />
-                    </DiscoverySessionProvider>
-                  </AppearanceContext.Provider>
+                  <RemindersContext.Provider value={reminders}>
+                    <AppearanceContext.Provider value={appearance}>
+                      <DiscoverySessionProvider>
+                        <Stack screenOptions={{ headerShown: false }} />
+                      </DiscoverySessionProvider>
+                    </AppearanceContext.Provider>
+                  </RemindersContext.Provider>
                 </InterestsContext.Provider>
               </RecentSearchesContext.Provider>
             </SavedContext.Provider>

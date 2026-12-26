@@ -1,6 +1,6 @@
 # Mireqo architecture
 
-This document records the agreed architecture for Mireqo's Android and iOS MVP. The Expo application, pnpm workspace, backend API/worker foundation, and Discover area browsing, date/category filters and collection lists are implemented. Discover uses shared area/event contracts, a local-development PostgreSQL demo catalog, TanStack Query session data and an Expo SQLite area preference. Discovery uses backend-issued time contexts and independent section queries. Event Details, local Saved Events, the backend search API, the mobile Search tab, Interests, Settings with appearance and About, and onboarding are implemented; live ingestion and later product stages remain pending. See [stage-2 decisions](plans/discover-collections/decisions.md).
+This document records the agreed architecture for Mireqo's Android and iOS MVP. The Expo application, pnpm workspace, backend API/worker foundation, and Discover area browsing, date/category filters and collection lists are implemented. Discover uses shared area/event contracts, a local-development PostgreSQL demo catalog, TanStack Query session data and an Expo SQLite area preference. Discovery uses backend-issued time contexts and independent section queries. Event Details, local Saved Events, the backend search API, the mobile Search tab, Interests, Settings with appearance and About, onboarding and event reminders are implemented; live ingestion and later product stages remain pending. See [stage-2 decisions](plans/discover-collections/decisions.md).
 
 Product scope and behavior remain defined by the [high-level specification](spec/high-level-spec.md), [feature specification](spec/feature-spec.md), and [UI specification](spec/ui-spec.md). Repository guidance is defined in [AGENTS.md](AGENTS.md); the code-change workflow is defined in [implement_new_feature.md](implement_new_feature.md). Development environment setup, dependency installation, native build configuration, and build/check commands are defined in [build.md](build.md), which distinguishes the agreed workflow from pending implementation.
 
@@ -283,7 +283,7 @@ Test tooling, installation workflow, pinned toolchain, and executable commands a
 - Public event-link domain and hosting, if used.
 - Release distribution and physical-device signing workflow, tracked separately from the local foundation in [build.md](build.md).
 
-Optional product features remain optional under the specs. These open decisions do not authorize adding authentication, synchronization, notifications, or other deferred functionality.
+Optional product features remain optional under the specs. These open decisions do not authorize adding authentication, synchronization, push notifications, or other deferred functionality.
 
 ## Technical references
 
@@ -349,8 +349,16 @@ Recommendations are an ordinary category filter on `/v1/search/events`; the API 
 
 ## Settings and appearance
 
-`features/settings` holds the Settings tab and the About screen, behind the thin `/(tabs)/settings` and `/about` routes. The tabs are Discover, Search, Saved and Settings. Settings is not behind the area gate, so it works without an area or connection; `bootstrap/SettingsExperience` gives it the area sheet (`bootstrap/AreaSheet`) that `AreaGate` uses too, and interests open the `/interests` route. Notifications are not included until reminders exist.
+`features/settings` holds the Settings tab and the About screen, behind the thin `/(tabs)/settings` and `/about` routes. The tabs are Discover, Search, Saved and Settings. Settings is not behind the area gate, so it works without an area or connection; `bootstrap/SettingsExperience` gives it the area sheet (`bootstrap/AreaSheet`) that `AreaGate` uses too, and interests open the `/interests` route. Its Notifications group is for event reminders (below).
 
 `data/appearance` keeps `system`, `light` or `dark` in the `appearance` row of `mireqo_preferences`, using `data/preference-list` (as a list of at most one). A missing or unknown value means `system`. It applies a choice with React Native's `Appearance.setColorScheme` (`unspecified` for `system`), so `useTheme`, native controls and the status bar follow; there is no separate theme context. The override lasts only for the process, so `bootstrap/AppearanceGate` renders no screen until the stored value is applied or its read fails. A failed read leaves the phone's appearance and offers a retry in Settings. The system launch screen still follows the phone.
 
-The About privacy text describes current behavior. Review it when real event sources, reminders, accounts or anything else that changes what is stored or sent is added.
+The About privacy text describes current behavior. Review it when real event sources, accounts or anything else that changes what is stored or sent is added.
+
+## Event reminders
+
+Reminders are notifications scheduled on the phone with `expo-notifications`; there is no push, token or server part. `domain/reminders` turns saved snapshots, the chosen time and a clock into the changes to make, in each event's time zone, for the 50 soonest. `data/reminders` keeps the choice in the `reminders` row of `mireqo_preferences` (no row: never chosen) and applies those changes, one run at a time, after every change of the choice or saved events, at launch and on return to the app. It does nothing while either is unread. Each reminder's identifier is derived from its event ID, and only those are touched. One that is due but not yet delivered is left in place, because Android may deliver late.
+
+`data/reminder-notifications` is the only user of the native module. Permission is asked only from `Turn on` in Saved and the Settings switch. On opening, events starting within 7 days are refreshed at most once an hour through `data/saved-refresh`, which the Saved refresh shares. `bootstrap/RootNavigator` opens a tapped reminder's event over Discover.
+
+`apps/mobile/without-push.cjs` removes the iOS push entitlement that the package adds. It is listed before `expo-notifications` in `app.json` so that it runs after it.

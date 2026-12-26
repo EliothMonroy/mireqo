@@ -1,10 +1,20 @@
 import type { ComponentProps } from 'react';
-import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import {
+  Platform,
+  Pressable,
+  ScrollView,
+  StyleSheet,
+  Switch,
+  Text,
+  View,
+} from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { appearances } from '../../data/appearance';
 import { useAppearance } from '../../data/appearance-context';
 import { useInterests } from '../../data/interests-context';
+import { useReminders } from '../../data/reminders-context';
 import { categoryNames } from '../../domain/discovery-filters';
+import { reminderTimes } from '../../domain/reminders';
 import { Notice } from '../../ui/ListStates';
 import { screenStyles as styles } from '../../ui/screen-styles';
 import { useTheme } from '../../ui/theme';
@@ -25,6 +35,15 @@ export function SettingsScreen({
   const theme = useTheme();
   const interests = useInterests();
   const appearance = useAppearance();
+  const reminders = useReminders();
+  // A choice that could not be read is not the same as off.
+  const reminderState = reminders.hydrating
+    ? 'Loading…'
+    : reminders.on
+      ? 'On'
+      : reminders.choice === null && !reminders.restored
+        ? 'Could not be loaded'
+        : 'Off';
   // Choices made while loading are not yet the whole list.
   const interestNames = interests.hydrating
     ? 'Loading…'
@@ -61,46 +80,72 @@ export function SettingsScreen({
             accessibilityLabel="Appearance"
             style={styles.gap}
           >
-            {appearances.map(({ id, label }) => {
-              const checked = appearance.choice === id;
-              const color = checked ? theme.background : theme.text;
-              return (
-                <Pressable
-                  key={id}
-                  accessibilityRole="radio"
-                  accessibilityLabel={label}
-                  accessibilityState={{ checked }}
-                  onPress={() => appearance.choose(id)}
-                  style={[
-                    local.row,
-                    {
-                      backgroundColor: checked ? theme.accent : theme.surface,
-                      borderColor: checked ? theme.accent : theme.border,
-                    },
-                  ]}
-                >
-                  <View style={local.text}>
-                    <Text
-                      maxFontSizeMultiplier={2.5}
-                      style={[local.label, { color }]}
-                    >
-                      {label}
-                    </Text>
-                  </View>
-                  <View style={local.mark}>
-                    {checked && (
-                      <Text
-                        maxFontSizeMultiplier={2.5}
-                        style={[local.label, { color }]}
-                      >
-                        ✓
-                      </Text>
-                    )}
-                  </View>
-                </Pressable>
-              );
-            })}
+            {appearances.map(({ id, label }) => (
+              <Choice
+                key={id}
+                label={label}
+                checked={appearance.choice === id}
+                onPress={() => appearance.choose(id)}
+              />
+            ))}
           </View>
+        </View>
+        <View style={styles.section}>
+          <Heading title="Notifications" />
+          {reminders.problem && <Notice {...reminders.problem} />}
+          <SwitchRow
+            title="Event reminders"
+            // A switch can only say on or off.
+            label={
+              reminders.on || reminderState === 'Off'
+                ? 'Event reminders'
+                : `Event reminders, ${reminderState}`
+            }
+            value={reminderState}
+            checked={reminders.on}
+            disabled={reminders.hydrating}
+            onPress={() =>
+              reminders.on ? reminders.choose('off') : void reminders.turnOn()
+            }
+          />
+          {reminders.on && reminders.permission === 'denied' && (
+            <Notice
+              message="Your phone does not allow notifications from Mireqo, so no reminder will appear."
+              label="Open phone settings"
+              onPress={reminders.openSettings}
+            />
+          )}
+          {/* Before it has been asked, iOS has no settings to open. */}
+          {reminders.on && reminders.permission === 'askable' && (
+            <Notice
+              message="Your phone does not allow notifications from Mireqo yet, so no reminder will appear."
+              label="Allow notifications"
+              onPress={() => void reminders.turnOn()}
+            />
+          )}
+          {reminders.failed && reminders.choice !== null && (
+            <Notice
+              message={`Reminders could not be ${reminders.on ? 'scheduled' : 'removed'}. Mireqo will try again when you next open it.`}
+              label="Try again"
+              onPress={reminders.retryScheduling}
+            />
+          )}
+          {reminders.on && (
+            <View
+              accessibilityRole="radiogroup"
+              accessibilityLabel="Remind me"
+              style={styles.gap}
+            >
+              {reminderTimes.map(({ id, label }) => (
+                <Choice
+                  key={id}
+                  label={label}
+                  checked={reminders.choice === id}
+                  onPress={() => reminders.choose(id)}
+                />
+              ))}
+            </View>
+          )}
         </View>
         <View style={styles.section}>
           <Heading title="About" />
@@ -120,6 +165,119 @@ function Heading({ title }: { title: string }) {
     >
       {title}
     </Text>
+  );
+}
+// One of a set in which exactly one is chosen.
+function Choice({
+  label,
+  checked,
+  onPress,
+}: {
+  label: string;
+  checked: boolean;
+  onPress: () => void;
+}) {
+  const theme = useTheme();
+  const color = checked ? theme.background : theme.text;
+  return (
+    <Pressable
+      accessibilityRole="radio"
+      accessibilityLabel={label}
+      accessibilityState={{ checked }}
+      onPress={onPress}
+      style={[
+        local.row,
+        {
+          backgroundColor: checked ? theme.accent : theme.surface,
+          borderColor: checked ? theme.accent : theme.border,
+        },
+      ]}
+    >
+      <View style={local.text}>
+        <Text maxFontSizeMultiplier={2.5} style={[local.label, { color }]}>
+          {label}
+        </Text>
+      </View>
+      <View style={local.mark}>
+        {checked && (
+          <Text maxFontSizeMultiplier={2.5} style={[local.label, { color }]}>
+            ✓
+          </Text>
+        )}
+      </View>
+    </Pressable>
+  );
+}
+// A row that turns something on or off.
+function SwitchRow({
+  title,
+  label,
+  value,
+  checked,
+  disabled,
+  onPress,
+}: {
+  title: string;
+  label: string;
+  value: string;
+  checked: boolean;
+  disabled: boolean;
+  onPress: () => void;
+}) {
+  const theme = useTheme();
+  return (
+    <Pressable
+      accessibilityRole="switch"
+      accessibilityLabel={label}
+      accessibilityState={{ checked, disabled }}
+      disabled={disabled}
+      onPress={onPress}
+      style={({ pressed }) => [
+        local.row,
+        {
+          backgroundColor: theme.surface,
+          borderColor: theme.border,
+          opacity: pressed ? 0.7 : 1,
+        },
+      ]}
+    >
+      <View style={local.text}>
+        <Text
+          maxFontSizeMultiplier={2.5}
+          style={[local.label, { color: theme.text }]}
+        >
+          {title}
+        </Text>
+        <Text
+          maxFontSizeMultiplier={2.5}
+          style={[styles.copy, { color: theme.muted }]}
+        >
+          {value}
+        </Text>
+      </View>
+      {/* Shows the state; the whole row is what a person taps or hears. */}
+      <View
+        pointerEvents="none"
+        accessibilityElementsHidden
+        importantForAccessibility="no-hide-descendants"
+      >
+        <Switch
+          value={checked}
+          disabled={disabled}
+          // Android's thumb is wider than its track, so it must stand out from
+          // the row. The iPhone's stays white, inside the track.
+          {...(Platform.OS === 'android'
+            ? {
+                trackColor: { true: theme.border, false: theme.border },
+                thumbColor: checked ? theme.accent : theme.muted,
+              }
+            : {
+                trackColor: { true: theme.accent, false: theme.border },
+                ios_backgroundColor: theme.border,
+              })}
+        />
+      </View>
+    </Pressable>
   );
 }
 // A row that opens something.

@@ -1,6 +1,14 @@
 import { act, fireEvent, render, waitFor } from '@testing-library/react-native';
 import { SavedScreen } from './SavedScreen';
 import { SavedContext } from '../../data/saved-context';
+import { RemindersContext } from '../../data/reminders-context';
+import {
+  emptyKeyValues,
+  fakeScheduler,
+  testReminders,
+  tick,
+} from '../../test/reminders-fixtures';
+import { createReminders } from '../../data/reminders';
 import { createSavedStore } from '../../data/saved-store';
 import { summarySnapshot } from '../../domain/saved-event';
 import { context, page } from '../../test/discovery-fixtures';
@@ -54,7 +62,9 @@ test('cold hydrated Saved groups undated Upcoming and recent-first Past without 
   await store.hydrate();
   const view = render(
     <SavedContext.Provider value={store}>
-      <SavedScreen />
+      <RemindersContext.Provider value={testReminders(store)}>
+        <SavedScreen />
+      </RemindersContext.Provider>
     </SavedContext.Provider>,
   );
   expect(
@@ -93,7 +103,9 @@ test('refresh in flight cannot restore an event removed from Saved', async () =>
   );
   const view = render(
     <SavedContext.Provider value={store}>
-      <SavedScreen />
+      <RemindersContext.Provider value={testReminders(store)}>
+        <SavedScreen />
+      </RemindersContext.Provider>
     </SavedContext.Provider>,
   );
   fireEvent.press(view.getByRole('button', { name: 'Refresh saved details' }));
@@ -120,5 +132,90 @@ test('refresh in flight cannot restore an event removed from Saved', async () =>
     ),
   ).toBeTruthy();
   expect(store.getSnapshot().entries[base.event.id]).toBeUndefined();
+  view.unmount();
+});
+
+const question = 'Want a reminder before your saved events?';
+const upcoming = {
+  ...old,
+  event: {
+    ...old.event,
+    id: 'next',
+    title: 'Next event',
+    status: 'scheduled' as const,
+    schedule: { ...old.event.schedule, date: '2999-01-01' },
+  },
+};
+async function card({
+  events = [upcoming],
+  read = async (): Promise<string | null> => null,
+  phone = fakeScheduler('askable'),
+} = {}) {
+  const saved = createSavedStore({
+    initialize: async () => {},
+    read: async () =>
+      events.map((s) => ({ id: s.event.id, snapshot: JSON.stringify(s) })),
+    write: async () => {},
+  });
+  const keyValues = {
+    ...emptyKeyValues(),
+    read,
+    write: jest.fn(async () => {}),
+  };
+  const reminders = createReminders(keyValues, saved, phone.scheduler);
+  await Promise.all([saved.hydrate(), reminders.hydrate()]);
+  const view = render(
+    <SavedContext.Provider value={saved}>
+      <RemindersContext.Provider value={reminders}>
+        <SavedScreen />
+      </RemindersContext.Provider>
+    </SavedContext.Provider>,
+  );
+  return { view, keyValues, reminders, ...phone };
+}
+const press = (view: ReturnType<typeof render>, name: string) =>
+  act(async () => {
+    fireEvent.press(view.getByRole('button', { name }));
+    await tick();
+  });
+
+test.each([
+  ['Turn on', '["1-day"]', 1],
+  ['Not now', '["off"]', 0],
+])('the card answered with %s does not return', async (answer, value, asks) => {
+  const { view, keyValues, scheduler } = await card();
+  expect(view.getByText(question)).toBeTruthy();
+  expect(scheduler.requestPermission).not.toHaveBeenCalled();
+  await press(view, answer);
+  expect(view.queryByText(question)).toBeNull();
+  expect(keyValues.write).toHaveBeenLastCalledWith('reminders', value);
+  expect(scheduler.requestPermission).toHaveBeenCalledTimes(asks);
+  expect(view.queryByText(/does not allow notifications/)).toBeNull();
+  view.unmount();
+});
+test('a refusal of the card is explained where it was tapped', async () => {
+  const phone = fakeScheduler('askable');
+  phone.phone.answer = 'denied';
+  const { view } = await card({ phone });
+  await press(view, 'Turn on');
+  expect(view.getByText(/does not allow notifications/)).toBeTruthy();
+  await press(view, 'Open phone settings');
+  expect(phone.scheduler.openSettings).toHaveBeenCalled();
+  view.unmount();
+});
+test.each([
+  ['an answered person', { read: async () => '["off"]' }],
+  [
+    'an unread choice',
+    { read: () => Promise.reject(new Error('unavailable')) },
+  ],
+  ['no saved events', { events: [] }],
+  [
+    'only past and undated events',
+    { events: [old, base] as (typeof upcoming)[] },
+  ],
+])('there is no card for %s', async (_, options) => {
+  const { view } = await card(options);
+  expect(view.queryByText(question)).toBeNull();
   view.unmount();
 });

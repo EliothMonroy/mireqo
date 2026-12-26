@@ -5,11 +5,12 @@ import { Action } from '../../ui/Action';
 import { screenStyles as styles } from '../../ui/screen-styles';
 import { useTheme } from '../../ui/theme';
 
-// Review when real event sources or reminders are added.
+// Review when real event sources are added.
 const privacy = [
   "Mireqo has no accounts. Your area, interests, appearance, recent searches and saved events are kept on this phone, and may be included in your phone's own backups.",
   "To show events, the app sends Mireqo's server the area, dates, filters and words you search for, and which events you open or have saved when it updates them. Interests are sent as a category filter, without anything that says who you are.",
   "Mireqo does not use your phone's location. Directions, event links and sharing open other apps or websites, which have their own rules. Event pictures can load from other websites too.",
+  "If you turn on reminders, they are scheduled on this phone and can show an event's name on your lock screen. While they are on, Mireqo also updates the saved events that start soon when you open it.",
 ];
 
 export function AboutScreen({ onDone }: { onDone: () => void }) {

@@ -1,6 +1,13 @@
-import { createContext, useContext, useEffect, useState } from 'react';
-import { Stack } from 'expo-router';
+import {
+  createContext,
+  useCallback,
+  useContext,
+  useEffect,
+  useState,
+} from 'react';
+import { Stack, useRouter } from 'expo-router';
 import { useAreaPreference } from '../data/preferences';
+import { useReminderTap } from '../data/reminder-notifications';
 
 // Held for the whole process: the area chosen during onboarding is stored before
 // onboarding ends, so a recreated screen must not decide again.
@@ -51,6 +58,28 @@ export function RootNavigator({ launch = processLaunch }: { launch?: Launch }) {
           <Stack.Screen name="about" />
         </Stack.Protected>
       </Stack>
+      {/* After the stack, so that there is a navigator to open events in. */}
+      <ReminderTaps />
     </Onboarding.Provider>
   );
+}
+
+// A tapped reminder opens its event, with Discover behind it.
+function ReminderTaps() {
+  const router = useRouter();
+  const { pending } = useOnboarding();
+  useReminderTap(
+    useCallback(
+      (id: string) => {
+        // Onboarding has no Discover yet; its steps stay behind the event.
+        if (!pending) {
+          if (router.canDismiss()) router.dismissAll();
+          router.navigate('/');
+        }
+        router.push({ pathname: '/event', params: { id } });
+      },
+      [router, pending],
+    ),
+  );
+  return null;
 }
