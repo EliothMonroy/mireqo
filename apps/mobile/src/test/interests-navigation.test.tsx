@@ -104,6 +104,7 @@ async function app(
       '(tabs)/(discover)/events': EventsRoute,
       '(tabs)/search': () => null,
       '(tabs)/saved': () => null,
+      '(tabs)/settings': () => null,
       interests: InterestsRoute,
     },
     { initialUrl },

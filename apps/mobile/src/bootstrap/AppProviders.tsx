@@ -19,6 +19,9 @@ import { createRecentSearches } from '../data/recent-searches';
 import { RecentSearchesContext } from '../data/recent-searches-context';
 import { createInterests } from '../data/interests';
 import { InterestsContext } from '../data/interests-context';
+import { createAppearance } from '../data/appearance';
+import { AppearanceContext } from '../data/appearance-context';
+import { AppearanceGate } from './AppearanceGate';
 
 export function AppProviders({ children }: PropsWithChildren) {
   const [client] = useState(
@@ -33,10 +36,13 @@ export function AppProviders({ children }: PropsWithChildren) {
   const [preferences] = useState(() =>
     createAreaPreference(sqliteAreaStorage(keyValues)),
   );
+  const [appearance] = useState(() => createAppearance(keyValues));
   const [recents] = useState(() => createRecentSearches(keyValues));
   const [interests] = useState(() => createInterests(keyValues));
   const [saved] = useState(() => createSavedStore(sqliteSavedStorage()));
   useEffect(() => {
+    // First, so its read is ahead of the others: screens wait for it.
+    void appearance.hydrate();
     void saved.hydrate();
     void preferences.hydrate();
     void recents.hydrate();
@@ -65,14 +71,18 @@ export function AppProviders({ children }: PropsWithChildren) {
       appState.remove();
       network.remove();
     };
-  }, [preferences, recents, interests, saved]);
+  }, [appearance, preferences, recents, interests, saved]);
   return (
     <QueryClientProvider client={client}>
       <AreaPreferenceContext.Provider value={preferences}>
         <SavedContext.Provider value={saved}>
           <RecentSearchesContext.Provider value={recents}>
             <InterestsContext.Provider value={interests}>
-              <DiscoverySessionProvider>{children}</DiscoverySessionProvider>
+              <AppearanceContext.Provider value={appearance}>
+                <DiscoverySessionProvider>
+                  <AppearanceGate>{children}</AppearanceGate>
+                </DiscoverySessionProvider>
+              </AppearanceContext.Provider>
             </InterestsContext.Provider>
           </RecentSearchesContext.Provider>
         </SavedContext.Provider>

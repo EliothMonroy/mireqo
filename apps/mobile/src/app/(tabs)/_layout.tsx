@@ -34,6 +34,8 @@ export default function MainTabs() {
         },
         tabBarLabelStyle: { fontSize: 14 },
         tabBarItemStyle: { minHeight: 48 },
+        // Four larger labels would be cut off, like the icons above.
+        tabBarAllowFontScaling: false,
       }}
     >
       <Tabs.Screen
@@ -57,6 +59,14 @@ export default function MainTabs() {
         options={{
           title: 'Saved',
           tabBarIcon: ({ color }) => <TabIcon glyph="♡" color={color} />,
+        }}
+      />
+      <Tabs.Screen
+        name="settings"
+        options={{
+          title: 'Settings',
+          // Not a gear: that one can be drawn as an emoji.
+          tabBarIcon: ({ color }) => <TabIcon glyph="≡" color={color} />,
         }}
       />
     </Tabs>

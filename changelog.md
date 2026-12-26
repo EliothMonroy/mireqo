@@ -1,3 +1,4 @@
+2026-12-25 — Add a Settings tab to change your area and interests, choose a light, dark or system appearance, and read what Mireqo does with your data and which version you have.
 2026-12-25 — Add Interests: choose the kinds of events you like from Discover, see them first under Recommended For You, and open the full list with filters. Choices stay on the phone.
 2026-12-25 — Keep loaded events and the scroll position in Search and Discover's lists when returning to the app or refreshing, remove a chosen date once it has passed with a short notice, and fix a blank Search on Android after changing the area.
 2026-12-24 — Fix the iOS app stopping at launch on iOS 27 when built with Xcode 27, by turning on Expo's scene support, and update the Expo packages within SDK 57.

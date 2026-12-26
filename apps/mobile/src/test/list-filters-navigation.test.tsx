@@ -105,6 +105,7 @@ test('list filters survive details and tabs, and never reach Discover or Search'
       '(tabs)/(discover)/events': EventsRoute,
       '(tabs)/search': SearchExperience,
       '(tabs)/saved': () => <Text>Saved tab</Text>,
+      '(tabs)/settings': () => null,
       event: () => <Text>Event details</Text>,
     },
     { initialUrl: '/' },

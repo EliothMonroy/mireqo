@@ -1,0 +1,65 @@
+import Constants from 'expo-constants';
+import { ScrollView, StyleSheet, Text, View } from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
+import { Action } from '../../ui/Action';
+import { screenStyles as styles } from '../../ui/screen-styles';
+import { useTheme } from '../../ui/theme';
+
+// Review when real event sources or reminders are added.
+const privacy = [
+  'Mireqo has no accounts. Your area, interests, appearance, recent searches and saved events are kept on this phone.',
+  "To show events, the app sends Mireqo's server the area, dates, filters and words you search for. Interests are sent as a category filter, without anything that says who you are.",
+  "Mireqo does not use your phone's location. Directions, event links and sharing open other apps or websites, which have their own rules. Event pictures can load from other websites too.",
+];
+
+export function AboutScreen({ onDone }: { onDone: () => void }) {
+  const theme = useTheme();
+  const version = Constants.expoConfig?.version;
+  const copy = [styles.copy, { color: theme.text }];
+  return (
+    <SafeAreaView
+      style={[styles.screen, { backgroundColor: theme.background }]}
+    >
+      <ScrollView contentContainerStyle={[styles.content, styles.gap]}>
+        <Text
+          accessibilityRole="header"
+          maxFontSizeMultiplier={1.6}
+          style={[styles.title, { color: theme.text }]}
+        >
+          About Mireqo
+        </Text>
+        <Text style={copy}>
+          Mireqo helps you find events in the area you choose.
+        </Text>
+        <Text style={copy}>
+          You’ll be browsing demonstration events, created to explore the
+          experience. These are not real event listings.
+        </Text>
+        <Text
+          accessibilityRole="header"
+          maxFontSizeMultiplier={1.6}
+          style={[styles.heading, local.heading, { color: theme.text }]}
+        >
+          Privacy
+        </Text>
+        {privacy.map((paragraph) => (
+          <Text key={paragraph} style={copy}>
+            {paragraph}
+          </Text>
+        ))}
+        {version && (
+          <Text style={[styles.copy, { color: theme.muted }]}>
+            Version {version}
+          </Text>
+        )}
+        <View style={local.done}>
+          <Action label="Done" onPress={onDone} />
+        </View>
+      </ScrollView>
+    </SafeAreaView>
+  );
+}
+const local = StyleSheet.create({
+  heading: { marginTop: 18 },
+  done: { marginTop: 24 },
+});
