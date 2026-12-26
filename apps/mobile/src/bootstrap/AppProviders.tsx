@@ -21,6 +21,9 @@ import { createInterests } from '../data/interests';
 import { InterestsContext } from '../data/interests-context';
 import { createAppearance } from '../data/appearance';
 import { AppearanceContext } from '../data/appearance-context';
+import { createReminders } from '../data/reminders';
+import { RemindersContext } from '../data/reminders-context';
+import { phoneReminderScheduler } from '../data/reminder-notifications';
 import { AppearanceGate } from './AppearanceGate';
 
 export function AppProviders({ children }: PropsWithChildren) {
@@ -40,6 +43,9 @@ export function AppProviders({ children }: PropsWithChildren) {
   const [recents] = useState(() => createRecentSearches(keyValues));
   const [interests] = useState(() => createInterests(keyValues));
   const [saved] = useState(() => createSavedStore(sqliteSavedStorage()));
+  const [reminders] = useState(() =>
+    createReminders(keyValues, saved, phoneReminderScheduler()),
+  );
   useEffect(() => {
     // First, so its read is ahead of the others: screens wait for it.
     void appearance.hydrate();
@@ -47,10 +53,13 @@ export function AppProviders({ children }: PropsWithChildren) {
     void preferences.hydrate();
     void recents.hydrate();
     void interests.hydrate();
+    void reminders.hydrate();
+    reminders.open();
     focusManager.setFocused(AppState.currentState === 'active');
-    const appState = AppState.addEventListener('change', (state) =>
-      focusManager.setFocused(state === 'active'),
-    );
+    const appState = AppState.addEventListener('change', (state) => {
+      focusManager.setFocused(state === 'active');
+      if (state === 'active') reminders.open();
+    });
     const updateNetwork = (state: Network.NetworkState) => {
       // Unknown reachability is not proof of being offline.
       onlineManager.setOnline(
@@ -71,7 +80,7 @@ export function AppProviders({ children }: PropsWithChildren) {
       appState.remove();
       network.remove();
     };
-  }, [appearance, preferences, recents, interests, saved]);
+  }, [appearance, preferences, recents, interests, saved, reminders]);
   return (
     <QueryClientProvider client={client}>
       <AreaPreferenceContext.Provider value={preferences}>
@@ -79,9 +88,11 @@ export function AppProviders({ children }: PropsWithChildren) {
           <RecentSearchesContext.Provider value={recents}>
             <InterestsContext.Provider value={interests}>
               <AppearanceContext.Provider value={appearance}>
-                <DiscoverySessionProvider>
-                  <AppearanceGate>{children}</AppearanceGate>
-                </DiscoverySessionProvider>
+                <RemindersContext.Provider value={reminders}>
+                  <DiscoverySessionProvider>
+                    <AppearanceGate>{children}</AppearanceGate>
+                  </DiscoverySessionProvider>
+                </RemindersContext.Provider>
               </AppearanceContext.Provider>
             </InterestsContext.Provider>
           </RecentSearchesContext.Provider>

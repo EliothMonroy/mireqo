@@ -220,4 +220,8 @@ Stage 3 adds `GET /v1/events/:eventId`, with colon-containing demo IDs URL-encod
 
 The mobile app now includes Discover and Saved tabs and `/event?id=...`. Saved uses namespaced `mireqo_saved_migrations` and `mireqo_saved_events` tables alongside selected-area preferences in `mireqo.db`. Core host checks cover temporal rules, saved write ordering/failure/retry, stale enrichment, detail/offline screens, control independence and safe native-action adapters. Real SQL integration covers additive migration preservation and all198 detail responses, strict legacy compatibility and404/400/503 boundaries. Native persistence, tab/back behavior, share sheets and external launch remain separate checks recorded in [stage3 implementation](plans/event-details-saved/implementation.md).
 
+### Event reminders development
+
+`expo-notifications` is a native dependency and `app.json` sets its Android icon and color, so both development builds have to be made again once. iOS needs no push capability: `apps/mobile/without-push.cjs` removes it, and no Firebase file is used. A native folder generated before this change must be regenerated clean (`expo prebuild --platform <ios|android> --no-install`). Jest replaces the native module in `apps/mobile/jest.setup.cjs`.
+
 Archived helper handoff documents are excluded from formatting so historical evidence remains unchanged; all current source and feature records remain checked.

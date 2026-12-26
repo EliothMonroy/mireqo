@@ -17,7 +17,12 @@
     "plugins": [
       "expo-router",
       "expo-system-ui",
-      ["expo-build-properties", { "ios": { "enableSceneSupport": true } }]
+      ["expo-build-properties", { "ios": { "enableSceneSupport": true } }],
+      "./without-push.cjs",
+      [
+        "expo-notifications",
+        { "icon": "./assets/notification-icon.png", "color": "#93442C" }
+      ]
     ]
   }
 }
