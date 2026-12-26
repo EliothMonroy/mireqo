@@ -104,6 +104,35 @@ Assign each delegated task a bounded scope, documented owner, dependencies, Mark
 
 Do not delegate merely to fill capacity or bypass scope, Git, clarification, or verification restrictions. Keep concurrent edits coordinated and preserve the branch/worktree inventory for reviewer cleanup.
 
+## Compute budget
+
+The host is shared with other projects and agents. Load averages of 100 to 600 on its 14 cores, with most of the swap in use, have caused false test failures, database timeouts and an unreachable database VM; each one led to more runs. These rules reduce the work without removing a required verification.
+
+**Run each check where it adds information**
+
+- While editing, run only the affected tests, for example `mise exec -- pnpm --filter @mireqo/mobile exec jest --runInBand <file>`, and format only the files you changed.
+- Run the full `pnpm run check` once on the final state of a stage, before handing off. Repeat it only when a file it reads has changed since it last passed, or to investigate an unreliable test. Editing only Markdown needs only `pnpm run format:check`.
+- The implementer records in `implementation.md` the state its last full check covered: the output of `git ls-files -co --exclude-standard -z -- ':!*.md' | xargs -0 shasum | shasum` from the repository root. It covers new files and leaves out Markdown, so writing the record does not change it. When the tester finds the same state, it may cite that run and spend its effort on independent tests and edge cases. The tester runs the full check itself after adding or changing tests, and whenever the record is missing or does not match.
+- When checking that tests catch faults by breaking the code on purpose, run only the test file that should fail, filtered with `-t` where possible, for at most ten faults that matter to the acceptance criteria. One batch of 24 faults, each running four suites, was still unfinished after about 12 minutes.
+
+**Build native apps only for native changes**
+
+- JavaScript, TypeScript and backend changes use the installed development build with Metro. Build again only when `apps/mobile/app.json`, a config plugin or a native dependency changes, or when no compatible build is installed.
+- One agent makes the build for a feature and the others reuse it; the plan names who. Never build iOS and Android at the same time.
+- Use existing simulators and emulators. Shut down those you started.
+
+**Take turns with heavy work**
+
+- Heavy work is a native build, a full check, an integration run, or a simulator or emulator session. Run one at a time for each feature, also across subagents. The limit of five subagents is not a target: prefer one agent when tasks would compete for the same heavy work.
+- Look at `uptime` first. When the one-minute load is more than twice the number of cores, do reading, writing or review first. If only heavy work is left, wait with one bounded command, not repeated polling, and after ten minutes run it anyway and record the load.
+- A timeout under high load is not yet a defect. Rerun only the failed file, alone, before repeating anything larger. If it fails again, treat it as a defect.
+- Give every long command a time limit and stop it when it is no longer needed. Stop only processes you started.
+
+**Return what you used**
+
+- At the end of a stage, stop the Metro, API, simulator, emulator and database processes you started, unless the next stage is about to use them; name those in the handoff.
+- The reviewer's cleanup also covers scratch copies of the repository and the Xcode DerivedData folder of each removed worktree (about 2 GB each). Confirm that `WorkspacePath` in its `info.plist` names the removed worktree before deleting it.
+
 ## Code quality and change discipline
 
 - Read the relevant specs and existing implementation before editing. Identify the behavior and code affected by the task.

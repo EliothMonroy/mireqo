@@ -15,6 +15,7 @@ Follow [AGENTS.md](AGENTS.md), the workflow in [implement_new_feature.md](implem
 - Distinguish confirmed repository facts, proposals, and unresolved decisions. Discuss architecture changes or major dependencies before treating them as approved.
 - Break the work into cohesive tasks with outcomes, dependencies, and ownership. Identify independently executable work where useful.
 - Describe verification expectations for the implementer and tester without declaring the feature successful.
+- State whether the change needs a native build and which agent makes it, following the [compute budget](implement_new_feature.md#compute-budget).
 - Leave routine coding details to the implementer. Avoid speculative abstractions, exhaustive pseudocode, and arbitrary task fragmentation.
 
 ## Planning mobile, API, and backend changes
