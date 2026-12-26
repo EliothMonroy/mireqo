@@ -1,14 +1,14 @@
 import { useEffect, useRef, useState } from 'react';
 import { FlatList, RefreshControl, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import type { DiscoveryScope } from '../../data/discovery-catalog';
+import type { DiscoveryScope } from '../../domain/discovery-filters';
 import {
   useDiscoverySession,
   useIsOffline,
 } from '../../data/discovery-session';
 import { useDiscoveryRefresh } from '../../data/discovery-results';
 import { useSearchList } from '../../data/search-results';
-import { scopeTitle } from '../../domain/discovery-filters';
+import { categoryNames, scopeTitle } from '../../domain/discovery-filters';
 import { formatReferenceDate } from '../../domain/event-format';
 import { listFilters, listRequest } from '../../domain/list-filters';
 import {
@@ -118,10 +118,16 @@ export function EventListScreen({
             <Action secondary label="Back to Discover" onPress={onBack} />
             <Text
               accessibilityRole="header"
+              maxFontSizeMultiplier={1.45}
               style={[styles.title, { color: theme.text }]}
             >
               {scopeTitle(scope, filters.date === 'any')}
             </Text>
+            {scope.interests && (
+              <Text style={[styles.copy, { color: theme.muted }]}>
+                Based on your interests: {categoryNames(scope.interests)}
+              </Text>
+            )}
             <Text style={[styles.copy, { color: theme.muted }]}>
               {first?.area.name ??
                 session.areas.find((area) => area.id === scope.areaId)?.name ??

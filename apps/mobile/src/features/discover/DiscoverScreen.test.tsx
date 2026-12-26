@@ -30,7 +30,13 @@ const data: DiscoverySession = {
 test('default includes temporal collections and category route inherits full date/area/generation', () => {
   const open = jest.fn();
   const view = render(
-    <DiscoverScreen data={data} onChangeArea={jest.fn()} onOpen={open} />,
+    <DiscoverScreen
+      data={data}
+      interests={[]}
+      onChooseInterests={jest.fn()}
+      onChangeArea={jest.fn()}
+      onOpen={open}
+    />,
   );
   expect(view.getByText('Happening Today')).toBeTruthy();
   expect(view.getByText('Demo events')).toBeTruthy();
@@ -46,6 +52,8 @@ test('active date hides temporal collections, keeps general results and resets w
   const view = render(
     <DiscoverScreen
       data={{ ...data, date: 'today' }}
+      interests={[]}
+      onChooseInterests={jest.fn()}
       onChangeArea={jest.fn()}
       onOpen={jest.fn()}
     />,
@@ -70,6 +78,8 @@ test('context outage is recoverable and not mislabeled offline', () => {
         context: undefined,
         contextError: 'Catalog unavailable',
       }}
+      interests={[]}
+      onChooseInterests={jest.fn()}
       onChangeArea={jest.fn()}
       onOpen={jest.fn()}
     />,
@@ -83,6 +93,8 @@ test('initial context loading preserves event-card structure and announces one b
   const view = render(
     <DiscoverScreen
       data={{ ...data, context: undefined, contextLoading: true }}
+      interests={[]}
+      onChooseInterests={jest.fn()}
       onChangeArea={jest.fn()}
       onOpen={jest.fn()}
     />,
@@ -126,6 +138,8 @@ test('the spinner shows for a pull only, until the refresh succeeds or fails', a
   const view = render(
     <DiscoverScreen
       data={{ ...data, refresh }}
+      interests={[]}
+      onChooseInterests={jest.fn()}
       onChangeArea={jest.fn()}
       onOpen={jest.fn()}
     />,

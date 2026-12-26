@@ -6,7 +6,7 @@ import {
   type SearchTime,
 } from '@mireqo/contracts';
 import { remainingRange, type DateRange } from './calendar';
-import { categories } from './discovery-filters';
+import { categories, inCatalogOrder } from './discovery-filters';
 
 export interface SearchFilters {
   date: SearchDate;
@@ -67,11 +67,9 @@ export function toggleCategory(
   const selected = filters.category.includes(id);
   return {
     ...filters,
-    category: categories
-      .map((item) => item.id)
-      .filter((item) =>
-        item === id ? !selected : filters.category.includes(item),
-      ),
+    category: selected
+      ? filters.category.filter((item) => item !== id)
+      : inCatalogOrder([...filters.category, id]),
   };
 }
 export interface FilterChip {
