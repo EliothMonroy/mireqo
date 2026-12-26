@@ -1,3 +1,4 @@
+2026-12-26 — Complete the privacy information in About: what is kept on the phone may be in its backups, and the server is asked for the events you open or have saved.
 2026-12-25 — Add a Settings tab to change your area and interests, choose a light, dark or system appearance, and read what Mireqo does with your data and which version you have.
 2026-12-25 — Add Interests: choose the kinds of events you like from Discover, see them first under Recommended For You, and open the full list with filters. Choices stay on the phone.
 2026-12-25 — Keep loaded events and the scroll position in Search and Discover's lists when returning to the app or refreshing, remove a chosen date once it has passed with a short notice, and fix a blank Search on Android after changing the area.
