@@ -818,9 +818,8 @@ test('nothing above or below the rows changes height during a reload once the he
   search.mockImplementation(async (scope) => answer(scope));
   session('renewed again');
   screen.rerender();
-  await settled();
+  await waitFor(() => expect(more()).toMatchObject({ disabled: false }));
   expect(screen.shows(/Updating results/)).toBe(true);
-  expect(more()).toMatchObject({ disabled: false });
   scrollTo(0);
   expect(screen.shows(/Updating results/)).toBe(false);
 });
