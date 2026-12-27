@@ -49,25 +49,7 @@ If including `site.webmanifest`, keep its icon filenames alongside the manifest 
 
 ## App integration handoff
 
-These assets are prepared for the existing Expo project. App configuration and installed binaries have not been changed by this asset-delivery task. A later app implementation should follow Mireqo's normal code-change workflow, reference the selected canonical assets under `assets/brand/` from the app configuration, and merge the following values into the existing `apps/mobile/app.json` without replacing unrelated configuration:
-
-```json
-{
-  "expo": {
-    "icon": "../../assets/brand/mireqo-app-icon.png",
-    "android": {
-      "icon": "../../assets/brand/mireqo-app-icon.png",
-      "adaptiveIcon": {
-        "foregroundImage": "../../assets/brand/mireqo-android-adaptive-foreground.png",
-        "monochromeImage": "../../assets/brand/mireqo-android-adaptive-monochrome.png",
-        "backgroundColor": "#93442C"
-      }
-    }
-  }
-}
-```
-
-The top-level icon provides the default iOS image. The extra dark icon is an optional resource; integrate platform-specific appearance settings only when needed. Keep the adaptive foreground's padding intact and use the separate solid background color. Its complete visible silhouette lies within Android's central 66/108 diameter safe circle.
+`apps/mobile/app.json` uses these files directly, without copies: `mireqo-app-icon.png` as the default icon and the iOS light icon, `mireqo-app-icon-dark.png` as the iOS dark icon, and the two Android adaptive layers over `#93442C`. Keep the adaptive foreground's padding intact and use the separate solid background color. Its complete visible silhouette lies within Android's central 66/108 diameter safe circle.
 
 Splash files are reusable artwork, not an installed plugin. If splash branding is implemented later, use the light symbol over `#F7F3EB` and the dark variant over `#1E211E`; preserve the supplied transparent canvas. Validate the final splash in an appropriate preview/production build, as development clients can display their own launch screen.
 
@@ -83,4 +65,4 @@ Verified platform references, 2026-09-19:
 - [Android adaptive icon guidance](https://developer.android.com/develop/ui/compose/system/icon_design_adaptive): foreground/background layers and central safe area.
 - [Web manifest icon metadata](https://developer.mozilla.org/en-US/docs/Web/Progressive_web_apps/Manifest/Reference/icons): icon sizes, MIME types, and maskable purpose.
 
-`brand-assets.json` inventories the delivered brand files with sizes and hashes. `brand-validation.md` records the checks performed. This is an asset package, not an App Store submission, an installed app icon, or a deployed website.
+`brand-assets.json` inventories the delivered brand files with sizes and hashes. `brand-validation.md` records the checks performed. This is an asset package, not an App Store submission or a deployed website.

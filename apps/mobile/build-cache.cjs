@@ -57,6 +57,16 @@ function target(platform, runOptions) {
   return runOptions.allArch ? 'all architectures' : androidArchitecture();
 }
 
+// Expo's fingerprint leaves out Android's one-color icon layer.
+function monochromeIcon(projectRoot, platform) {
+  if (platform !== 'android') return [];
+  const config = fs.readFileSync(path.join(projectRoot, 'app.json'), 'utf8');
+  const file = JSON.parse(config).expo.android?.adaptiveIcon?.monochromeImage;
+  return file
+    ? [{ type: 'file', filePath: file, reasons: ['mireqo-icon'] }]
+    : [];
+}
+
 async function calculateFingerprintHash({ projectRoot, platform, runOptions }) {
   if (!isShareable(platform, runOptions)) return null;
   let built;
@@ -91,6 +101,7 @@ async function calculateFingerprintHash({ projectRoot, platform, runOptions }) {
         ),
         reasons: ['mireqo-packages'],
       },
+      ...monochromeIcon(projectRoot, platform),
     ],
   });
   return hash;
