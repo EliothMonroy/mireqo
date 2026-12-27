@@ -218,3 +218,17 @@ test('events starting in the next 7 days, by their own calendar', () => {
     'cancelled',
   ]);
 });
+
+test('planning builds no formatter for each event', () => {
+  const events = Array.from({ length: 100 }, (_, i) =>
+    snapshot(`event-${i}`, {
+      schedule: i % 2 ? dateOnly('2026-01-03') : evening,
+    }),
+  );
+  const built = jest.spyOn(Intl, 'DateTimeFormat');
+  for (const time of ['1-day', 'on-day', '2-hours'] as const)
+    plan(events, time);
+  // At most one for each of four patterns, for Mexico City and for UTC.
+  expect(built.mock.calls.length).toBeLessThanOrEqual(8);
+  built.mockRestore();
+});

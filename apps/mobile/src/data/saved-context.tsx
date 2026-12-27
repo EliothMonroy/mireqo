@@ -3,9 +3,10 @@ import {
   useContext,
   useSyncExternalStore,
   useState,
-  useEffect,
+  useLayoutEffect,
 } from 'react';
 import { AppState } from 'react-native';
+import { temporalStatesHold, type EventSnapshot } from '../domain/saved-event';
 import type { SavedStore } from './saved-store';
 export const SavedContext = createContext<SavedStore | null>(null);
 export function useSaved() {
@@ -20,18 +21,39 @@ export function useSaved() {
     store,
   };
 }
-export function useEventClock() {
+/**
+ * A time at which every one of these events is in the state it is in now. It
+ * changes only when a state does, so a screen is not rendered for each second.
+ * Pass the same array until the events change. While not `active`, or while the
+ * app is in the background, the clock stops; it catches up before the next paint.
+ */
+export function useEventClock(events: EventSnapshot[], active = true) {
   const [now, setNow] = useState(Date.now);
-  useEffect(() => {
-    const update = () => setNow(Date.now());
-    const timer = setInterval(update, 1000);
+  useLayoutEffect(() => {
+    if (!active) return;
+    const holds = temporalStatesHold(events, now);
+    let timer: ReturnType<typeof setInterval> | undefined;
+    // Asking each second, instead of waiting for the next boundary, also notices
+    // that the phone's clock was changed.
+    const update = () => {
+      const instant = Date.now();
+      if (!holds(instant)) setNow(instant);
+    };
+    const stop = () => clearInterval(timer);
+    const start = () => {
+      stop();
+      timer = setInterval(update, 1000);
+      update();
+    };
+    if (AppState.currentState !== 'background') start();
     const listener = AppState.addEventListener('change', (state) => {
-      if (state === 'active') update();
+      if (state === 'active') start();
+      else if (state === 'background') stop();
     });
     return () => {
-      clearInterval(timer);
+      stop();
       listener.remove();
     };
-  }, []);
+  }, [events, active, now]);
   return now;
 }
