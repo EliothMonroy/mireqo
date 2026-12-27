@@ -1,40 +1,42 @@
 # Saved tick review
 
-**Verdict: Successful.** After Saved has been opened, the app no longer sorts, classifies and renders the saved events every second, neither on that tab nor behind others.
+**Verdict: Successful.** After Saved has been opened, the app no longer sorts, dates and draws the saved events every second, neither on that tab nor behind others. This replaces the review of the first version, which included the virtualized list.
 
-Reviewed: the uncommitted tree on `06456ea`, state `25feeabdd6a22d14216512e618ae517a1d856db5`, which I computed again and which is the state the tester passed. I ran the Saved, order, focus, Details and reminder tests again: 66 passed.
+Reviewed: the difference with `main` at `abcf721`, state `6e327908866e7750b8193fe96b2d1ba968d237f3`, which I computed again and which is the state the tester passed.
 
 ## Assessment
 
-- **Clock:** correct. `now` is any instant at which every event is in its present state, not the current time. Its only users, Saved and Details, need nothing more from it. Each second it is compared with the nearest known end and event day on both sides, so a clock set back is noticed too. The layout effect runs again when the events, the focus or `now` change and checks at once, so a new event, a return or a jump is right before the next paint. It cannot loop: state is set only when an event changes state.
-- **Formatter cache:** needed. Without it, opening, switching, saving and the reminder pass still build one formatter for each comparison or card. The contract allows one time zone and one currency, so it cannot grow.
-- **Keys kept with each snapshot:** the least important part, because reused formatters already remove most of that cost. It still pays: a sort of 1,000 formats 1,000 times instead of about 20,000. It is safe because no code changes a snapshot after it is made; `architecture.md` now states that rule.
-- **Virtualized list and memoized rows:** needed for the rest of the goal. The clock removes the idle work, but one ended or removed event would still render every card, and 1,000 saved would mount 1,000.
-- **Stale handlers:** none found. A row gets its snapshot, readiness and store as props and is rendered when one changes, so a tap uses the latest snapshot. `refresh` reads the IDs from the store when it is called.
-- **Layout:** I compared the margins with the old gaps for all combinations of dated, undated and empty groups; the sums are equal.
-- **`architecture.md`:** matches the code. The one-second comparison remains; only the rendering each second is gone.
-- **Scope:** as planned. No dependency, no change to stored data, no backend change.
+- **Clock:** correct. `now` is an instant at which every event is in its present state, not the current time; Saved and Details need nothing more from it. A clock set back is noticed too. The layout effect checks at once when the events, the tab or `now` change. It cannot loop, because state is set only when an event changes state.
+- **Selected tab:** the route reads the focus and the selected tab. Each is needed: the first for drawing once on opening, the second for being right behind an event opened from Saved.
+- **Formatter cache:** needed, and it cannot grow, because the contract allows one time zone and one currency.
+- **Keys kept with each snapshot:** safe, because no code changes a snapshot after it is made. `architecture.md` states that rule.
+- **Scope:** `SavedScreen.tsx` keeps the scroll view, keys and markup of `main`. No dependency, no change to stored data, no backend change. Nothing of the list is left in the code or in `architecture.md`.
 
 ## Evidence
 
-I compared the main numbers with the raw results of both runs. The claims are honest:
+- I ran the domain, Saved, focus and Details tests again: 100 passed.
+- With the `SavedScreen.tsx` and `saved-context.tsx` of `main` put back for one run, "an idle minute renders nothing and builds no formatter" fails, as claimed. The state was the same again afterwards.
+- I compared the tester's recorded sessions again: 9,549 comparisons of Saved and 2,254 of Event Details, no difference.
+- The jest medians, and the emulator medians for the work each second and for the launch with reminders, match the raw results.
+- A trial merge with #36 conflicts in exactly the three files named in the PR text.
+- The full check was not repeated: the tester ran it on this state, and only Markdown changed since.
 
-- 10x holds for the date work from 5 saved events. It does not hold for opening the tab at small sizes: at 5 there is no gain in jest.
-- First open at 20 saved with a slowed CPU is slower in jest: 131 → 178 ms (n = 8), because React Native's list modules load at that moment.
-- The hunt's earlier Android run measured a prototype on an older `main`. It shows the size of the problem, not the result of this change.
+10x holds for the work each second and for repeated date work from 5 saved events. Whole actions that draw cards gain at most about 5 times, and little at 5 saved apart from saving.
 
 ## Findings
 
-None prevents success.
+None prevents success. All three are in the PR text.
 
-1. Optional: the comment on `SavedRow` says that it is rendered only for its own event. When the first event leaves, the new first row is also rendered once, because its top margin changes.
-2. Behind another screen a store change still sorts and renders Saved once. That keeps membership current during an iOS swipe back and is much cheaper than before.
-3. During that swipe, an event that ended while Details was open can still be under Upcoming until the gesture ends. On `main` it was right within a second. Accepted in the plan's rule that nothing runs without focus; stated in the PR.
+1. Low: after the phone changes its time zone with an event open, "Details refreshed" keeps the old local time until the next draw.
+2. Low: while details cannot be loaded, a newer summary from Discover appears only with the next draw.
+3. Leaving Saved for another tab draws the cards once more than on `main`, which drew them every second.
+
+Corrected in the documents: `implementation.md` named the wrong test for the double drawing and claimed 10x from 5 saved for the first use too.
 
 ## Not verified
 
-Any phone, emulator or simulator: scroll position, blank cells during fast scrolling, spacing, large text, screen readers, and the iOS gesture. The coordinator is measuring on Android, with a bundle from before the section keys were added; the result belongs in the PR.
+This version on any phone, emulator or simulator, including the iOS swipe back. The emulator builds also contained the list. That the clock catches up before the paint was checked by reading the code only.
 
 ## Delivery
 
-Committed on the feature branch and rebased on `main` at `4ceaf4b` by the reviewer. The full check on that commit and the trial merges with the other open PRs are in the PR text. The coordinator pushes, opens the PR and cleans up, including the copy of `06456ea` in the benchmark folder.
+Committed on the feature branch by the reviewer. The coordinator pushes, updates PR #38 and cleans up, including the copies of `main` in the benchmark folders.

@@ -1,6 +1,6 @@
 # Saved tick plan
 
-This is the plan approved by the coordinator, copied from the task.
+This is the plan approved by the coordinator, copied from the task. Item 4, the virtualized list, was later moved to a separate change, `saved-list`; this change keeps the scroll view, so one changed event still draws every card.
 
 **Goal:** once the Saved tab has been opened, the app must stop redoing all of its date work every second.
 

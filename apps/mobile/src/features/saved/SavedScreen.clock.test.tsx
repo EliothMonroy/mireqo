@@ -1,11 +1,6 @@
 import { act, fireEvent, render } from '@testing-library/react-native';
 import { Profiler, type ComponentProps } from 'react';
-import {
-  AppState,
-  type AppStateStatus,
-  RefreshControl,
-  ScrollView,
-} from 'react-native';
+import { AppState, type AppStateStatus, ScrollView } from 'react-native';
 import { SavedContext } from '../../data/saved-context';
 import { RemindersContext } from '../../data/reminders-context';
 import { createSavedStore } from '../../data/saved-store';
@@ -78,13 +73,12 @@ afterEach(() => {
 const moveApp = (state: AppStateStatus) =>
   act(() => [...listeners].forEach((listener) => listener(state)));
 const wait = (ms: number) => act(() => jest.advanceTimersByTime(ms));
-// The list itself uses short timers after a change; the clock's is what is left.
 async function settledTimers() {
   await wait(100);
   return jest.getTimerCount();
 }
 
-async function saved(snapshots: EventSnapshot[], focused = true) {
+async function saved(snapshots: EventSnapshot[], visible = true) {
   const store = createSavedStore({
     initialize: async () => {},
     read: async () =>
@@ -94,23 +88,23 @@ async function saved(snapshots: EventSnapshot[], focused = true) {
   await store.hydrate();
   const reminders = testReminders(store);
   const commits = { count: 0 };
-  const screen = (inFocus: boolean) => (
+  const screen = (visible: boolean) => (
     <SavedContext.Provider value={store}>
       <RemindersContext.Provider value={reminders}>
         <Profiler id="saved" onRender={() => commits.count++}>
-          <SavedScreen focused={inFocus} />
+          <SavedScreen visible={visible} />
         </Profiler>
       </RemindersContext.Provider>
     </SavedContext.Provider>
   );
-  const view = render(screen(focused));
+  const view = render(screen(visible));
   mockCards.length = 0;
   commits.count = 0;
   return {
     view,
     store,
     commits,
-    focus: (inFocus: boolean) => view.rerender(screen(inFocus)),
+    show: (visible: boolean) => view.rerender(screen(visible)),
     shown: () =>
       view
         .queryAllByRole('button', { name: /^Open / })
@@ -134,7 +128,7 @@ test('an idle minute renders nothing and builds no formatter', async () => {
   expect(built).not.toHaveBeenCalled();
 });
 
-test('an event leaves Upcoming when it ends, and no other card is rendered', async () => {
+test('an event leaves Upcoming when it ends, and the scroll view stays', async () => {
   const { shown, press, view } = await saved([
     day('today', '2026-12-29'),
     ends('ending', minute),
@@ -148,7 +142,6 @@ test('an event leaves Upcoming when it ends, and no other card is rendered', asy
   expect(shown()).toContain('ending');
   await wait(1000);
   expect(shown()).toEqual(['today', 'later', 'undated']);
-  expect(mockCards).toEqual([]);
   press('Past');
   expect(shown()).toEqual(['ending']);
   expect(view.getByText(/ · Ended$/)).toBeTruthy();
@@ -184,18 +177,18 @@ test('a day passes at midnight where the event is; a midnight that changes nothi
   expect(shown()).toEqual(['today']);
 });
 
-test('nothing runs behind another screen, and the first paint on return is right', async () => {
-  const { focus, shown, store } = await saved([
+test('nothing runs behind another tab, and the first paint on return is right', async () => {
+  const { show, shown, store } = await saved([
     ends('ending', minute),
     ends('later', 90 * minute),
   ]);
-  focus(false);
+  show(false);
   expect(await settledTimers()).toBe(0);
   await wait(60 * minute);
   expect(shown()).toEqual(['ending', 'later']);
   // Saved elsewhere meanwhile, after it had already ended.
   act(() => store.toggle(ends('over', 30 * minute)));
-  focus(true);
+  show(true);
   expect(shown()).toEqual(['later']);
   await wait(30 * minute);
   expect(shown()).toEqual([]);
@@ -226,7 +219,7 @@ test('a phone clock that jumps forward or back is noticed within a second', asyn
   expect(shown()).toEqual(['today', 'ending']);
 });
 
-test('a changed event renders one card, whose tap uses the new snapshot', async () => {
+test('a tap on a changed event uses the new snapshot', async () => {
   const events = ['a', 'b', 'c'].map((id) => ends(id, 60 * minute));
   const { store, press } = await saved(events);
   const fresh = {
@@ -235,9 +228,7 @@ test('a changed event renders one card, whose tap uses the new snapshot', async 
     refreshedAt: at(minute),
   };
   act(() => store.enrich(fresh, store.revision('b')));
-  expect(mockCards).toEqual(['b']);
   await act(() => store.settled());
-  expect(mockCards).toEqual(['b']);
   const toggle = jest.spyOn(store, 'toggle');
   press('Remove b from Saved');
   expect(toggle.mock.calls[0]![0]).toBe(fresh);
@@ -261,16 +252,4 @@ test('an event saved or changed while Saved is shown still leaves on time', asyn
   await wait(minute);
   expect(shown()).toEqual([]);
   await act(() => store.settled());
-});
-
-test('1,000 saved events do not mount 1,000 cards', async () => {
-  const { shown, view } = await saved(
-    Array.from({ length: 1000 }, (_, i) => ends(`event-${i}`, (i + 1) * 1e6)),
-  );
-  expect(shown().length).toBeGreaterThan(2);
-  expect(shown().length).toBeLessThan(50);
-  expect(view.UNSAFE_getByType(RefreshControl)).toBeTruthy();
-  expect(
-    view.getByRole('button', { name: 'Refresh saved details' }),
-  ).toBeTruthy();
 });
