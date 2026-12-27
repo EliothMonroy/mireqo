@@ -3,6 +3,8 @@ import Fastify, { type FastifyError } from 'fastify';
 import swagger from '@fastify/swagger';
 import type { TypeBoxTypeProvider } from '@fastify/type-provider-typebox';
 import {
+  EventDetailsBatchQuerySchema,
+  EventDetailsBatchResponseSchema,
   EventDetailsResponseSchema,
   EventIdParamsSchema,
   DiscoveryContextQuerySchema,
@@ -146,6 +148,31 @@ export async function createApp(
         const problem = failure(error);
         return reply
           .code(problem.statusCode as 400 | 404 | 503)
+          .send({ error: { code: problem.code, message: problem.message } });
+      }
+    },
+  );
+  // Not under /v1/events/, where any name is a valid event ID.
+  app.get(
+    '/v1/event-details',
+    {
+      schema: {
+        querystring: EventDetailsBatchQuerySchema,
+        response: {
+          200: EventDetailsBatchResponseSchema,
+          400: ErrorSchema,
+          503: ErrorSchema,
+        },
+      },
+    },
+    async (request, reply) => {
+      try {
+        if (!catalog) throw new Error();
+        return await catalog.eventDetailsBatch(request.query.id);
+      } catch (error) {
+        const problem = failure(error);
+        return reply
+          .code(problem.statusCode as 400 | 503)
           .send({ error: { code: problem.code, message: problem.message } });
       }
     },

@@ -2,7 +2,10 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { Value } from '@sinclair/typebox/value';
 import {
+  EVENT_DETAILS_BATCH_LIMIT,
+  EventDetailsBatchQuerySchema,
   EventIdParamsSchema,
+  parseEventDetailsBatchResponse,
   parseEventDetailsResponse,
   type EventDetailsResponse,
 } from './event-details.ts';
@@ -184,4 +187,64 @@ test('event ID parameters preserve established IDs and bound unsafe input', () =
     Value.Check(EventIdParamsSchema, { eventId: 'a', extra: 1 }),
     false,
   );
+});
+
+const item = (id: string): EventDetailsResponse => ({
+  ...response,
+  event: { ...response.event, id },
+});
+test('a batch asks for 1 to 50 different valid event IDs', () => {
+  const ids = Array.from({ length: 51 }, (_, index) => `event-${index}`);
+  assert.equal(EVENT_DETAILS_BATCH_LIMIT, 50);
+  const accepts = (value: unknown) =>
+    Value.Check(EventDetailsBatchQuerySchema, value);
+  assert.ok(accepts({ id: ['constructor'] }));
+  assert.ok(accepts({ id: ids.slice(0, 50) }));
+  for (const bad of [
+    {},
+    { id: [] },
+    { id: ids },
+    { id: ['a', 'a'] },
+    { id: ['a', 'b/c'] },
+    { id: ['a'.repeat(161)] },
+    { id: ['a'], extra: 1 },
+  ])
+    assert.equal(accepts(bad), false, JSON.stringify(bad));
+});
+test('an invalid batch item is left out without losing the others', () => {
+  const asked = ['a', 'bad', 'gone', 'repeated'];
+  const invalid = { ...item('bad'), details: { endsAt: 'never' } };
+  assert.deepEqual(
+    parseEventDetailsBatchResponse(
+      {
+        items: [
+          item('a'),
+          invalid,
+          null,
+          item('never-asked'),
+          item('repeated'),
+          item('repeated'),
+        ],
+        missing: ['gone', 'never-asked-either'],
+      },
+      asked,
+    ),
+    { items: [item('a'), item('repeated')], missing: ['gone'] },
+  );
+  // An event cannot be both found and not found.
+  assert.deepEqual(
+    parseEventDetailsBatchResponse({ items: [item('a')], missing: ['a'] }, [
+      'a',
+    ]),
+    { items: [item('a')], missing: [] },
+  );
+  for (const bad of [
+    null,
+    response,
+    { items: [item('a')] },
+    { items: {}, missing: [] },
+    { items: [], missing: [1] },
+    { items: [], missing: [], extra: true },
+  ])
+    assert.throws(() => parseEventDetailsBatchResponse(bad, asked));
 });
