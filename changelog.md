@@ -1,3 +1,4 @@
+2026-12-27 — Stop the Android app from waking the phone's processor 50 to 60 times a second after pressing Home or with the phone locked, by leaving out an animation package that Mireqo does not use. Nothing gets faster on screen, and iOS never had this. After updating, clean an existing local Android release build once.
 2026-12-26 — Prepare search and date filters for a larger catalog: the words of each event are stored once instead of being worked out on every request, and past events are skipped. With today's demo events there is no noticeable difference. Run `pnpm db:migrate` before starting the new API.
 2026-12-26 — Refresh saved events in groups of up to 50 instead of one by one, so that 20 or more saved events update about 10 times sooner on a slow connection, and a refresh ends when the server does not answer.
 2026-12-26 — Give Mireqo its own app icon on iOS (light and dark) and Android (including themed icons) instead of the empty or default one.
