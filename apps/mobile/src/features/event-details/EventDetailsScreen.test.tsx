@@ -250,3 +250,57 @@ test.each([
     }
   },
 );
+
+test.each([
+  [
+    'cannot be reached',
+    () => Promise.reject(new Error('offline')),
+    /not be loaded/,
+  ],
+  [
+    'no longer has it',
+    async () => ({ ok: false, status: 404 }),
+    /no longer available in the catalog/,
+  ],
+])(
+  'an event the catalog %s is loading until saved events are read, and an error if they cannot be',
+  async (_, answer, message) => {
+    fetchMock.mockReset();
+    fetchMock.mockImplementation(answer);
+    let fail = () => {};
+    const store = createSavedStore({
+      initialize: async () => {},
+      read: () =>
+        new Promise((_resolve, reject) => {
+          fail = () => reject(new Error('locked'));
+        }),
+      write: async () => {},
+    });
+    void store.hydrate();
+    const client = new QueryClient({
+      defaultOptions: { queries: { retry: false, gcTime: Infinity } },
+    });
+    const view = render(
+      <QueryClientProvider client={client}>
+        <SavedContext.Provider value={store}>
+          <EventDetailsScreen id="one" onBack={jest.fn()} />
+        </SavedContext.Provider>
+      </QueryClientProvider>,
+    );
+    await waitFor(() =>
+      expect(client.getQueryState(['event-details', 'one'])?.status).toBe(
+        'error',
+      ),
+    );
+    expect(
+      view.getByRole('progressbar', { name: 'Loading event details' }),
+    ).toBeTruthy();
+    expect(view.queryByText(message)).toBeNull();
+    await act(async () => fail());
+    await waitFor(() => expect(view.getByText(message)).toBeTruthy());
+    expect(view.getByText(/Saved events could not be restored/)).toBeTruthy();
+    expect(view.queryByRole('progressbar')).toBeNull();
+    view.unmount();
+    client.clear();
+  },
+);

@@ -3,7 +3,11 @@ import { createReminders, parseReminderChoice } from './reminders';
 import { createSavedStore, type SavedStore } from './saved-store';
 import { getEventDetails } from './event-details';
 import { refreshSavedEvents } from './saved-refresh';
-import { summarySnapshot, type EventSnapshot } from '../domain/saved-event';
+import {
+  detailSnapshot,
+  summarySnapshot,
+  type EventSnapshot,
+} from '../domain/saved-event';
 import { context, page } from '../test/discovery-fixtures';
 import { fakeScheduler, tick } from '../test/reminders-fixtures';
 jest.mock('./event-details', () => ({ getEventDetails: jest.fn() }));
@@ -198,6 +202,41 @@ test('nothing is cancelled while the choice and saved events load', async () => 
   reminders.open();
   await reminders.hydrate();
   await idle(reminders);
+  expect(ids(phone.phone)).toEqual(both);
+});
+
+test('current details that arrive before saved events are restored move the reminder', async () => {
+  const phone = fakeScheduler();
+  await app({ phone });
+  let restore = () => {};
+  const rows = [snapshot('a'), snapshot('b', 30)].map((s) => ({
+    id: s.event.id,
+    snapshot: JSON.stringify(s),
+  }));
+  const saved = savedStore(
+    [],
+    () =>
+      new Promise((resolve) => {
+        restore = () => resolve(rows);
+      }),
+  );
+  const reminders = createReminders(
+    preferences('["1-day"]'),
+    saved,
+    phone.scheduler,
+    () => now,
+  );
+  await reminders.hydrate();
+  const restored = saved.hydrate();
+  await tick();
+  saved.enrich(detailSnapshot(details(snapshot('a', 1))), saved.revision('a'));
+  await idle(reminders);
+  const due = () => phone.phone.reminders.get('mireqo.reminder:a')?.at;
+  expect(due()).toBe(new Date(start - 86_400_000).toISOString());
+  restore();
+  await restored;
+  await idle(reminders);
+  expect(due()).toBe(new Date(start).toISOString());
   expect(ids(phone.phone)).toEqual(both);
 });
 

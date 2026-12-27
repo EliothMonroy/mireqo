@@ -1,4 +1,5 @@
 import { act, fireEvent, render, waitFor } from '@testing-library/react-native';
+import { ScrollView } from 'react-native';
 import { SavedScreen } from './SavedScreen';
 import { SavedContext } from '../../data/saved-context';
 import { RemindersContext } from '../../data/reminders-context';
@@ -217,5 +218,42 @@ test.each([
 ])('there is no card for %s', async (_, options) => {
   const { view } = await card(options);
   expect(view.queryByText(question)).toBeNull();
+  view.unmount();
+});
+
+test('Saved opened before its events are restored is loading, not empty, and does not refresh', async () => {
+  let restore = () => {};
+  const store = createSavedStore({
+    initialize: async () => {},
+    read: () =>
+      new Promise((resolve) => {
+        restore = () =>
+          resolve([{ id: base.event.id, snapshot: JSON.stringify(base) }]);
+      }),
+    write: async () => {},
+  });
+  const restored = store.hydrate();
+  jest.mocked(getEventDetails).mockClear();
+  const view = render(
+    <SavedContext.Provider value={store}>
+      <RemindersContext.Provider value={testReminders(store)}>
+        <SavedScreen />
+      </RemindersContext.Provider>
+    </SavedContext.Provider>,
+  );
+  expect(view.getByRole('progressbar')).toBeTruthy();
+  expect(
+    view.queryByText(/Keep something to look forward to|No upcoming saved/),
+  ).toBeNull();
+  await act(async () =>
+    view.UNSAFE_getByType(ScrollView).props.refreshControl.props.onRefresh(),
+  );
+  expect(getEventDetails).not.toHaveBeenCalled();
+  await act(async () => {
+    restore();
+    await restored;
+  });
+  expect(view.queryByRole('progressbar')).toBeNull();
+  expect(view.getByText('Undated')).toBeTruthy();
   view.unmount();
 });

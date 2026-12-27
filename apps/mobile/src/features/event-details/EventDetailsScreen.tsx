@@ -43,6 +43,8 @@ export function EventDetailsScreen({
     saved.entries[id],
     client.getQueryData<EventSnapshot>(['event-preview', id]),
   );
+  // Until saved events are read, a saved copy may still turn up.
+  const restoring = !snapshot && !saved.ready && !saved.error;
   const perform = (action: () => Promise<unknown>) => {
     setActionError(null);
     void action().catch(() =>
@@ -87,8 +89,8 @@ export function EventDetailsScreen({
           )}
         </View>
         {actionError && <EventNotice message={actionError} />}
-        {query.isPending && !snapshot && <DetailPlaceholder />}
-        {query.error && (
+        {((query.isPending && !snapshot) || restoring) && <DetailPlaceholder />}
+        {query.error && !restoring && (
           <EventNotice
             message={
               snapshot

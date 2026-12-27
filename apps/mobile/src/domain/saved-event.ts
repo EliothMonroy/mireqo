@@ -68,12 +68,21 @@ export function parseSnapshot(raw: string): EventSnapshot {
   const value = JSON.parse(raw) as EventSnapshot;
   if (!validEventId(value?.event?.id))
     throw new Error('Invalid snapshot identity');
-  parseEventsResponse({
-    area: value.area,
-    demo: value.demo,
-    items: [value.event],
-    nextCursor: null,
-  });
+  // One contract for each snapshot: the details one covers the summary too.
+  if (value.details === null)
+    parseEventsResponse({
+      area: value.area,
+      demo: value.demo,
+      items: [value.event],
+      nextCursor: null,
+    });
+  else
+    parseEventDetailsResponse({
+      event: value.event,
+      area: value.area,
+      demo: value.demo,
+      details: value.details,
+    });
   if (
     !Number.isFinite(Date.parse(value.capturedAt)) ||
     (value.refreshedAt !== null &&
@@ -81,12 +90,6 @@ export function parseSnapshot(raw: string): EventSnapshot {
   )
     throw new Error('Invalid snapshot date');
   if (value.details !== null) {
-    parseEventDetailsResponse({
-      event: value.event,
-      area: value.area,
-      demo: value.demo,
-      details: value.details,
-    });
     if (!value.refreshedAt) throw new Error('Missing detail freshness');
   } else if (value.refreshedAt !== null)
     throw new Error('Invalid summary freshness');

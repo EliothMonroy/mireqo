@@ -9,6 +9,9 @@ export type SavedState = {
   entries: Readonly<Record<string, EventSnapshot>>;
   error: string | null;
 };
+// About half a frame, so that the UI can draw and answer taps between slices.
+const restoreSlice = 8;
+const nextTurn = () => new Promise<void>((resolve) => setTimeout(resolve, 0));
 export function createSavedStore(storage: SavedStorage) {
   // Catalog IDs are data, including strings that match Object.prototype keys.
   const emptyEntries = () =>
@@ -34,6 +37,8 @@ export function createSavedStore(storage: SavedStorage) {
     return best;
   };
   const failed = new Map<string, EventSnapshot | null>();
+  // Details that arrive before the saved events are known wait for them.
+  const early = new Map<string, EventSnapshot>();
   let chain = Promise.resolve();
   let hydration: Promise<void> | undefined;
   const publish = (next: SavedState) => {
@@ -88,7 +93,12 @@ export function createSavedStore(storage: SavedStorage) {
           await storage.initialize();
           const rows = await storage.read();
           const entries = emptyEntries();
+          let sliceStart = performance.now();
           for (const row of rows) {
+            if (performance.now() - sliceStart >= restoreSlice) {
+              await nextTurn();
+              sliceStart = performance.now();
+            }
             const snapshot = parseSnapshot(row.snapshot);
             if (snapshot.event.id !== row.id)
               throw new Error('Identity mismatch');
@@ -97,6 +107,9 @@ export function createSavedStore(storage: SavedStorage) {
           confirmed.clear();
           Object.entries(entries).forEach(([id, s]) => confirmed.set(id, s));
           publish({ ready: true, entries, error: null });
+          const arrived = [...early];
+          early.clear();
+          arrived.forEach(([id, s]) => store.enrich(s, store.revision(id)));
         } catch {
           publish({
             ...state,
@@ -126,6 +139,12 @@ export function createSavedStore(storage: SavedStorage) {
     revision: (id: string) => revisions.get(id) ?? 0,
     enrich(snapshot: EventSnapshot, expectedRevision: number) {
       const id = snapshot.event.id;
+      if (!state.ready) {
+        const waiting = early.get(id)?.refreshedAt;
+        if (snapshot.details && !(waiting && waiting >= snapshot.refreshedAt!))
+          early.set(id, snapshot);
+        return;
+      }
       const current = state.entries[id];
       if (
         !current ||

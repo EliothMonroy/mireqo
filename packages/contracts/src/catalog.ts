@@ -144,10 +144,16 @@ export function parseAreasResponse(value: unknown): AreasResponse {
   return value;
 }
 export function parseEventsResponse(value: unknown): EventsResponse {
-  if (
-    !Value.Check(EventsResponseSchema, value) ||
-    !validDate(value.demo.referenceDate)
-  )
+  if (!Value.Check(EventsResponseSchema, value))
+    throw new Error('Invalid events response');
+  checkEventSemantics(value);
+  return value;
+}
+/** The rules that a schema cannot express, for events that already match one. */
+export function checkEventSemantics(
+  value: Pick<EventsResponse, 'area' | 'items' | 'demo'>,
+): void {
+  if (!validDate(value.demo.referenceDate))
     throw new Error('Invalid events response');
   for (const item of value.items) {
     if (
@@ -160,5 +166,4 @@ export function parseEventsResponse(value: unknown): EventsResponse {
     )
       throw new Error('Invalid event semantics');
   }
-  return value;
 }

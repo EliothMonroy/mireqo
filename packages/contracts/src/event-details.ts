@@ -4,7 +4,7 @@ import {
   AreaSchema,
   DemoSchema,
   EventSummarySchema,
-  parseEventsResponse,
+  checkEventSemantics,
   validInstant,
 } from './catalog.ts';
 
@@ -59,11 +59,10 @@ export function parseEventDetailsResponse(
 ): EventDetailsResponse {
   if (!Value.Check(EventDetailsResponseSchema, value))
     throw new Error('Invalid event details response');
-  parseEventsResponse({
+  checkEventSemantics({
     area: value.area,
     items: [value.event],
     demo: value.demo,
-    nextCursor: null,
   });
   if (!Value.Check(EventIdParamsSchema, { eventId: value.event.id }))
     throw new Error('Invalid event ID');

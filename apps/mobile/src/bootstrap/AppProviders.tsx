@@ -47,13 +47,15 @@ export function AppProviders({ children }: PropsWithChildren) {
     createReminders(keyValues, saved, phoneReminderScheduler()),
   );
   useEffect(() => {
-    // First, so its read is ahead of the others: screens wait for it.
-    void appearance.hydrate();
-    void saved.hydrate();
-    void preferences.hydrate();
-    void recents.hydrate();
-    void interests.hydrate();
-    void reminders.hydrate();
+    // In the order that screens wait for them. Saved events take longer the more
+    // there are, and no screen needs them to open.
+    void Promise.allSettled([
+      appearance.hydrate(),
+      preferences.hydrate(),
+      recents.hydrate(),
+      interests.hydrate(),
+      reminders.hydrate(),
+    ]).then(() => saved.hydrate());
     reminders.open();
     focusManager.setFocused(AppState.currentState === 'active');
     const appState = AppState.addEventListener('change', (state) => {

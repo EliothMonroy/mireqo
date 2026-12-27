@@ -185,3 +185,36 @@ test('event ID parameters preserve established IDs and bound unsafe input', () =
     false,
   );
 });
+
+test('an event with details is checked against a schema once, and its semantics still apply', () => {
+  const reads = (parse: (value: unknown) => unknown, value: object) => {
+    let count = 0;
+    const event = { ...response.event };
+    Object.defineProperty(event, 'title', {
+      enumerable: true,
+      get: () => {
+        count++;
+        return 'Demo';
+      },
+    });
+    parse({ ...value, ...('items' in value ? { items: [event] } : { event }) });
+    return count;
+  };
+  const { area, demo } = response;
+  assert.equal(
+    reads(parseEventDetailsResponse, response),
+    reads(parseEventsResponse, { area, demo, items: [], nextCursor: null }),
+  );
+  for (const bad of [
+    { event: { ...response.event, areaId: 'other' } },
+    { event: { ...response.event, updatedAt: '2026-02-30T12:00:00Z' } },
+    { demo: { ...demo, referenceDate: '2026-02-30' } },
+    {
+      event: {
+        ...response.event,
+        price: { kind: 'range', minMinor: 2, maxMinor: 1, currency: 'MXN' },
+      },
+    },
+  ])
+    assert.throws(() => parseEventDetailsResponse({ ...response, ...bad }));
+});

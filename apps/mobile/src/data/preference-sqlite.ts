@@ -10,13 +10,17 @@ export interface PreferenceStorage {
 /** Key/value preferences in a namespaced, versioned table. */
 export function sqlitePreferences(): PreferenceStorage {
   let database: SQLiteDatabase | undefined;
+  let setups = 0;
   function db() {
     if (!database) throw new Error('Preferences are not initialized');
     return database;
   }
   return {
     async initialize() {
+      const known = setups;
       return serializeLocalIO(async () => {
+        // Preferences that load together share the first setup that succeeds.
+        if (setups !== known) return;
         database ??= await openDatabaseAsync('mireqo.db');
         await database.withExclusiveTransactionAsync(async (transaction) => {
           await transaction.execAsync(
@@ -35,6 +39,7 @@ export function sqlitePreferences(): PreferenceStorage {
             );
           }
         });
+        setups++;
       });
     },
     async read(key) {
