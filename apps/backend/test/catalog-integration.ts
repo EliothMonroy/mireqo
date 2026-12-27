@@ -3,7 +3,7 @@ import { sql, type Kysely } from 'kysely';
 import { parseAreasResponse, parseEventsResponse } from '@mireqo/contracts';
 import type { Database } from '../src/db/database.ts';
 import { seedDemo, demoAreas } from '../src/db/demo.ts';
-import { createCatalog } from '../src/catalog.ts';
+import { createCatalog, orderKey } from '../src/catalog.ts';
 import { createApp } from '../src/app.ts';
 export async function verifyCatalog(db: Kysely<Database>, url: string) {
   await assert.rejects(() => seedDemo(db, url, '2026-02-30'));
@@ -23,6 +23,8 @@ export async function verifyCatalog(db: Kysely<Database>, url: string) {
     before,
   );
   assert.equal(before.length, 198);
+  // Date filters read order_key alone, so it must follow the event's schedule.
+  for (const row of before) assert.equal(row.order_key, orderKey(row.summary));
   assert.equal(
     (await db.selectFrom('catalog_source_records').selectAll().execute())
       .length,
@@ -98,9 +100,11 @@ export async function verifyCatalog(db: Kysely<Database>, url: string) {
     await db
       .insertInto('catalog_events')
       .values({
-        ...sample,
         id: 'unrelated',
+        area_id: sample.area_id,
         summary: { ...sample.summary, id: 'unrelated' },
+        details: sample.details,
+        order_key: sample.order_key,
       })
       .execute();
     const unrelatedBefore = await db

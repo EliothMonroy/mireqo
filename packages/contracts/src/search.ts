@@ -51,9 +51,10 @@ export const SearchDateSchema = choice(dates);
 export const SearchPriceSchema = choice(prices);
 export const SearchTimeSchema = choice(times);
 
-// The backend applies the same text rule in SQL, so both sides share this class.
-// It covers accents and other combining diacritics, including kana voicing marks.
-export const SEARCH_COMBINING_MARKS =
+// The backend stores event text by the same rule, written in SQL in its migration
+// 005: a change here needs a new migration. The class covers accents and other
+// combining diacritics, including kana voicing marks.
+const SEARCH_COMBINING_MARKS =
   '[\\u0300-\\u036f\\u1ab0-\\u1aff\\u1dc0-\\u1dff\\u20d0-\\u20ff\\u3099\\u309a\\ufe20-\\ufe2f]';
 
 // Lowercase words separated by single spaces. A word is a run of Unicode

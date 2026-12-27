@@ -6,6 +6,10 @@ import { verifyDiscovery } from './discovery-integration.ts';
 import { verifyCatalog } from './catalog-integration.ts';
 import { verifySearch } from './search-integration.ts';
 import { verifySearchBoundaries } from './search-boundaries-integration.ts';
+import {
+  verifyCatalogEquality,
+  verifyQueryCost,
+} from './catalog-queries-integration.ts';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
@@ -55,7 +59,7 @@ test('real PostGIS, migrations, isolation, imports and process-loss recovery', a
       .executeTakeFirstOrThrow();
     await migrate(db, '002_fixture_state');
     await assert.rejects(() => ready(db));
-    await verifyDetailsUpgrade(db);
+    await verifyDetailsUpgrade(db, url);
     await migrate(db);
     await migrate(db);
     await ready(db);
@@ -76,6 +80,8 @@ test('real PostGIS, migrations, isolation, imports and process-loss recovery', a
     await verifyDiscovery(db, url);
     await verifySearch(db, url);
     await verifySearchBoundaries(db, url);
+    await verifyCatalogEquality(db, url);
+    await verifyQueryCost(db, url);
     await verifyCatalog(db, url);
     const spatial = await sql<{
       distance: number;

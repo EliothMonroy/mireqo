@@ -1,17 +1,47 @@
 import assert from 'node:assert/strict';
+import { spawn } from 'node:child_process';
+import { once } from 'node:events';
 import { sql, type Kysely } from 'kysely';
 import {
   parseEventDetailsResponse,
   parseEventsResponse,
   type EventSummary,
 } from '@mireqo/contracts';
-import { type Database, ready } from '../src/db/database.ts';
+import { type Database, defaultTimeouts, ready } from '../src/db/database.ts';
 import { migrate } from '../src/db/migrations.ts';
 import { seedDemo } from '../src/db/demo.ts';
 import { createCatalog } from '../src/catalog.ts';
 import { createApp } from '../src/app.ts';
 
-export async function verifyDetailsUpgrade(db: Kysely<Database>) {
+// Runs the real db:migrate program and keeps it waiting for the table longer than
+// the API's statement timeout, as a slow rewrite of a filled table would.
+async function migrateSlowly(db: Kysely<Database>, url: string) {
+  let exit: Promise<unknown[]> | undefined;
+  await db.transaction().execute(async (trx) => {
+    await sql`lock table catalog_events in access share mode`.execute(trx);
+    const program = spawn(
+      process.execPath,
+      [new URL('../src/db/cli.ts', import.meta.url).pathname, 'migrate'],
+      { env: { ...process.env, DATABASE_URL: url }, stdio: 'ignore' },
+    );
+    exit = once(program, 'exit');
+    for (;;) {
+      const { rows } =
+        await sql`select 1 from pg_locks where relation = 'catalog_events'::regclass and not granted`.execute(
+          trx,
+        );
+      if (rows.length) break;
+      assert.equal(program.exitCode, null, 'db:migrate ended before the lock');
+      await sql`select pg_sleep(0.05)`.execute(trx);
+    }
+    await sql`select pg_sleep(${defaultTimeouts.statement_timeout / 1000 + 0.5})`.execute(
+      trx,
+    );
+  });
+  assert.deepEqual(await exit, [0, null]);
+}
+
+export async function verifyDetailsUpgrade(db: Kysely<Database>, url: string) {
   await migrate(db, '003_catalog');
   const summary: EventSummary = {
     id: 'upgrade-sentinel',
@@ -74,7 +104,23 @@ export async function verifyDetailsUpgrade(db: Kysely<Database>) {
   const app = await createApp(() => ready(db), false, createCatalog(db, true));
   try {
     assert.equal((await app.inject('/v1/ready')).statusCode, 503);
-    await migrate(db);
+    // Migration 005 meets events with and without details.
+    await migrate(db, '004_event_details');
+    assert.equal((await app.inject('/v1/ready')).statusCode, 503);
+    const described = {
+      id: 'upgrade-described',
+      area_id: summary.areaId,
+      summary: { ...summary, id: 'upgrade-described', venue: 'Café ΟΔΟΣ' },
+      details: {
+        endsAt: null,
+        description: 'Niños: 100%',
+        address: 'Not searched',
+        externalUrl: null,
+      },
+      order_key: '1',
+    };
+    await db.insertInto('catalog_events').values(described).execute();
+    await migrateSlowly(db, url);
     await migrate(db);
     assert.equal((await app.inject('/v1/ready')).statusCode, 200);
     assert.deepEqual(
@@ -82,9 +128,31 @@ export async function verifyDetailsUpgrade(db: Kysely<Database>) {
       areasBefore,
     );
     assert.deepEqual(
-      await db.selectFrom('catalog_events').selectAll().execute(),
-      eventsBefore.map((row) => ({ ...row, details: null })),
+      await db.selectFrom('catalog_events').selectAll().orderBy('id').execute(),
+      [
+        {
+          ...described,
+          search_text: ' preserved original cafe οδοσ ninos 100 ',
+        },
+        ...eventsBefore.map((row) => ({
+          ...row,
+          details: null,
+          search_text: ' preserved original ',
+        })),
+      ],
     );
+    // PostgreSQL keeps the text equal to the event on every later write.
+    const renamed = await db
+      .updateTable('catalog_events')
+      .set({ summary: { ...described.summary, title: 'Año nuevo' } })
+      .where('id', '=', described.id)
+      .returning('search_text')
+      .executeTakeFirstOrThrow();
+    assert.equal(renamed.search_text, ' ano nuevo cafe οδοσ ninos 100 ');
+    await db
+      .deleteFrom('catalog_events')
+      .where('id', '=', described.id)
+      .execute();
     assert.deepEqual(
       await db.selectFrom('catalog_source_records').selectAll().execute(),
       sourcesBefore,
