@@ -1,4 +1,5 @@
 import type { EventSummary } from '@mireqo/contracts';
+import { reuse } from './formatters';
 import { localDay, type EventSnapshot } from './saved-event';
 
 export const reminderTimes = [
@@ -29,18 +30,40 @@ export const reminderLead = 2000;
 const hour = 3_600_000;
 const dayLength = 24 * hour;
 
+const clockFormat = reuse(
+  (timeZone) =>
+    new Intl.DateTimeFormat('en-US', {
+      timeZone,
+      year: 'numeric',
+      month: '2-digit',
+      day: '2-digit',
+      hour: '2-digit',
+      minute: '2-digit',
+      hourCycle: 'h23',
+    }),
+);
+const dayFormat = reuse(
+  (timeZone) =>
+    new Intl.DateTimeFormat('en-US', {
+      weekday: 'long',
+      month: 'short',
+      day: 'numeric',
+      timeZone,
+    }),
+);
+const timeFormat = reuse(
+  (timeZone) =>
+    new Intl.DateTimeFormat('en-US', {
+      hour: 'numeric',
+      minute: '2-digit',
+      timeZone,
+    }),
+);
+
 // The instant at which the clocks in `timezone` show 9:00 AM on `date`.
 function morningOf(date: string, timezone: string): number {
   const wanted = Date.parse(`${date}T09:00:00Z`);
-  const format = new Intl.DateTimeFormat('en-US', {
-    timeZone: timezone,
-    year: 'numeric',
-    month: '2-digit',
-    day: '2-digit',
-    hour: '2-digit',
-    minute: '2-digit',
-    hourCycle: 'h23',
-  });
+  const format = clockFormat(timezone);
   const shown = (instant: number) => {
     const parts = format.formatToParts(instant);
     const part = (type: string) =>
@@ -94,18 +117,9 @@ function reminderText({ event, demo }: EventSnapshot): string {
     exact ? schedule.startsAt : `${schedule.date}T12:00:00Z`,
   );
   const timeZone = exact ? schedule.timezone : 'UTC';
-  const day = new Intl.DateTimeFormat('en-US', {
-    weekday: 'long',
-    month: 'short',
-    day: 'numeric',
-    timeZone,
-  }).format(instant);
+  const day = dayFormat(timeZone).format(instant);
   const clock = exact
-    ? `${new Intl.DateTimeFormat('en-US', {
-        hour: 'numeric',
-        minute: '2-digit',
-        timeZone,
-      }).format(instant)} (Mexico City time)`
+    ? `${timeFormat(timeZone).format(instant)} (Mexico City time)`
     : 'Time to be announced';
   return [demo.isDemo ? 'Demonstration event' : null, day, clock, event.venue]
     .filter(Boolean)
