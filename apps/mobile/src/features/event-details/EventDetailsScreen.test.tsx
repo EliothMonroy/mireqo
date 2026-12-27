@@ -1,4 +1,5 @@
 import { act, render, waitFor, fireEvent } from '@testing-library/react-native';
+import { Profiler } from 'react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { EventDetailsScreen } from './EventDetailsScreen';
 import { SavedContext } from '../../data/saved-context';
@@ -250,3 +251,58 @@ test.each([
     }
   },
 );
+test('an open event is marked as ended when it ends, without rendering each second', async () => {
+  fetchMock.mockRejectedValue(new Error('offline'));
+  const now = Date.parse('2026-12-29T18:00:00Z');
+  jest.useFakeTimers({ now });
+  const later = (ms: number) => new Date(now + ms).toISOString();
+  const ending = {
+    ...snapshot,
+    event: {
+      ...snapshot.event,
+      schedule: {
+        kind: 'exact' as const,
+        startsAt: later(-3_600_000),
+        timezone: 'America/Mexico_City' as const,
+      },
+    },
+    details: {
+      endsAt: later(60_000),
+      description: null,
+      address: null,
+      externalUrl: null,
+    },
+    refreshedAt: later(-60_000),
+  };
+  const store = createSavedStore({
+    initialize: async () => {},
+    read: async () => [
+      { id: ending.event.id, snapshot: JSON.stringify(ending) },
+    ],
+    write: async () => {},
+  });
+  await store.hydrate();
+  const client = new QueryClient({
+    defaultOptions: { queries: { retry: false, gcTime: Infinity } },
+  });
+  const commits = jest.fn();
+  const view = render(
+    <QueryClientProvider client={client}>
+      <SavedContext.Provider value={store}>
+        <Profiler id="details" onRender={commits}>
+          <EventDetailsScreen id={ending.event.id} onBack={jest.fn()} />
+        </Profiler>
+      </SavedContext.Provider>
+    </QueryClientProvider>,
+  );
+  await act(() => jest.advanceTimersByTimeAsync(5000));
+  commits.mockClear();
+  act(() => jest.advanceTimersByTime(54_000));
+  expect(commits).not.toHaveBeenCalled();
+  expect(view.queryByText(/^Ended/)).toBeNull();
+  act(() => jest.advanceTimersByTime(1000));
+  expect(view.getByText(/^Ended/)).toBeTruthy();
+  view.unmount();
+  client.clear();
+  jest.useRealTimers();
+});

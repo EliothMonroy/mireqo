@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import { ScrollView, Text, View, RefreshControl } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useQueryClient } from '@tanstack/react-query';
@@ -34,7 +34,6 @@ export function EventDetailsScreen({
   const query = useEventDetails(id);
   const client = useQueryClient();
   const offline = useIsOffline();
-  const now = useEventClock();
   const [expanded, setExpanded] = useState(false);
   const [actionError, setActionError] = useState<string | null>(null);
   const snapshot = newestEventSnapshot(
@@ -42,6 +41,9 @@ export function EventDetailsScreen({
     query.data,
     saved.entries[id],
     client.getQueryData<EventSnapshot>(['event-preview', id]),
+  );
+  const now = useEventClock(
+    useMemo(() => (snapshot ? [snapshot] : []), [snapshot]),
   );
   const perform = (action: () => Promise<unknown>) => {
     setActionError(null);

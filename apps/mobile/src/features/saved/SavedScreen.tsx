@@ -1,4 +1,4 @@
-import { useState, useRef } from 'react';
+import { useMemo, useState, useRef } from 'react';
 import { useRouter } from 'expo-router';
 import {
   ScrollView,
@@ -15,18 +15,18 @@ import { useIsOffline } from '../../data/discovery-session';
 import {
   sortSnapshots,
   sortPastSnapshots,
-  temporalState,
+  temporalStateAt,
 } from '../../domain/saved-event';
 import { formatSchedule, formatPrice } from '../../domain/event-format';
 import { useTheme } from '../../ui/theme';
 import { EventCard } from '../../ui/EventCard';
 import { Action } from '../../ui/Action';
 import { EventNotice, DetailPlaceholder } from '../../ui/EventStates';
-export function SavedScreen() {
+// `visible` is false while another tab is shown.
+export function SavedScreen({ visible = true }: { visible?: boolean }) {
   const theme = useTheme();
   const saved = useSaved();
   const router = useRouter();
-  const now = useEventClock();
   const offline = useIsOffline();
   const [past, setPast] = useState(false);
   const [refreshing, setRefreshing] = useState(false);
@@ -51,24 +51,27 @@ export function SavedScreen() {
     setRefreshing(false);
     active.current = false;
   }
-  const entries = Object.values(saved.entries).sort(sortSnapshots);
+  const entries = useMemo(
+    () => Object.values(saved.entries).sort(sortSnapshots),
+    [saved.entries],
+  );
+  const stateOf = temporalStateAt(useEventClock(entries, visible));
   const filtered = entries.filter((s) => {
-    const state = temporalState(s, now);
+    const state = stateOf(s);
     return past
       ? state === 'ended' || state === 'date-passed'
       : state === 'upcoming' || state === 'undated';
   });
-  const dated = filtered.filter((s) => temporalState(s, now) !== 'undated');
+  const dated = filtered.filter((s) => stateOf(s) !== 'undated');
   if (past) dated.sort(sortPastSnapshots);
-  const undated = filtered.filter((s) => temporalState(s, now) === 'undated');
+  const undated = filtered.filter((s) => stateOf(s) === 'undated');
   // Only a successful read can tell that a person never chose.
   const offerReminders =
     saved.ready &&
     reminders.restored &&
     reminders.choice === null &&
     entries.some(
-      (s) =>
-        s.event.status === 'scheduled' && temporalState(s, now) === 'upcoming',
+      (s) => s.event.status === 'scheduled' && stateOf(s) === 'upcoming',
     );
   return (
     <SafeAreaView style={{ flex: 1, backgroundColor: theme.background }}>
@@ -242,7 +245,7 @@ export function SavedScreen() {
                   {snapshot.area.name} ·{' '}
                   {snapshot.details ? 'Last-known details' : 'Summary only'}
                   {past
-                    ? ` · ${temporalState(snapshot, now) === 'ended' ? 'Ended' : 'Date passed'}`
+                    ? ` · ${stateOf(snapshot) === 'ended' ? 'Ended' : 'Date passed'}`
                     : ''}
                 </Text>
               </View>
