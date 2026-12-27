@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { sql, type Kysely } from 'kysely';
 import {
+  parseEventDetailsBatchResponse,
   parseEventDetailsResponse,
   parseEventsResponse,
   type EventSummary,
@@ -154,6 +155,50 @@ export async function verifyEventDetails(db: Kysely<Database>, url: string) {
       assert.equal(result.area.id, record.area_id);
       assert.equal(result.demo.datasetVersion, 'demo-v3:2026-09-07');
     }
+    const batchPath = (ids: string[]) =>
+      '/v1/event-details?' +
+      ids.map((id) => 'id=' + encodeURIComponent(id)).join('&');
+    // The same details as one by one, in the order asked, across all areas.
+    const all = records.map((record) => record.id).reverse();
+    for (let start = 0; start < all.length; start += 49) {
+      const ids = all.slice(start, start + 49);
+      const reply = await app.inject(batchPath([...ids, 'unknown']));
+      assert.equal(reply.statusCode, 200);
+      const batch = parseEventDetailsBatchResponse(reply.json(), [
+        ...ids,
+        'unknown',
+      ]);
+      assert.deepEqual(reply.json(), batch);
+      assert.deepEqual(batch.missing, ['unknown']);
+      assert.deepEqual(
+        batch.items.map((item) => item.event.id),
+        ids,
+      );
+      for (const item of batch.items)
+        assert.deepEqual(
+          item,
+          (
+            await app.inject('/v1/events/' + encodeURIComponent(item.event.id))
+          ).json(),
+        );
+    }
+    // One statement, so that one snapshot serves the whole batch.
+    const statements: string[] = [];
+    const counted = createCatalog(
+      db.withPlugin({
+        transformQuery: ({ node }) => {
+          statements.push(node.kind);
+          return node;
+        },
+        transformResult: async ({ result }) => result,
+      }),
+      true,
+    );
+    assert.equal(
+      (await counted.eventDetailsBatch(all.slice(0, 50))).items.length,
+      50,
+    );
+    assert.deepEqual(statements, ['SelectQueryNode']);
     assert.ok(records.some((r) => r.summary.status === 'cancelled'));
     assert.ok(records.some((r) => r.summary.status === 'postponed'));
     assert.ok(records.some((r) => r.details?.description === null));
@@ -219,12 +264,57 @@ export async function verifyEventDetails(db: Kysely<Database>, url: string) {
       assert.equal(result.statusCode, 503);
       assert.equal(result.json().error.code, 'CATALOG_UNAVAILABLE');
       assert.doesNotMatch(result.body, /SQL|select|password|evil/);
+      // In a batch it is in neither list and does not cost the others.
+      const healthy = records[1]!.id;
+      const batch = await app.inject(
+        batchPath([sample.id, healthy, 'unknown']),
+      );
+      assert.equal(batch.statusCode, 200);
+      assert.deepEqual(
+        batch
+          .json()
+          .items.map((item: { event: { id: string } }) => item.event.id),
+        [healthy],
+      );
+      assert.deepEqual(batch.json().missing, ['unknown']);
+      assert.doesNotMatch(batch.body, /evil/);
     }
     await db
       .updateTable('catalog_events')
       .set({ details: sample.details })
       .where('id', '=', sample.id)
       .execute();
+    // An event of an area that the app does not offer is not found, as before.
+    const area = await db
+      .selectFrom('browse_areas')
+      .selectAll()
+      .where('id', '=', sample.area_id)
+      .executeTakeFirstOrThrow();
+    await db
+      .insertInto('browse_areas')
+      .values({ ...area, id: 'elsewhere' })
+      .execute();
+    await db
+      .insertInto('catalog_events')
+      .values({
+        ...sample,
+        id: 'elsewhere:1',
+        area_id: 'elsewhere',
+        summary: { ...sample.summary, id: 'elsewhere:1', areaId: 'elsewhere' },
+      })
+      .execute();
+    const outside = await app.inject(batchPath(['elsewhere:1', sample.id]));
+    assert.deepEqual(outside.json().missing, ['elsewhere:1']);
+    assert.equal(outside.json().items.length, 1);
+    assert.equal(
+      (await app.inject('/v1/events/elsewhere:1')).json().error.code,
+      'EVENT_NOT_FOUND',
+    );
+    await db
+      .deleteFrom('catalog_events')
+      .where('id', '=', 'elsewhere:1')
+      .execute();
+    await db.deleteFrom('browse_areas').where('id', '=', 'elsewhere').execute();
     // Existing database identity constraints reject mismatched summary IDs.
     await assert.rejects(() =>
       db
@@ -243,6 +333,10 @@ export async function verifyEventDetails(db: Kysely<Database>, url: string) {
       assert.equal(result.statusCode, 503);
       assert.equal(result.json().error.code, 'CATALOG_UNAVAILABLE');
       assert.doesNotMatch(result.body, /SQL|select|password|catalog_events/);
+      const batch = await app.inject(batchPath([sample.id]));
+      assert.equal(batch.statusCode, 503);
+      assert.equal(batch.json().error.code, 'CATALOG_UNAVAILABLE');
+      assert.doesNotMatch(batch.body, /SQL|select|password|catalog_events/);
     } finally {
       await sql`alter table catalog_events_unavailable rename to catalog_events`.execute(
         db,
@@ -257,6 +351,10 @@ export async function verifyEventDetails(db: Kysely<Database>, url: string) {
       assert.equal(
         (await disabled.inject('/v1/events/' + encodeURIComponent(sample.id)))
           .statusCode,
+        503,
+      );
+      assert.equal(
+        (await disabled.inject(batchPath([sample.id]))).statusCode,
         503,
       );
     } finally {

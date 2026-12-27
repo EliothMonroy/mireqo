@@ -18,7 +18,11 @@ jest.mock('expo-router', () => ({
 }));
 jest.mock('../../data/event-details', () => ({
   ...jest.requireActual('../../data/event-details'),
-  getEventDetails: jest.fn(),
+  ...jest
+    .requireActual<typeof import('../../test/event-details-fixtures')>(
+      '../../test/event-details-fixtures',
+    )
+    .fakeEventDetails(),
 }));
 const ctx = context();
 const base = summarySnapshot(
@@ -133,6 +137,40 @@ test('refresh in flight cannot restore an event removed from Saved', async () =>
   ).toBeTruthy();
   expect(store.getSnapshot().entries[base.event.id]).toBeUndefined();
   view.unmount();
+});
+test('a refresh that is never answered ends with the failure message', async () => {
+  jest.useFakeTimers({ doNotFake: ['setImmediate'] });
+  try {
+    jest.mocked(getEventDetails).mockImplementation(
+      (_, signal) =>
+        new Promise((_resolve, reject) => {
+          signal!.addEventListener('abort', () => reject(new Error('aborted')));
+        }),
+    );
+    const { view } = await card({
+      events: Array.from({ length: 12 }, (_, index) => ({
+        ...upcoming,
+        event: { ...upcoming.event, id: `next-${index}` },
+      })),
+    });
+    await press(view, 'Refresh saved details');
+    // The batch, then ten of its events.
+    for (let limit = 0; limit < 2; limit++) {
+      expect(view.queryByText(/could not be refreshed/)).toBeNull();
+      await act(async () => {
+        jest.advanceTimersByTime(15_000);
+        for (let i = 0; i < 20; i++) await tick();
+      });
+    }
+    expect(
+      view.getByText(
+        '12 saved events could not be refreshed. Your saved snapshots were kept.',
+      ),
+    ).toBeTruthy();
+    view.unmount();
+  } finally {
+    jest.useRealTimers();
+  }
 });
 
 const question = 'Want a reminder before your saved events?';
