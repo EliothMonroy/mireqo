@@ -78,6 +78,18 @@ module.exports = defineConfig([
   {
     files: ['src/**/*.{ts,tsx}'],
     plugins: { mireqo: { rules: { boundaries: boundaryRule } } },
-    rules: { 'mireqo/boundaries': 'error' },
+    rules: {
+      'mireqo/boundaries': 'error',
+      // metro.config.cjs leaves react-native-worklets out of the app. Metro stops
+      // the build when something must have it; these could fail silently instead.
+      'no-restricted-syntax': [
+        'error',
+        {
+          selector: String.raw`Literal[value=/^(react-native-(worklets|reanimated)|@expo\u002Fui)($|\u002F)/], ExpressionStatement[directive="worklet"]`,
+          message:
+            'This needs react-native-worklets, or may do less without it, and Mireqo leaves that package out of the app. Read "Worklets" in architecture.md first.',
+        },
+      ],
+    },
   },
 ]);
