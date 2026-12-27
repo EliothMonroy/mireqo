@@ -17,6 +17,7 @@ import {
   pagedSearch,
   searchPage,
 } from '../../test/discovery-fixtures';
+import { scrollList } from '../../test/scroll-list';
 
 jest.mock('expo-router', () => ({ useRouter: () => ({ push: jest.fn() }) }));
 jest.mock('../../data/search-catalog', () => ({
@@ -100,7 +101,7 @@ async function setup() {
     waitFor(() => expect(shows(content)).toBe(true));
   const state = (name: string) =>
     view.getByRole('button', { name }).props.accessibilityState;
-  const endReached = () => view.UNSAFE_getByType(FlatList).props.onEndReached();
+  const endReached = () => scrollList(view, { left: 0 });
   const sheet = () => view.UNSAFE_getByType(Modal);
   return {
     view,
@@ -231,6 +232,21 @@ test('end of list loads a page once and never retries a failed one by itself', a
   await screen.appears('Second');
   act(() => screen.endReached());
   expect(search).toHaveBeenCalledTimes(3);
+});
+
+test('results load two screens before the end, once, and not before a search', async () => {
+  search.mockImplementation(pagedSearch(20));
+  const screen = await setup();
+  screen.endReached();
+  expect(search).not.toHaveBeenCalled();
+  screen.submit('jazz');
+  await screen.appears('event-6');
+  scrollList(screen.view, { left: 1601 });
+  expect(search).toHaveBeenCalledTimes(1);
+  scrollList(screen.view, { left: 1600 });
+  scrollList(screen.view, { left: 1500 });
+  expect(search).toHaveBeenCalledTimes(2);
+  await waitFor(() => expect(screen.has('Load more events')).toBe(true));
 });
 
 test('submitted text is validated, trimmed and safe to repeat', async () => {
@@ -519,8 +535,7 @@ test('a reload moves nothing around the rows once the header is out of view', as
   screen.submit('jazz');
   await screen.appears('40 events for “jazz”');
   const list = () => screen.view.UNSAFE_getByType(FlatList).props;
-  const scrollTo = (y: number) =>
-    act(() => list().onScroll({ nativeEvent: { contentOffset: { x: 0, y } } }));
+  const scrollTo = (y: number) => scrollList(screen.view, { offset: y });
   act(() =>
     list().ListHeaderComponent.props.onLayout({
       nativeEvent: { layout: { height: 300 } },

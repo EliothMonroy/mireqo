@@ -1,3 +1,4 @@
+2026-12-27 — Load the next events in See all lists and Search before you reach the end, so that reading on takes no taps and less or no waiting. Scrolling very fast on a slow connection still stops at times. The "Load more events" button stays.
 2026-12-26 — Prepare search and date filters for a larger catalog: the words of each event are stored once instead of being worked out on every request, and past events are skipped. With today's demo events there is no noticeable difference. Run `pnpm db:migrate` before starting the new API.
 2026-12-26 — Refresh saved events in groups of up to 50 instead of one by one, so that 20 or more saved events update about 10 times sooner on a slow connection, and a refresh ends when the server does not answer.
 2026-12-26 — Give Mireqo its own app icon on iOS (light and dark) and Android (including themed icons) instead of the empty or default one.
