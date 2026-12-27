@@ -16,6 +16,7 @@ import {
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import test from 'node:test';
+import { fileURLToPath } from 'node:url';
 import provider from '../apps/mobile/build-cache.cjs';
 
 function setup(t) {
@@ -135,4 +136,54 @@ test('Release, custom scheme and --no-build-cache builds are never shared', asyn
   assert.equal(await hash('ios', { scheme: 'Other' }), null);
   assert.equal(await hash('ios', { buildCache: false }), null);
   assert.equal(await hash('android', { variant: 'release' }), null);
+});
+
+test('a change to any app icon file changes the fingerprint of its platform', async (t) => {
+  const mobile = fileURLToPath(new URL('../apps/mobile/', import.meta.url));
+  const { expo } = JSON.parse(readFileSync(path.join(mobile, 'app.json')));
+  const root = mkdtempSync(path.join(tmpdir(), 'mireqo-icons-'));
+  t.after(() => rmSync(root, { recursive: true, force: true }));
+  const projectRoot = path.join(root, 'apps/mobile');
+  mkdirSync(projectRoot, { recursive: true });
+  mkdirSync(path.join(root, 'node_modules/.pnpm'), { recursive: true });
+  writeFileSync(path.join(root, 'node_modules/.pnpm/lock.yaml'), 'packages');
+  symlinkSync(
+    path.join(mobile, 'node_modules'),
+    path.join(projectRoot, 'node_modules'),
+  );
+  writeFileSync(path.join(projectRoot, 'package.json'), '{}');
+  // Only the icons: config plugins are not needed to fingerprint them.
+  const { name, slug, icon, ios, android } = expo;
+  writeFileSync(
+    path.join(projectRoot, 'app.json'),
+    JSON.stringify({ expo: { name, slug, icon, ios, android } }),
+  );
+  const { light, dark } = ios.icon;
+  const { foregroundImage, monochromeImage } = android.adaptiveIcon;
+  const platforms = {
+    ios: [light, dark],
+    android: [icon, foregroundImage, monochromeImage],
+  };
+  for (const file of Object.values(platforms).flat()) {
+    assert.ok(existsSync(path.join(mobile, file)), `${file} is missing`);
+    mkdirSync(path.dirname(path.join(projectRoot, file)), { recursive: true });
+    writeFileSync(path.join(projectRoot, file), 'icon');
+  }
+  for (const [platform, files] of Object.entries(platforms)) {
+    // All architectures, so that no connected device is asked.
+    const hash = () =>
+      provider.calculateFingerprintHash({
+        projectRoot,
+        platform,
+        runOptions: { allArch: true },
+      });
+    if (platform === 'ios' && process.platform !== 'darwin') continue;
+    let before = await hash();
+    for (const file of files) {
+      writeFileSync(path.join(projectRoot, file), `changed for ${platform}`);
+      const after = await hash();
+      assert.notEqual(after, before, `${platform} ignores ${file}`);
+      before = after;
+    }
+  }
 });

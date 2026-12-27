@@ -80,7 +80,7 @@ With `--no-bundler`, start Metro separately. For an Android emulator, `adb rever
 
 ### Reusing native builds
 
-`apps/mobile/build-cache.cjs` is an Expo build cache provider. After a Debug build for a simulator or an Android device, `pnpm ios` and `pnpm android` keep a copy in `~/Library/Caches/mireqo-native-builds` (`~/.cache/mireqo-native-builds` outside macOS). Later runs in any worktree with the same native inputs install that copy instead of compiling. The key is Expo's fingerprint of `app.json` and autolinking, every installed package version, and the Xcode version for iOS or the device architecture for Android. The app's own JavaScript is not part of it because Metro serves it. The two most recently used builds are kept for each platform.
+`apps/mobile/build-cache.cjs` is an Expo build cache provider. After a Debug build for a simulator or an Android device, `pnpm ios` and `pnpm android` keep a copy in `~/Library/Caches/mireqo-native-builds` (`~/.cache/mireqo-native-builds` outside macOS). Later runs in any worktree with the same native inputs install that copy instead of compiling. The key is Expo's fingerprint of `app.json`, the app icons and autolinking (Android's one-color icon is added here, because Expo leaves it out), every installed package version, and the Xcode version for iOS or the device architecture for Android. The app's own JavaScript is not part of it because Metro serves it. The two most recently used builds are kept for each platform.
 
 - `--no-build-cache` ignores the copy and compiles. Use it after editing generated native files by hand.
 - Release builds and `--scheme` builds always compile.
@@ -219,6 +219,10 @@ The mobile Search tab and Discover's full event lists consume this endpoint. It 
 Stage 3 adds `GET /v1/events/:eventId`, with colon-containing demo IDs URL-encoded, for example `/v1/events/demo%3Acoacalco%3A01`. Apply migration004 explicitly with `pnpm db:migrate` before API startup; readiness checks its new nullable details column. Existing rows remain readable with null details. Explicit `pnpm db:seed:demo 2026-09-18` supplies v3 synthetic metadata while preserving all198 IDs; reads never seed. Old cursors invalidate on deliberate v3 reseed. No dependency, lockfile or native configuration change requires a shell rebuild.
 
 The mobile app now includes Discover and Saved tabs and `/event?id=...`. Saved uses namespaced `mireqo_saved_migrations` and `mireqo_saved_events` tables alongside selected-area preferences in `mireqo.db`. Core host checks cover temporal rules, saved write ordering/failure/retry, stale enrichment, detail/offline screens, control independence and safe native-action adapters. Real SQL integration covers additive migration preservation and all198 detail responses, strict legacy compatibility and404/400/503 boundaries. Native persistence, tab/back behavior, share sheets and external launch remain separate checks recorded in [stage3 implementation](plans/event-details-saved/implementation.md).
+
+### App icon
+
+`apps/mobile/app.json` takes the app icons from `assets/brand/`; there are no copies in `apps/mobile`. Both development builds have to be made again once. A native folder generated before this change must be regenerated clean (`expo prebuild --platform <ios|android> --no-install`).
 
 ### Event reminders development
 

@@ -7,12 +7,22 @@
     "orientation": "default",
     "userInterfaceStyle": "automatic",
     "buildCacheProvider": { "plugin": "./build-cache.cjs" },
+    "icon": "../../assets/brand/mireqo-app-icon.png",
     "ios": {
       "supportsTablet": true,
-      "bundleIdentifier": "com.mireqo.app"
+      "bundleIdentifier": "com.mireqo.app",
+      "icon": {
+        "light": "../../assets/brand/mireqo-app-icon.png",
+        "dark": "../../assets/brand/mireqo-app-icon-dark.png"
+      }
     },
     "android": {
-      "package": "com.mireqo.app"
+      "package": "com.mireqo.app",
+      "adaptiveIcon": {
+        "foregroundImage": "../../assets/brand/mireqo-android-adaptive-foreground.png",
+        "monochromeImage": "../../assets/brand/mireqo-android-adaptive-monochrome.png",
+        "backgroundColor": "#93442C"
+      }
     },
     "plugins": [
       "expo-router",
