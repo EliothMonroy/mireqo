@@ -6,6 +6,7 @@ import {
   type EventsResponse,
   parseEventsResponse,
 } from '@mireqo/contracts';
+import { reuse } from './formatters';
 export type EventSnapshot = {
   event: EventSummary;
   area: Area;
@@ -92,49 +93,120 @@ export function parseSnapshot(raw: string): EventSnapshot {
     throw new Error('Invalid summary freshness');
   return value;
 }
+const dayFormat = reuse(
+  (timeZone) =>
+    new Intl.DateTimeFormat('en-US', {
+      timeZone,
+      year: 'numeric',
+      month: '2-digit',
+      day: '2-digit',
+    }),
+);
 export function localDay(instant: number, timezone: string): string {
-  const parts = new Intl.DateTimeFormat('en-US', {
-    timeZone: timezone,
-    year: 'numeric',
-    month: '2-digit',
-    day: '2-digit',
-  }).formatToParts(instant);
+  const parts = dayFormat(timezone).formatToParts(instant);
   const part = (type: string) => parts.find((p) => p.type === type)!.value;
   return `${part('year')}-${part('month')}-${part('day')}`;
 }
-export function temporalState(
-  snapshot: Pick<EventSnapshot, 'event' | 'details'>,
-  now: number,
-): 'upcoming' | 'ended' | 'date-passed' | 'undated' {
-  const schedule = snapshot.event.schedule;
-  if (schedule.kind === 'unannounced') return 'undated';
-  if (snapshot.details?.endsAt)
-    return now >= Date.parse(snapshot.details.endsAt) ? 'ended' : 'upcoming';
-  const day =
-    schedule.kind === 'date-only'
-      ? schedule.date
-      : localDay(Date.parse(schedule.startsAt), schedule.timezone);
-  return localDay(now, schedule.timezone) > day ? 'date-passed' : 'upcoming';
+
+type Scheduled = Pick<EventSnapshot, 'event' | 'details'>;
+// Snapshots are replaced, never changed, so what follows from one is kept with it.
+function once<S extends Scheduled>(derive: (snapshot: S) => string) {
+  const known = new WeakMap<S, string>();
+  return (snapshot: S) => {
+    let value = known.get(snapshot);
+    if (value === undefined) known.set(snapshot, (value = derive(snapshot)));
+    return value;
+  };
 }
+// The event's calendar day in its own time zone; empty when unannounced.
+const eventDay = once<Scheduled>(({ event: { schedule } }) =>
+  schedule.kind === 'unannounced'
+    ? ''
+    : schedule.kind === 'date-only'
+      ? schedule.date
+      : localDay(Date.parse(schedule.startsAt), schedule.timezone),
+);
+
+export type TemporalState = 'upcoming' | 'ended' | 'date-passed' | 'undated';
+/** The state of any number of events at one instant. */
+export function temporalStateAt(now: number) {
+  const today = reuse((timezone) => localDay(now, timezone));
+  return (snapshot: Scheduled): TemporalState => {
+    const { schedule } = snapshot.event;
+    if (schedule.kind === 'unannounced') return 'undated';
+    if (snapshot.details?.endsAt)
+      return now >= Date.parse(snapshot.details.endsAt) ? 'ended' : 'upcoming';
+    return today(schedule.timezone) > eventDay(snapshot)
+      ? 'date-passed'
+      : 'upcoming';
+  };
+}
+export const temporalState = (snapshot: Scheduled, now: number) =>
+  temporalStateAt(now)(snapshot);
+
+/**
+ * Tells of any other instant whether every event is still in the state it has at
+ * `now`. Cheap enough for each second: it looks only at the nearest known ends
+ * and, for each time zone, the nearest event days on either side.
+ */
+export function temporalStatesHold(snapshots: Scheduled[], now: number) {
+  const stateNow = temporalStateAt(now);
+  let ended = -Infinity;
+  let ending = Infinity;
+  const days = new Map<string, { passed: string; coming: string }>();
+  for (const snapshot of snapshots) {
+    const { schedule } = snapshot.event;
+    if (schedule.kind === 'unannounced') continue;
+    const upcoming = stateNow(snapshot) === 'upcoming';
+    if (snapshot.details?.endsAt) {
+      const end = Date.parse(snapshot.details.endsAt);
+      if (!upcoming) ended = Math.max(ended, end);
+      else if (end < ending) ending = end;
+      continue;
+    }
+    const day = eventDay(snapshot);
+    const near = days.get(schedule.timezone) ?? { passed: '', coming: '~' };
+    if (upcoming ? day < near.coming : day > near.passed)
+      near[upcoming ? 'coming' : 'passed'] = day;
+    days.set(schedule.timezone, near);
+  }
+  return (instant: number) =>
+    instant >= ended &&
+    instant < ending &&
+    [...days].every(([timezone, { passed, coming }]) => {
+      const today = localDay(instant, timezone);
+      return today > passed && today <= coming;
+    });
+}
+
+const clockFormat = reuse(
+  (timeZone) =>
+    new Intl.DateTimeFormat('sv-SE', {
+      timeZone,
+      year: 'numeric',
+      month: '2-digit',
+      day: '2-digit',
+      hour: '2-digit',
+      minute: '2-digit',
+      second: '2-digit',
+      hourCycle: 'h23',
+    }),
+);
+const localTime = (instant: string, timezone: string) =>
+  clockFormat(timezone).format(new Date(instant)).replace(' ', 'T');
+
+const upcomingKey = once<EventSnapshot>(({ event: { schedule } }) =>
+  schedule.kind === 'unannounced'
+    ? '9999'
+    : schedule.kind === 'date-only'
+      ? `${schedule.date}T00:00`
+      : localTime(schedule.startsAt, schedule.timezone),
+);
 export function sortSnapshots(a: EventSnapshot, b: EventSnapshot): number {
-  const key = (s: EventSnapshot) =>
-    s.event.schedule.kind === 'unannounced'
-      ? '9999'
-      : s.event.schedule.kind === 'date-only'
-        ? `${s.event.schedule.date}T00:00`
-        : new Intl.DateTimeFormat('sv-SE', {
-            timeZone: s.event.schedule.timezone,
-            year: 'numeric',
-            month: '2-digit',
-            day: '2-digit',
-            hour: '2-digit',
-            minute: '2-digit',
-            second: '2-digit',
-            hourCycle: 'h23',
-          })
-            .format(new Date(s.event.schedule.startsAt))
-            .replace(' ', 'T');
-  return key(a).localeCompare(key(b)) || a.event.id.localeCompare(b.event.id);
+  return (
+    upcomingKey(a).localeCompare(upcomingKey(b)) ||
+    a.event.id.localeCompare(b.event.id)
+  );
 }
 export function validEventId(value: unknown): value is string {
   return (
@@ -145,27 +217,15 @@ export function validEventId(value: unknown): value is string {
 
 // Unknown ends sort by their calendar day; the suffix is an ordering marker,
 // never a fabricated end instant or an assertion of completion.
+const pastKey = once<EventSnapshot>((snapshot) =>
+  snapshot.details?.endsAt
+    ? localTime(snapshot.details.endsAt, snapshot.area.timezone)
+    : snapshot.event.schedule.kind === 'unannounced'
+      ? '9999'
+      : `${eventDay(snapshot)}~`,
+);
 export function sortPastSnapshots(a: EventSnapshot, b: EventSnapshot): number {
-  const key = (s: EventSnapshot) => {
-    if (s.details?.endsAt)
-      return new Intl.DateTimeFormat('sv-SE', {
-        timeZone: s.area.timezone,
-        year: 'numeric',
-        month: '2-digit',
-        day: '2-digit',
-        hour: '2-digit',
-        minute: '2-digit',
-        second: '2-digit',
-        hourCycle: 'h23',
-      })
-        .format(new Date(s.details.endsAt))
-        .replace(' ', 'T');
-    const schedule = s.event.schedule;
-    return schedule.kind === 'date-only'
-      ? `${schedule.date}~`
-      : schedule.kind === 'exact'
-        ? `${localDay(Date.parse(schedule.startsAt), schedule.timezone)}~`
-        : '9999';
-  };
-  return key(b).localeCompare(key(a)) || a.event.id.localeCompare(b.event.id);
+  return (
+    pastKey(b).localeCompare(pastKey(a)) || a.event.id.localeCompare(b.event.id)
+  );
 }

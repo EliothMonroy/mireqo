@@ -1,3 +1,4 @@
+2026-12-26 — Stop Saved from sorting and drawing all saved events again every second, also behind other tabs: it now changes only when an event ends or its day passes, and long lists draw only the cards near the screen.
 2026-12-26 — Give Mireqo its own app icon on iOS (light and dark) and Android (including themed icons) instead of the empty or default one.
 2026-12-26 — Add event reminders: turn them on in Saved or Settings, choose 1 day before, on the day or 2 hours before, and tap one to open the event. They are scheduled on your phone and are off until you ask for them.
 2026-12-26 — Add onboarding for a first launch: a Welcome screen, a choice of area and optional interests, then Discover. People who already chose an area go straight to Discover.
