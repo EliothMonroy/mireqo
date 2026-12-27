@@ -1,5 +1,11 @@
 import type { EventDetails, EventSummary } from '@mireqo/contracts';
-import { Kysely, PostgresDialect, sql, type Generated } from 'kysely';
+import {
+  Kysely,
+  PostgresDialect,
+  sql,
+  type Generated,
+  type GeneratedAlways,
+} from 'kysely';
 import pg from 'pg';
 export interface Database {
   browse_areas: {
@@ -18,6 +24,8 @@ export interface Database {
     summary: EventSummary;
     details: Generated<EventDetails | null>;
     order_key: string;
+    // As long as the event's own text, so catalog queries never select it.
+    search_text: GeneratedAlways<string>;
   };
   catalog_source_records: {
     source: string;
@@ -40,6 +48,12 @@ export const defaultTimeouts = {
   statement_timeout: 2000,
   query_timeout: 2500,
 };
+// A migration may rewrite a filled table, which takes longer than any request.
+export const migrationTimeouts = {
+  ...defaultTimeouts,
+  statement_timeout: 600_000,
+  query_timeout: 605_000,
+};
 export function connect(url: string, timeouts = defaultTimeouts) {
   return new Kysely<Database>({
     dialect: new PostgresDialect({
@@ -57,7 +71,7 @@ export async function ready(db: Kysely<Database>) {
   await db.selectFrom('browse_areas').select('id').limit(1).execute();
   await db
     .selectFrom('catalog_events')
-    .select(['id', 'details'])
+    .select(['id', 'details', 'search_text'])
     .limit(1)
     .execute();
   await db

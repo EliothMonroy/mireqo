@@ -3,7 +3,12 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { Type } from '@sinclair/typebox';
 import { Value } from '@sinclair/typebox/value';
-import { ErrorSchema, HealthSchema } from '@mireqo/contracts';
+import {
+  AreaSchema,
+  ErrorSchema,
+  HealthSchema,
+  ScheduleSchema,
+} from '@mireqo/contracts';
 import type { Catalog } from '../src/catalog.ts';
 import { createApp } from '../src/app.ts';
 import {
@@ -204,6 +209,31 @@ test('search date ranges cross week, month and year boundaries', async () => {
     searchDateRange('2026-09-18', { date: 'any', from: null, to: null }),
     null,
   );
+});
+
+// order_key holds the date in the event's time zone, and date filters compare it
+// with dates in the area's. Supporting a second zone means changing that first.
+test('events and areas share the one time zone that date filters rely on', () => {
+  const area = {
+    id: 'a',
+    name: 'A',
+    administrativeContext: 'A',
+    kind: 'city',
+    country: 'MX',
+  };
+  const dateOnly = { kind: 'date-only', date: '2026-09-18' };
+  const exact = { kind: 'exact', startsAt: '2026-09-18T12:00:00Z' };
+  for (const [timezone, accepted] of [
+    ['America/Mexico_City', true],
+    ['America/Tijuana', false],
+  ] as const) {
+    assert.equal(Value.Check(AreaSchema, { ...area, timezone }), accepted);
+    for (const schedule of [dateOnly, exact])
+      assert.equal(
+        Value.Check(ScheduleSchema, { ...schedule, timezone }),
+        accepted,
+      );
+  }
 });
 
 test('time-of-day windows divide the whole day', async () => {

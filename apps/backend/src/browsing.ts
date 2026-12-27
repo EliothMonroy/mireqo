@@ -68,26 +68,28 @@ export type EventFilter = SelectQueryBuilder<
   'catalog_events',
   object
 >;
-// Calendar membership is computed in the selected area's timezone. Date-only
-// schedules never become instants, and unannounced dates cannot match ranges.
+// order_key starts with `0:<local date>:`, then 0 for date-only or 1 for an exact
+// time; unannounced events have `1`. A calendar range is thus an index range. The
+// date is local to the event, and events share the one time zone of the areas.
 export function withinDates(
   events: EventFilter,
   range: { start: string; end: string },
-  timezone: string,
 ): EventFilter {
-  const eventDate = sql<string>`case when summary->'schedule'->>'kind' = 'date-only' then summary->'schedule'->>'date' when summary->'schedule'->>'kind' = 'exact' then to_char((summary->'schedule'->>'startsAt')::timestamptz at time zone ${timezone}, 'YYYY-MM-DD') else null end`;
   return events
-    .where(eventDate, '>=', range.start)
-    .where(eventDate, '<=', range.end);
+    .where('order_key', '>=', `0:${range.start}`)
+    .where('order_key', '<', `0:${range.end}:2`);
 }
 // Default eligibility: not yet started, date-only through its day, or unannounced.
+// Later days cannot have started, so only today's rows need the exact instant.
 export function upcoming(
   events: EventFilter,
   context: DiscoveryContext,
 ): EventFilter {
-  return events.where(
-    sql<boolean>`case summary->'schedule'->>'kind' when 'unannounced' then true when 'date-only' then summary->'schedule'->>'date' >= ${context.localDate} when 'exact' then (summary->'schedule'->>'startsAt')::timestamptz >= ${context.asOf}::timestamptz else false end`,
-  );
+  return events
+    .where('order_key', '>=', `0:${context.localDate}`)
+    .where(
+      sql<boolean>`(order_key > ${`0:${context.localDate}:2`} or summary->'schedule'->>'kind' = 'date-only' or (summary->'schedule'->>'startsAt')::timestamptz >= ${context.asOf}::timestamptz)`,
+    );
 }
 // Pages a filtered listing in catalog order. The signed cursor is bound to the
 // identity of the listing and must still name a row inside its filtered result.
@@ -118,7 +120,7 @@ export async function eventPage(
     );
   }
   const rows = await remaining
-    .selectAll()
+    .select(['id', 'summary', 'order_key'])
     .orderBy('order_key')
     .orderBy('id')
     .limit(limit + 1)

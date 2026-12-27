@@ -1,10 +1,13 @@
 import { seedDemo } from './demo.ts';
 import { config } from '../config.ts';
-import { connect } from './database.ts';
+import { connect, defaultTimeouts, migrationTimeouts } from './database.ts';
 import { migrate, seed } from './migrations.ts';
-const db = connect(config().databaseUrl);
+const operation = process.argv[2];
+const db = connect(
+  config().databaseUrl,
+  operation === 'migrate' ? migrationTimeouts : defaultTimeouts,
+);
 try {
-  const operation = process.argv[2];
   if (operation === 'migrate') await migrate(db);
   else if (operation === 'seed') await seed(db);
   else if (operation === 'seed-demo')

@@ -191,7 +191,7 @@ export function createCatalog(
           const limit = query.limit ?? 6;
           let statement = trx
             .selectFrom('catalog_events')
-            .selectAll()
+            .select(['id', 'summary', 'order_key'])
             .where('area_id', '=', row.id);
           if (last)
             statement = statement.where(

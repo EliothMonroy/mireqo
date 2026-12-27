@@ -3,7 +3,6 @@ import {
   isValidSearchRequest,
   parseSearchEventsResponse,
   searchCriteria,
-  SEARCH_COMBINING_MARKS,
   type SearchCriteria,
   type SearchEventsQuery,
   type SearchEventsResponse,
@@ -28,18 +27,13 @@ import type { Signer } from './signing.ts';
 export interface Search {
   searchEvents(query: SearchEventsQuery): Promise<SearchEventsResponse>;
 }
-// The SQL form of the shared normalizeSearchText rule, with a space before every
-// word. The builtin pg_c_utf8 collation gives the same Unicode letters and case
-// mapping on every host.
-const searchableText = sql<string>`' ' || regexp_replace(replace(lower(normalize(regexp_replace(normalize(concat_ws(' ', summary->>'title', summary->>'venue', summary->>'neighborhood', summary->>'category', details->>'description'), NFD), ${SEARCH_COMBINING_MARKS}, '', 'g'), NFC) collate "pg_c_utf8"), 'ς', 'σ'), '[^[:alpha:]0-9]+', ' ', 'g')`;
-
-// Every query word must start a word of the event. strpos compares literally, so
-// query text can never act as a pattern. `offset 0` keeps PostgreSQL from
-// inlining the document, which would rebuild it for every query word.
+// Every query word must start a word of the event. search_text holds the event's
+// words by the same rule that normalized q, each after a space (migration 005).
+// strpos compares literally, so query text can never act as a pattern.
 function matchingText(events: EventFilter, q: string): EventFilter {
   const words = [...new Set(q.split(' '))];
-  return events.where(
-    sql<boolean>`(select bool_and(strpos(event.document, ' ' || query.word) > 0) from (select ${searchableText} as document offset 0) as event, unnest(${words}::text[]) as query(word))`,
+  return events.where((eb) =>
+    eb.and(words.map((w) => sql<boolean>`strpos(search_text, ${` ${w}`}) > 0`)),
   );
 }
 function matching(
@@ -88,9 +82,7 @@ export function createSearch(
           const range = searchDateRange(context.localDate, criteria);
           const events = areaEvents(trx, row.id);
           const filtered = matching(
-            range
-              ? withinDates(events, range, row.timezone)
-              : upcoming(events, context),
+            range ? withinDates(events, range) : upcoming(events, context),
             criteria,
             row.timezone,
           );
