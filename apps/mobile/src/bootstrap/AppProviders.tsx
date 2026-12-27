@@ -5,8 +5,10 @@ import {
   QueryClientProvider,
   focusManager,
   onlineManager,
+  type Query,
 } from '@tanstack/react-query';
 import * as Network from 'expo-network';
+import { CatalogError } from '../data/catalog';
 import { createAreaPreference } from '../data/area-preference';
 import { sqliteAreaStorage } from '../data/area-sqlite';
 import { DiscoverySessionProvider } from '../data/discovery-session';
@@ -26,12 +28,30 @@ import { RemindersContext } from '../data/reminders-context';
 import { phoneReminderScheduler } from '../data/reminder-notifications';
 import { AppearanceGate } from './AppearanceGate';
 
+// Back online, only what failed is asked for again, and only if that can help:
+// a refused or unreadable answer would be the same. A failed next page keeps its
+// button, because this would load every page before it again. In the background
+// nothing is asked for: returning to the app renews what failed.
+function retryOnReconnect({ state }: Query) {
+  return (
+    state.error instanceof CatalogError &&
+    state.error.code === 'UNAVAILABLE' &&
+    !state.fetchMeta?.fetchMore &&
+    focusManager.isFocused()
+  );
+}
+
 export function AppProviders({ children }: PropsWithChildren) {
   const [client] = useState(
     () =>
       new QueryClient({
         defaultOptions: {
-          queries: { retry: false, staleTime: 60_000, networkMode: 'always' },
+          queries: {
+            retry: false,
+            staleTime: 60_000,
+            networkMode: 'always',
+            refetchOnReconnect: retryOnReconnect,
+          },
         },
       }),
   );
