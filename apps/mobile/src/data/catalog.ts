@@ -1,11 +1,25 @@
-import { parseAreasResponse, parseEventsResponse } from '@mireqo/contracts';
+import {
+  parseApiError,
+  parseAreasResponse,
+  parseEventsResponse,
+} from '@mireqo/contracts';
 const apiUrl = process.env.EXPO_PUBLIC_API_URL || 'http://localhost:3000';
 export class CatalogError extends Error {
   constructor(
     public readonly code: string,
     message: string,
+    // For a 404, the API's own code: NOT_FOUND is a route that it does not have,
+    // unlike EVENT_NOT_FOUND. Missing when the answer is not from the API.
+    public readonly apiCode?: string,
   ) {
     super(message);
+  }
+}
+async function errorCode(response: Response): Promise<string | undefined> {
+  try {
+    return parseApiError(await response.json()).error.code;
+  } catch {
+    return undefined;
   }
 }
 export async function request(
@@ -26,6 +40,7 @@ export async function request(
         response.status === 400
           ? 'This demo catalog changed. Refresh to start again.'
           : 'We could not reach the event catalog. Please try again.',
+        response.status === 404 ? await errorCode(response) : undefined,
       );
     }
     return await response.json();

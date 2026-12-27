@@ -33,7 +33,7 @@ function phone(count: number) {
       return texts[i]!;
     },
   }));
-  const write = jest.fn(async (_id: string, _value: unknown) => {});
+  const write = jest.fn(async (_changes: unknown) => {});
   const store = createSavedStore({
     initialize: async () => {},
     read: async () => rows,
@@ -165,7 +165,9 @@ test('details that arrive during a restore are applied once it is ready, by the 
   expect(entries['event-2']?.details?.description).toBe('Stored');
   expect(entries.stranger).toBeUndefined();
   expect(write).toHaveBeenCalledTimes(1);
-  expect(write).toHaveBeenCalledWith('event-1', entries['event-1']);
+  expect(write).toHaveBeenCalledWith([
+    expect.objectContaining({ id: 'event-1', value: entries['event-1'] }),
+  ]);
 });
 
 test('details that arrive before a failed restore are applied after its retry, and only once', async () => {

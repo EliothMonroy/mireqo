@@ -10,7 +10,13 @@ import {
 } from '../domain/saved-event';
 import { context, page } from '../test/discovery-fixtures';
 import { fakeScheduler, tick } from '../test/reminders-fixtures';
-jest.mock('./event-details', () => ({ getEventDetails: jest.fn() }));
+jest.mock('./event-details', () =>
+  jest
+    .requireActual<typeof import('../test/event-details-fixtures')>(
+      '../test/event-details-fixtures',
+    )
+    .fakeEventDetails(),
+);
 
 const ctx = context();
 const base = summarySnapshot(

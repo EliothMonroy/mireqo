@@ -3,7 +3,13 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { Type } from '@sinclair/typebox';
 import { Value } from '@sinclair/typebox/value';
-import { ErrorSchema, HealthSchema } from '@mireqo/contracts';
+import {
+  AreaSchema,
+  ErrorSchema,
+  HealthSchema,
+  ScheduleSchema,
+} from '@mireqo/contracts';
+import type { Catalog } from '../src/catalog.ts';
 import { createApp } from '../src/app.ts';
 import {
   config,
@@ -56,6 +62,64 @@ test('API schemas, errors, docs and database-independent liveness', async () => 
     );
   } finally {
     await app.close();
+  }
+});
+test('the details batch accepts 1 to 50 valid IDs, also the longest ones', async () => {
+  const asked: string[][] = [];
+  const catalog = {
+    eventDetailsBatch: async (ids: string[]) => {
+      asked.push(ids);
+      return { items: [], missing: ids };
+    },
+  } as unknown as Catalog;
+  const app = await createApp(async () => {}, false, catalog);
+  const path = (ids: string[]) =>
+    `/v1/event-details?${ids.map((id) => `id=${id}`).join('&')}`;
+  try {
+    const longest = Array.from({ length: 51 }, (_, index) =>
+      `demo:${index}:`.padEnd(160, 'x'),
+    );
+    // A real socket, because Node limits the size of a request's headers.
+    const address = await app.listen({ host: '127.0.0.1', port: 0 });
+    const reply = await fetch(address + path(longest.slice(0, 50)));
+    assert.equal(reply.status, 200);
+    assert.deepEqual(await reply.json(), {
+      items: [],
+      missing: longest.slice(0, 50),
+    });
+    assert.equal((await app.inject(path(['one']))).statusCode, 200);
+    assert.deepEqual(asked, [longest.slice(0, 50), ['one']]);
+    for (const bad of [
+      '/v1/event-details',
+      '/v1/event-details?id=',
+      path(longest),
+      path(['a', 'a']),
+      path(['a', 'b%2Fc']),
+      path(['a:b', 'a%3Ab']),
+      path(['a%0A']),
+      path(['a']) + '&extra=1',
+    ]) {
+      const refused = await app.inject(bad);
+      assert.equal(refused.statusCode, 400, bad);
+      assert.equal(refused.json().error.code, 'INVALID_REQUEST');
+    }
+    assert.equal(asked.length, 2);
+    const route = (await app.inject('/v1/openapi.json')).json().paths[
+      '/v1/event-details'
+    ].get;
+    assert.equal(route.parameters[0].schema.maxItems, 50);
+    for (const status of ['200', '400', '503'])
+      assert.ok(route.responses[status]);
+  } finally {
+    await app.close();
+  }
+  const broken = await createApp(async () => {}, false);
+  try {
+    const reply = await broken.inject(path(['a']));
+    assert.equal(reply.statusCode, 503);
+    assert.equal(reply.json().error.code, 'CATALOG_UNAVAILABLE');
+  } finally {
+    await broken.close();
   }
 });
 test('configuration and destructive test-target guard reject unsafe input', () => {
@@ -145,6 +209,31 @@ test('search date ranges cross week, month and year boundaries', async () => {
     searchDateRange('2026-09-18', { date: 'any', from: null, to: null }),
     null,
   );
+});
+
+// order_key holds the date in the event's time zone, and date filters compare it
+// with dates in the area's. Supporting a second zone means changing that first.
+test('events and areas share the one time zone that date filters rely on', () => {
+  const area = {
+    id: 'a',
+    name: 'A',
+    administrativeContext: 'A',
+    kind: 'city',
+    country: 'MX',
+  };
+  const dateOnly = { kind: 'date-only', date: '2026-09-18' };
+  const exact = { kind: 'exact', startsAt: '2026-09-18T12:00:00Z' };
+  for (const [timezone, accepted] of [
+    ['America/Mexico_City', true],
+    ['America/Tijuana', false],
+  ] as const) {
+    assert.equal(Value.Check(AreaSchema, { ...area, timezone }), accepted);
+    for (const schedule of [dateOnly, exact])
+      assert.equal(
+        Value.Check(ScheduleSchema, { ...schedule, timezone }),
+        accepted,
+      );
+  }
 });
 
 test('time-of-day windows divide the whole day', async () => {

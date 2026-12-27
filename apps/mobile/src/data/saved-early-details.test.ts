@@ -39,8 +39,9 @@ function phone(...saved: EventSnapshot[]) {
         release = () =>
           resolve([...rows].map(([id, snapshot]) => ({ id, snapshot })));
       }),
-    write: async (id, value) => {
-      writes.push([id, value && value.event.title]);
+    write: async (changes) => {
+      for (const { id, value } of changes)
+        writes.push([id, value && value.event.title]);
     },
   });
   const restore = async () => {

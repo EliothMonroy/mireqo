@@ -101,7 +101,9 @@ test('a last row that fails leaves no timer, and later changes are stored after 
   expect(read).toHaveBeenCalledTimes(2);
   store.toggle(snapshot('event-59'));
   await store.settled();
-  expect(write).toHaveBeenCalledWith('event-59', null);
+  expect(write).toHaveBeenCalledWith([
+    expect.objectContaining({ id: 'event-59', value: null }),
+  ]);
   expect(Object.keys(store.getSnapshot().entries)).toHaveLength(59);
 });
 

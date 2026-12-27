@@ -10,12 +10,23 @@ import {
 
 const object = { additionalProperties: false };
 // Colons preserve the established demo:<area>:<index> catalog identities.
+const EventIdSchema = Type.String({
+  minLength: 1,
+  maxLength: 160,
+  pattern: '^[a-zA-Z0-9][a-zA-Z0-9_:-]{0,159}$',
+});
 export const EventIdParamsSchema = Type.Object(
+  { eventId: EventIdSchema },
+  object,
+);
+// With 160-character IDs, 50 keep the request line within 8.3 KB.
+export const EVENT_DETAILS_BATCH_LIMIT = 50;
+export const EventDetailsBatchQuerySchema = Type.Object(
   {
-    eventId: Type.String({
-      minLength: 1,
-      maxLength: 160,
-      pattern: '^[a-zA-Z0-9][a-zA-Z0-9_:-]{0,159}$',
+    id: Type.Array(EventIdSchema, {
+      minItems: 1,
+      maxItems: EVENT_DETAILS_BATCH_LIMIT,
+      uniqueItems: true,
     }),
   },
   object,
@@ -50,6 +61,23 @@ export const EventDetailsResponseSchema = Type.Object(
     demo: DemoSchema,
     details: EventDetailsSchema,
   },
+  object,
+);
+export const EventDetailsBatchResponseSchema = Type.Object(
+  {
+    items: Type.Array(EventDetailsResponseSchema),
+    missing: Type.Array(EventIdSchema, {
+      description:
+        'Requested IDs that the catalog does not have. A requested ID in neither list could not be read.',
+    }),
+  },
+  object,
+);
+export type EventDetailsBatchResponse = Static<
+  typeof EventDetailsBatchResponseSchema
+>;
+const BatchEnvelopeSchema = Type.Object(
+  { items: Type.Array(Type.Unknown()), missing: Type.Array(Type.String()) },
   object,
 );
 export type EventDetails = Static<typeof EventDetailsSchema>;
@@ -91,4 +119,27 @@ export function parseEventDetailsResponse(
       throw new Error('Invalid external event URL');
   }
   return value;
+}
+
+/**
+ * Keeps the valid items that were asked for. An invalid one is left out, like
+ * an event that the server could not read, so that it does not cost the others.
+ */
+export function parseEventDetailsBatchResponse(
+  value: unknown,
+  ids: readonly string[],
+): EventDetailsBatchResponse {
+  if (!Value.Check(BatchEnvelopeSchema, value))
+    throw new Error('Invalid event details batch response');
+  const waiting = new Set(ids);
+  const items: EventDetailsResponse[] = [];
+  for (const candidate of value.items) {
+    try {
+      const item = parseEventDetailsResponse(candidate);
+      if (waiting.delete(item.event.id)) items.push(item);
+    } catch {
+      // The caller sees that this ID was not answered.
+    }
+  }
+  return { items, missing: value.missing.filter((id) => waiting.delete(id)) };
 }

@@ -80,7 +80,7 @@ export function createDiscovery(
           const range = dateRange(context.localDate, mode);
           let filtered = areaEvents(trx, row.id);
           filtered = range
-            ? withinDates(filtered, range, row.timezone)
+            ? withinDates(filtered, range)
             : upcoming(filtered, context);
           const category =
             query.category ??

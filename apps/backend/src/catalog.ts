@@ -2,6 +2,7 @@ import { sql, type Kysely } from 'kysely';
 import {
   parseEventsResponse,
   parseEventDetailsResponse,
+  type EventDetailsBatchResponse,
   type EventDetailsResponse,
   type Area,
   type EventsQuery,
@@ -16,6 +17,7 @@ import { CatalogError, toArea } from './catalog-model.ts';
 export { CatalogError } from './catalog-model.ts';
 export interface Catalog extends Discovery, Search {
   eventDetails(eventId: string): Promise<EventDetailsResponse>;
+  eventDetailsBatch(eventIds: string[]): Promise<EventDetailsBatchResponse>;
   areas(): Promise<{ items: Area[] }>;
   events(query: EventsQuery): Promise<EventsResponse>;
 }
@@ -46,39 +48,70 @@ export function createCatalog(
   // Search accepts the contexts that discovery issues.
   const signer = createSigner();
   const guard = () => requireDemoCatalog(enabled);
+  // A single joined statement observes events and dataset metadata together.
+  const detailRows = (eventIds: string[]) =>
+    db
+      .selectFrom('catalog_events as event')
+      .innerJoin('browse_areas as area', 'area.id', 'event.area_id')
+      .selectAll('area')
+      .select(['event.id as event_id', 'event.summary', 'event.details'])
+      .where('event.id', 'in', eventIds)
+      .where('area.id', 'in', ['coacalco', 'tultitlan', 'mexico-city']);
+  type DetailRow = Awaited<
+    ReturnType<ReturnType<typeof detailRows>['execute']>
+  >[number];
+  function toDetails(row: DetailRow): EventDetailsResponse {
+    if (row.summary.id !== row.event_id)
+      throw new Error('Invalid stored event identity');
+    return parseEventDetailsResponse({
+      event: row.summary,
+      area: toArea(row),
+      demo: {
+        isDemo: true,
+        referenceDate: row.reference_date,
+        datasetVersion: row.dataset_version,
+      },
+      details: row.details ?? {
+        endsAt: null,
+        description: null,
+        address: null,
+        externalUrl: null,
+      },
+    });
+  }
   return {
     ...createDiscovery(db, enabled, clock, signer),
     ...createSearch(db, enabled, clock, signer),
     async eventDetails(eventId) {
       guard();
-      // A single joined statement observes event and dataset metadata together.
-      const row = await db
-        .selectFrom('catalog_events as event')
-        .innerJoin('browse_areas as area', 'area.id', 'event.area_id')
-        .selectAll('area')
-        .select(['event.summary', 'event.details'])
-        .where('event.id', '=', eventId)
-        .where('area.id', 'in', ['coacalco', 'tultitlan', 'mexico-city'])
-        .executeTakeFirst();
+      const row = await detailRows([eventId]).executeTakeFirst();
       if (!row)
         throw new CatalogError(404, 'EVENT_NOT_FOUND', 'Event not found');
-      if (row.summary.id !== eventId)
-        throw new Error('Invalid stored event identity');
-      return parseEventDetailsResponse({
-        event: row.summary,
-        area: toArea(row),
-        demo: {
-          isDemo: true,
-          referenceDate: row.reference_date,
-          datasetVersion: row.dataset_version,
-        },
-        details: row.details ?? {
-          endsAt: null,
-          description: null,
-          address: null,
-          externalUrl: null,
-        },
-      });
+      return toDetails(row);
+    },
+    async eventDetailsBatch(eventIds) {
+      guard();
+      const rows = new Map(
+        (await detailRows(eventIds).execute()).map((row) => [
+          row.event_id,
+          row,
+        ]),
+      );
+      const items: EventDetailsResponse[] = [];
+      const missing: string[] = [];
+      for (const id of eventIds) {
+        const row = rows.get(id);
+        if (!row) {
+          missing.push(id);
+          continue;
+        }
+        try {
+          items.push(toDetails(row));
+        } catch {
+          // In neither list: the event exists, but its stored data is invalid.
+        }
+      }
+      return { items, missing };
     },
     async areas() {
       guard();
@@ -158,7 +191,7 @@ export function createCatalog(
           const limit = query.limit ?? 6;
           let statement = trx
             .selectFrom('catalog_events')
-            .selectAll()
+            .select(['id', 'summary', 'order_key'])
             .where('area_id', '=', row.id);
           if (last)
             statement = statement.where(
