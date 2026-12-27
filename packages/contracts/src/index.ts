@@ -20,6 +20,11 @@ export function parseHealth(value: unknown): Health {
     throw new Error('Invalid health response');
   return value;
 }
+export function parseApiError(value: unknown): ApiError {
+  if (!Value.Check(ErrorSchema, value))
+    throw new Error('Invalid error response');
+  return value;
+}
 export * from './catalog.ts';
 
 export * from './discovery.ts';

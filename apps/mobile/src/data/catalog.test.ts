@@ -64,6 +64,18 @@ test('normalization preserves HTTP distinctions and cancellation identity', asyn
     })) as unknown as typeof fetch;
     await expect(request('/v1/events/missing')).rejects.toMatchObject({ code });
   }
+  // The API's own code tells a missing event from a missing route.
+  for (const apiCode of ['EVENT_NOT_FOUND', 'NOT_FOUND']) {
+    globalThis.fetch = jest.fn(async () => ({
+      ok: false,
+      status: 404,
+      json: async () => ({ error: { code: apiCode, message: 'x' } }),
+    })) as unknown as typeof fetch;
+    await expect(request('/v1/events/missing')).rejects.toMatchObject({
+      code: 'NOT_FOUND',
+      apiCode,
+    });
+  }
   const abort = new Error('Aborted');
   abort.name = 'AbortError';
   globalThis.fetch = jest.fn(async () => {

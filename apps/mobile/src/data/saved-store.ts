@@ -1,8 +1,10 @@
 import { parseSnapshot, type EventSnapshot } from '../domain/saved-event';
+export type SavedChange = { id: string; value: EventSnapshot | null };
 export interface SavedStorage {
   initialize(): Promise<void>;
   read(): Promise<{ id: string; snapshot: string }[]>;
-  write(id: string, value: EventSnapshot | null): Promise<void>;
+  /** Stores all the changes or none of them. */
+  write(changes: SavedChange[]): Promise<void>;
 }
 export type SavedState = {
   ready: boolean;
@@ -40,36 +42,47 @@ export function createSavedStore(storage: SavedStorage) {
     state = next;
     listeners.forEach((fn) => fn());
   };
-  const replace = (id: string, value: EventSnapshot | null) => {
+  const replace = (changes: SavedChange[]) => {
     const entries = Object.assign(emptyEntries(), state.entries);
-    if (value) entries[id] = value;
-    else delete entries[id];
+    for (const { id, value } of changes)
+      if (value) entries[id] = value;
+      else delete entries[id];
     return entries;
   };
-  function enqueue(id: string, value: EventSnapshot | null, version: number) {
+  // Marks the start of a newer intent for this event.
+  const advance = (id: string) => {
+    const version = store.revision(id) + 1;
+    revisions.set(id, version);
+    return version;
+  };
+  function enqueue(changes: (SavedChange & { version: number })[]) {
+    const current = () =>
+      changes.filter(({ id, version }) => revisions.get(id) === version);
     chain = chain.then(async () => {
       try {
-        await storage.write(id, value);
-        if (value) confirmed.set(id, value);
-        else confirmed.delete(id);
-        if (revisions.get(id) === version) {
-          failed.delete(id);
-          publish({
-            ...state,
-            error: failed.size
-              ? 'Some saved changes could not be stored. Retry saving.'
-              : null,
-          });
-        }
+        await storage.write(changes);
+        for (const { id, value } of changes)
+          if (value) confirmed.set(id, value);
+          else confirmed.delete(id);
+        const latest = current();
+        if (!latest.length) return;
+        for (const { id } of latest) failed.delete(id);
+        const error = failed.size
+          ? 'Some saved changes could not be stored. Retry saving.'
+          : null;
+        // The entries were published when the change was made.
+        if (error !== state.error) publish({ ...state, error });
       } catch {
-        if (revisions.get(id) === version) {
-          failed.set(id, value);
-          publish({
-            ...state,
-            entries: replace(id, confirmed.get(id) ?? null),
-            error: 'Your saved change could not be stored. Retry saving.',
-          });
-        }
+        const latest = current();
+        if (!latest.length) return;
+        for (const { id, value } of latest) failed.set(id, value);
+        publish({
+          ...state,
+          entries: replace(
+            latest.map(({ id }) => ({ id, value: confirmed.get(id) ?? null })),
+          ),
+          error: 'Your saved change could not be stored. Retry saving.',
+        });
       }
     });
   }
@@ -113,34 +126,43 @@ export function createSavedStore(storage: SavedStorage) {
       if (!state.ready) return;
       const id = snapshot.event.id;
       const value = state.entries[id] ? null : remember(snapshot);
-      const version = (revisions.get(id) ?? 0) + 1;
-      revisions.set(id, version);
+      const version = advance(id);
       failed.delete(id);
       publish({
         ...state,
-        entries: replace(id, value),
+        entries: replace([{ id, value }]),
         error: failed.size ? state.error : null,
       });
-      enqueue(id, value, version);
+      enqueue([{ id, value, version }]);
     },
     revision: (id: string) => revisions.get(id) ?? 0,
-    enrich(snapshot: EventSnapshot, expectedRevision: number) {
-      const id = snapshot.event.id;
-      const current = state.entries[id];
-      if (
-        !current ||
-        (revisions.get(id) !== undefined &&
-          revisions.get(id) !== expectedRevision) ||
-        !snapshot.details
-      )
-        return;
-      if (current.refreshedAt && snapshot.refreshedAt! <= current.refreshedAt)
-        return;
-      const version = (revisions.get(id) ?? 0) + 1;
-      revisions.set(id, version);
-      remember(snapshot);
-      publish({ ...state, entries: replace(id, snapshot) });
-      enqueue(id, snapshot, version);
+    enrich(snapshot: EventSnapshot, revision: number) {
+      store.enrichAll([{ snapshot, revision }]);
+    },
+    /** Adds details to events that are still saved and unchanged since `revision`. */
+    enrichAll(details: { snapshot: EventSnapshot; revision: number }[]) {
+      const changes = details
+        .filter(({ snapshot, revision }) => {
+          const { id } = snapshot.event;
+          const current = state.entries[id];
+          return (
+            current &&
+            store.revision(id) === revision &&
+            snapshot.details &&
+            !(
+              current.refreshedAt &&
+              snapshot.refreshedAt! <= current.refreshedAt
+            )
+          );
+        })
+        .map(({ snapshot }) => {
+          const { id } = snapshot.event;
+          remember(snapshot);
+          return { id, value: snapshot, version: advance(id) };
+        });
+      if (!changes.length) return;
+      publish({ ...state, entries: replace(changes) });
+      enqueue(changes);
     },
     retry() {
       if (!state.ready) {
@@ -148,10 +170,9 @@ export function createSavedStore(storage: SavedStorage) {
         return;
       }
       for (const [id, value] of failed) {
-        const version = (revisions.get(id) ?? 0) + 1;
-        revisions.set(id, version);
-        publish({ ...state, entries: replace(id, value) });
-        enqueue(id, value, version);
+        const version = advance(id);
+        publish({ ...state, entries: replace([{ id, value }]) });
+        enqueue([{ id, value, version }]);
       }
     },
     settled: () => chain,
