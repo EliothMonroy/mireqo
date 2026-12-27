@@ -45,7 +45,7 @@ export function refreshSavedEvents(
       try {
         const found = oneByOne
           ? {
-              items: [await getEventDetails(asked[0]!, abort.signal)],
+              items: [await getEventDetails(asked[0]!, abort.signal, true)],
               missing: [],
             }
           : await getEventDetailsBatch(asked, abort.signal);

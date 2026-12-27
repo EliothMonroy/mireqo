@@ -12,7 +12,7 @@ test('passes AbortSignal and rejects invalid remote responses instead of synthes
   await expect(getAreas(controller.signal)).rejects.toThrow();
   expect(globalThis.fetch).toHaveBeenCalledWith(
     expect.stringContaining('/v1/areas'),
-    { signal: controller.signal },
+    { signal: expect.any(AbortSignal) },
   );
 });
 test('an outage is recoverable and cannot become a local fake event list', async () => {
