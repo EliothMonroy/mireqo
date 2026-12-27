@@ -1,3 +1,4 @@
+2026-12-27 — Stop Saved from sorting and drawing all saved events again every second, also behind other tabs: it now changes only when an event ends or its day passes. Opening and changing a long Saved list and planning reminders take less work too.
 2026-12-26 — Prepare search and date filters for a larger catalog: the words of each event are stored once instead of being worked out on every request, and past events are skipped. With today's demo events there is no noticeable difference. Run `pnpm db:migrate` before starting the new API.
 2026-12-26 — Refresh saved events in groups of up to 50 instead of one by one, so that 20 or more saved events update about 10 times sooner on a slow connection, and a refresh ends when the server does not answer.
 2026-12-26 — Give Mireqo its own app icon on iOS (light and dark) and Android (including themed icons) instead of the empty or default one.
