@@ -1,4 +1,7 @@
-import { parseEventDetailsResponse } from '@mireqo/contracts';
+import {
+  parseEventDetailsBatchResponse,
+  parseEventDetailsResponse,
+} from '@mireqo/contracts';
 import { useQuery } from '@tanstack/react-query';
 import { CatalogError, request } from './catalog';
 import { detailSnapshot } from '../domain/saved-event';
@@ -9,6 +12,18 @@ export async function getEventDetails(id: string, signal?: AbortSignal) {
   );
   if (result.event.id !== id) throw new Error('Event identity mismatch');
   return result;
+}
+/** Requested IDs in neither list of the result could not be read. */
+export async function getEventDetailsBatch(
+  ids: string[],
+  signal?: AbortSignal,
+) {
+  // Valid IDs need no encoding, which would triple the length of each colon.
+  const query = ids.map((id) => `id=${id}`).join('&');
+  return parseEventDetailsBatchResponse(
+    await request(`/v1/event-details?${query}`, signal),
+    ids,
+  );
 }
 export function useEventDetails(id: string) {
   const { store } = useSaved();

@@ -140,7 +140,7 @@ export function createReminders(
     if (!ids.length) return;
     refreshedAt = clock();
     // Silent: a failure leaves the last-known information.
-    void refreshSavedEvents(saved, ids, 15_000).catch(() => {});
+    void refreshSavedEvents(saved, ids).catch(() => {});
   }
   function changed() {
     void sync();
