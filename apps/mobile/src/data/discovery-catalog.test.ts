@@ -32,7 +32,7 @@ test('validates effective context and area instead of accepting malformed respon
   await expect(getDiscoveryContext('coacalco')).rejects.toThrow('context');
 });
 test('passes full filter context and cancellation, rejecting mismatched response identities', async () => {
-  const signal = new AbortController().signal;
+  const { signal } = new AbortController();
   response(page(scope));
   await expect(
     getDiscoveryEvents(scope, null, 2, signal),
@@ -41,7 +41,7 @@ test('passes full filter context and cancellation, rejecting mismatched response
     expect.stringContaining(
       'context=generation&date=today&category=art&limit=2',
     ),
-    { signal },
+    { signal: expect.any(AbortSignal) },
   );
   for (const override of [
     { context: 'other' },

@@ -1,3 +1,4 @@
+2026-12-27 — Stop endless loading when the server's answer gets lost: the app asks once more after 8 seconds, and shows the usual error with a retry if nothing complete has arrived after 30. On extremely slow connections, content that needs longer than that now ends with the error.
 2026-12-26 — Prepare search and date filters for a larger catalog: the words of each event are stored once instead of being worked out on every request, and past events are skipped. With today's demo events there is no noticeable difference. Run `pnpm db:migrate` before starting the new API.
 2026-12-26 — Refresh saved events in groups of up to 50 instead of one by one, so that 20 or more saved events update about 10 times sooner on a slow connection, and a refresh ends when the server does not answer.
 2026-12-26 — Give Mireqo its own app icon on iOS (light and dark) and Android (including themed icons) instead of the empty or default one.
