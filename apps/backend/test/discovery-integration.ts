@@ -275,9 +275,10 @@ export async function verifyDiscovery(db: Kysely<Database>, url: string) {
       assert.equal(reply.statusCode, 503);
     });
     await seedDemo(db, url, '2026-09-19');
-    await assert.rejects(() => catalog.discoveryEvents(base), {
-      statusCode: 400,
-    });
+    for (const cursor of [undefined, first.nextCursor!])
+      await assert.rejects(() => catalog.discoveryEvents({ ...base, cursor }), {
+        statusCode: 400,
+      });
     const current = await catalog.discoveryContext('coacalco');
     now = new Date('2026-09-20T07:00:00.000Z');
     await assert.rejects(

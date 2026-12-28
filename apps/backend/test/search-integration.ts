@@ -415,10 +415,14 @@ export async function verifySearch(db: Kysely<Database>, url: string) {
       );
     assert.equal((await request([required[0]!])).statusCode, 400);
     assert.equal((await request([required[1]!])).statusCode, 400);
-    assert.equal(
-      (await request([['areaId', 'missing'], required[1]!])).statusCode,
-      404,
-    );
+    for (const token of [context.token, 'garbage'])
+      for (const path of ['search/events?', 'discovery/events?date=default&'])
+        assert.equal(
+          (await app.inject(`/v1/${path}areaId=missing&context=${token}`))
+            .statusCode,
+          404,
+          `${path} ${token}`,
+        );
     // PostgreSQL text cannot hold NUL, so it must be rejected before the query.
     for (const areaId of ['\0', 'coacalco\0'])
       assert.equal(
@@ -502,6 +506,57 @@ export async function verifySearch(db: Kysely<Database>, url: string) {
       { statusCode: 400 },
     );
     await change(boundary);
+    // Nothing is left after the boundary, but the total still counts the listing.
+    const listed = { ...base, q: 'zqd' };
+    const almostAll = await catalog.searchEvents({ ...listed, limit: 5 });
+    assert.equal(almostAll.total, 6);
+    await db
+      .deleteFrom('catalog_events')
+      .where('id', '=', fixtureId('undated'))
+      .execute();
+    const end = await catalog.searchEvents({
+      ...listed,
+      cursor: almostAll.nextCursor!,
+    });
+    assert.deepEqual(end, {
+      ...almostAll,
+      items: [],
+      total: 5,
+      nextCursor: null,
+    });
+    // The same events under another dataset version.
+    const setVersion = (dataset_version: string) =>
+      db
+        .updateTable('browse_areas')
+        .set({ dataset_version })
+        .where('id', '=', 'coacalco')
+        .execute();
+    await setVersion('other');
+    for (const outdated of [undefined, cursor])
+      await assert.rejects(
+        () => catalog.searchEvents({ ...base, ...paged, cursor: outdated }),
+        { statusCode: 400 },
+      );
+    await setVersion(first.demo.datasetVersion);
+    // An area that the app offers but the catalog does not have.
+    const trx = await db.startTransaction().execute();
+    try {
+      const emptied = createCatalog(trx, true, () => now);
+      const issuedBefore = await emptied.discoveryContext('coacalco');
+      for (const table of ['catalog_source_records', 'catalog_events'] as const)
+        await trx.deleteFrom(table).execute();
+      await trx.deleteFrom('browse_areas').execute();
+      await assert.rejects(
+        () =>
+          emptied.searchEvents({
+            ...base,
+            context: issuedBefore.context.token,
+          }),
+        { statusCode: 404 },
+      );
+    } finally {
+      await trx.rollback().execute();
+    }
 
     const spec = (await app.inject('/v1/openapi.json')).json();
     const documented = spec.paths['/v1/search/events'].get;
