@@ -56,15 +56,7 @@ export const migrationTimeouts = {
   query_timeout: 605_000,
 };
 export function connect(url: string, timeouts = defaultTimeouts) {
-  const pool = new pg.Pool({
-    connectionString: url,
-    max: 5,
-    // Opening a connection makes the first request after a pause slow. No longer
-    // and no `min`: when a network silently drops an idle connection, the next
-    // request that gets it fails.
-    idleTimeoutMillis: 60_000,
-    ...timeouts,
-  });
+  const pool = new pg.Pool({ connectionString: url, max: 5, ...timeouts });
   // Without a listener, Node ends the process when a connection is lost. The pool
   // only listens to idle connections, so each one is also followed while in use.
   pool.on('connect', (client) =>

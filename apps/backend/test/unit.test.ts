@@ -324,24 +324,6 @@ test('a lost database connection is reported and the next query connects again',
   }
 });
 
-test('an idle database connection is kept for a minute, then closed', async (t) => {
-  const server = await fakePostgres();
-  t.mock.timers.enable({ apis: ['setTimeout'] });
-  const db = connect(server.url);
-  try {
-    await sql`select 1`.execute(db);
-    t.mock.timers.tick(59_999);
-    await sql`select 1`.execute(db);
-    assert.equal(server.accepted(), 1);
-    t.mock.timers.tick(60_000);
-    await sql`select 1`.execute(db);
-    assert.equal(server.accepted(), 2);
-  } finally {
-    await db.destroy();
-    await server.close();
-  }
-});
-
 test('a connection that stops answering costs one request, a canceled query none', async (t) => {
   const server = await fakePostgres();
   t.mock.timers.enable({ apis: ['setTimeout'] });
