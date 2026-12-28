@@ -73,7 +73,7 @@ test('each feature preview shows and opens its own screenshot, and the demo is d
     assert.match(
       html,
       new RegExp(
-        `<a href="screenshots/${file}\\.png" aria-label="[^"]*${screen}[^"]*full-size[^"]*" ?> <img src="screenshots/${file}-preview\\.png" alt="[^"]+"`,
+        `<a href="screenshots/${file}\\.png" aria-label="[^"]*${screen}[^"]*full-size[^"]*" ?> <img src="screenshots/${file}-preview\\.webp" alt="[^"]+"`,
       ),
     );
 });
