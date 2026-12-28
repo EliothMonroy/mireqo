@@ -149,10 +149,4 @@ After an API restart, `Try again` correctly reports that the catalog changed, be
 
 ### Evidence
 
-![iOS calendar range](evidence/ios-calendar-range.jpg)
-![iOS filtered results](evidence/ios-filtered-results.jpg)
-![iOS empty results](evidence/ios-empty.jpg)
-![iOS calendar at the largest text](evidence/ios-largest-text-calendar.jpg)
-![Android results](evidence/android-results.jpg)
-![Android dark filters](evidence/android-dark-filters.jpg)
-![Android at the largest text](evidence/android-largest-text.jpg)
+The 7 screenshots (iOS calendar range; iOS filtered results; iOS empty results; iOS calendar at the largest text; Android results; Android dark filters; Android at the largest text) were removed on 2026-12-28. They are in Git at `6771e47`, in `plans/search-and-filters/evidence/`.

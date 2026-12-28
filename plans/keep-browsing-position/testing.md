@@ -78,5 +78,4 @@ Limits: when a whole day passes and 6 events leave the top of a list, the rows m
 
 Separate from this change: on iOS, text typed by the test tool sometimes lost its second letter the first time the search field was used (`curtyard`). It needs its own investigation.
 
-![iPhone, the chosen date has passed](evidence/ios-passed-date.jpg)
-![Android, the chosen date has passed](evidence/android-passed-date.jpg)
+The 2 screenshots (iPhone, the chosen date has passed; Android, the chosen date has passed) were removed on 2026-12-28. They are in Git at `6771e47`, in `plans/keep-browsing-position/evidence/`.

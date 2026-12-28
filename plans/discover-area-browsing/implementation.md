@@ -1,5 +1,7 @@
 # Implementation record
 
+The screenshots and the checksum list named in this record were removed on 2026-12-28. They are in Git at `6771e47`.
+
 Authoritative working copy: `/Users/eliothmonroy/Documents/Github/mireqo/.worktrees/discover-area-browsing` on `codex/discover-area-browsing`, based on verified `main` revision `37c8077b7e09edaa155858ef8b280e3d11ec0780`. Planner records deliberately copied from root on 2026-09-07; all subsequent implementation records live here. Root has only original planning files. No commits or pushes by implementers.
 
 Bounded backend helper owns `packages/contracts` and `apps/backend`, plus its `backend-notes.md`, in `/Users/eliothmonroy/Documents/Github/mireqo/.worktrees/discover-backend` branch `codex/discover-backend` from same base. Parent owns integration, dependencies, mobile bootstrap/data and combined verification. Shared contract must freeze before mobile implementation.
@@ -36,6 +38,6 @@ Actual platform evidence is recorded in [Android native checks](android-native.m
 
 Native QA also fixed card intrinsic image scaling/category placement and capped only fixed masthead/title text scaling1.6 so accessibility sizes preserve a usable viewport. Backend cursor-boundary database failures now remain503 rather than being mistaken for invalid cursors; real integration regression and repeated Android native fault/retry pass. API was restarted on this final implementation.
 
-Final combined check passes after the last masthead change. Final real integration pass includes the cursor-outage regression; later change is presentation-only. `code-state.sha256` records the current code/dependency fingerprint for independent tester comparison. Current worktree is uncommitted and unstaged, with all related files available for inspection. No implementation blockers remain; feature success and delivery are still owned by independent tester/reviewer stages.
+Final combined check passes after the last masthead change. Final real integration pass includes the cursor-outage regression; later change is presentation-only. `code-state.sha256` recorded the code/dependency fingerprint for the tester; its 73 entries match commit `b3ef0fa`. Current worktree is uncommitted and unstaged, with all related files available for inspection. No implementation blockers remain; feature success and delivery are still owned by independent tester/reviewer stages.
 
 Runtime inventory: API session16023 (`/tmp/mireqo-discover-api-current.log`), Metro coordinator-owned on8081, dedicated development54329/test54330 databases, iOS simulator above and Android emulator5554. Devices restored to normal appearance/text settings; no active fault. Root planner records were intentionally not overwritten; this worktree is authoritative. Backend helper and unused mobile-helper worktrees remain for reviewer safe cleanup.

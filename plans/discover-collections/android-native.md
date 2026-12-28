@@ -1,5 +1,7 @@
 # Android native verification
 
+The screenshots named in this record were removed on 2026-12-28. They are in Git at `6771e47`.
+
 Coordinator implementation-stage verification; independent tester/reviewer have not yet approved. Device: Medium Phone, emulator-5554, Android17 (Android Studio identifies API37.1). Existing com.mireqo.app development build from stage1 runs current Metro JavaScript; no native dependency/config changes require a rebuild. Metro started from this feature checkout with EXPO_PUBLIC_API_URL=http://127.0.0.1:3000, pnpm dev --clear; API from same checkout on3000. Explicit demo seed reference2026-09-18. CLI lifecycle launch and read-only screenshots; actual touch/Back interactions used CUA through Android Studio Running Devices.
 
 ## Observed interactions
