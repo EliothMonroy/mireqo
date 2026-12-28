@@ -49,7 +49,6 @@ export function FilterButton({
     </Pressable>
   );
 }
-// Applied filters, each removable.
 export function FilterChips({
   filters,
   today,

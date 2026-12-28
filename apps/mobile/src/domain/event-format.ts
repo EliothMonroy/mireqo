@@ -1,22 +1,11 @@
 import type { EventSummary } from '@mireqo/contracts';
-import { reuse } from './formatters';
-const dayFormat = reuse(
-  (timeZone) =>
-    new Intl.DateTimeFormat('en-US', {
-      month: 'short',
-      day: 'numeric',
-      year: 'numeric',
-      timeZone,
-    }),
-);
-const timeFormat = reuse(
-  (timeZone) =>
-    new Intl.DateTimeFormat('en-US', {
-      hour: 'numeric',
-      minute: '2-digit',
-      timeZone,
-    }),
-);
+import { reuse, zonedFormat } from './formatters';
+const dayFormat = zonedFormat({
+  month: 'short',
+  day: 'numeric',
+  year: 'numeric',
+});
+export const timeFormat = zonedFormat({ hour: 'numeric', minute: '2-digit' });
 const moneyFormat = (maximumFractionDigits: number) =>
   reuse(
     (currency) =>
@@ -31,11 +20,8 @@ const wholeMoney = moneyFormat(0);
 const exactMoney = moneyFormat(2);
 export function formatSchedule(schedule: EventSummary['schedule']): string {
   if (schedule.kind === 'unannounced') return 'Date to be announced';
-  if (schedule.kind === 'date-only') {
-    // UTC is only a formatting carrier for a calendar date; no event time is inferred.
-    const date = new Date(`${schedule.date}T12:00:00Z`);
-    return `${dayFormat('UTC').format(date)} · Time to be announced`;
-  }
+  if (schedule.kind === 'date-only')
+    return `${formatReferenceDate(schedule.date)} · Time to be announced`;
   const date = new Date(schedule.startsAt);
   const day = dayFormat(schedule.timezone).format(date);
   const time = timeFormat(schedule.timezone).format(date);
@@ -61,5 +47,6 @@ export function formatMoment(instant: string) {
   }).format(new Date(instant));
 }
 export function formatReferenceDate(date: string) {
+  // UTC is only a formatting carrier for a calendar date; no event time is inferred.
   return dayFormat('UTC').format(new Date(`${date}T12:00:00Z`));
 }

@@ -1,7 +1,6 @@
 import type { EventSummary } from '@mireqo/contracts';
 import { formatPrice, formatSchedule } from '../domain/event-format';
 import { EventCard } from './EventCard';
-// An event card with its saved state.
 export function EventResultCard({
   event,
   onOpen,
@@ -15,7 +14,7 @@ export function EventResultCard({
   onOpen: () => void;
   saved: boolean;
   saveReady: boolean;
-  onSave?: () => void;
+  onSave: () => void;
   saveFailed: boolean;
   offline: boolean;
 }) {

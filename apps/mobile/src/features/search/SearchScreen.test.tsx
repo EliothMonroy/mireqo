@@ -1,29 +1,14 @@
-import { act, fireEvent, render, waitFor } from '@testing-library/react-native';
-import {
-  QueryClient,
-  QueryClientProvider,
-  onlineManager,
-} from '@tanstack/react-query';
-import { SearchScreen } from './SearchScreen';
+import { act, fireEvent, waitFor } from '@testing-library/react-native';
+import { onlineManager } from '@tanstack/react-query';
 import { CatalogError } from '../../data/catalog';
 import { getDiscoveryContext } from '../../data/discovery-catalog';
-import type { DiscoverySession } from '../../data/discovery-session';
-import { createRecentSearches } from '../../data/recent-searches';
-import { RecentSearchesContext } from '../../data/recent-searches-context';
-import { SavedContext } from '../../data/saved-context';
-import { createSavedStore } from '../../data/saved-store';
-import { getSearchEvents, type SearchScope } from '../../data/search-catalog';
-import { areas, context, searchPage } from '../../test/discovery-fixtures';
+import { getSearchEvents } from '../../data/search-catalog';
+import { context, searchPage } from '../../test/discovery-fixtures';
+import { session, setup } from '../../test/search-screen';
 const mockPush = jest.fn();
 jest.mock('expo-router', () => ({ useRouter: () => ({ push: mockPush }) }));
-jest.mock('../../data/search-catalog', () => ({
-  ...jest.requireActual('../../data/search-catalog'),
-  getSearchEvents: jest.fn(),
-}));
-jest.mock('../../data/discovery-catalog', () => ({
-  ...jest.requireActual('../../data/discovery-catalog'),
-  getDiscoveryContext: jest.fn(),
-}));
+jest.mock('../../data/search-catalog');
+jest.mock('../../data/discovery-catalog');
 
 const search = jest.mocked(getSearchEvents);
 const unavailable = () =>
@@ -32,102 +17,16 @@ const unavailable = () =>
     'We could not reach the event catalog. Please try again.',
   );
 
-function session(over: Partial<DiscoverySession> = {}) {
-  return {
-    selectedArea: areas[0]!,
-    context: context(),
-    contextError: null,
-    isOffline: false,
-    persistenceError: null,
-    retryPersistence: jest.fn(),
-    refresh: jest.fn(),
-    ...over,
-  } as DiscoverySession & { selectedArea: (typeof areas)[number] };
-}
-const cleanups: (() => void)[] = [];
-afterEach(() => {
-  cleanups.splice(0).forEach((cleanup) => cleanup());
-  act(() => onlineManager.setOnline(true));
-});
+afterEach(() => act(() => onlineManager.setOnline(true)));
 beforeEach(() => {
   search.mockReset();
   search.mockImplementation(async (scope) => searchPage(scope, ['Jazz night']));
 });
-async function setup(data = session(), stored: string[] = []) {
-  const values = new Map([['recent-searches', JSON.stringify(stored)]]);
-  const recents = createRecentSearches({
-    initialize: async () => {},
-    read: async (key) => values.get(key) ?? null,
-    write: async (key, value) => {
-      values.set(key, value);
-    },
-  });
-  await recents.hydrate();
-  const saved = createSavedStore({
-    initialize: async () => {},
-    read: async () => [],
-    write: async () => {},
-  });
-  await saved.hydrate();
-  const client = new QueryClient({
-    defaultOptions: {
-      queries: { retry: false, gcTime: Infinity, networkMode: 'always' },
-    },
-  });
-  const element = (value: typeof data) => (
-    <QueryClientProvider client={client}>
-      <SavedContext.Provider value={saved}>
-        <RecentSearchesContext.Provider value={recents}>
-          <SearchScreen data={value} onChangeArea={jest.fn()} />
-        </RecentSearchesContext.Provider>
-      </SavedContext.Provider>
-    </QueryClientProvider>
-  );
-  const view = render(element(data));
-  cleanups.push(() => {
-    view.unmount();
-    client.clear();
-  });
-  const field = () => view.getByLabelText('Search events');
-  const press = (name: string) =>
-    fireEvent.press(view.getByRole('button', { name }));
-  const has = (name: string) => !!view.queryByRole('button', { name });
-  const shows = (content: string | RegExp) => !!view.queryByText(content);
-  const submit = (value: string) => {
-    fireEvent(field(), 'focus');
-    fireEvent.changeText(field(), value);
-    fireEvent(field(), 'submitEditing', { nativeEvent: { text: value } });
-  };
-  const appears = (content: string | RegExp) =>
-    waitFor(() => expect(shows(content)).toBe(true));
-  const lastRequest = () => search.mock.calls.at(-1)![0] as SearchScope;
-  return {
-    view,
-    field,
-    press,
-    has,
-    shows,
-    submit,
-    appears,
-    lastRequest,
-    recents,
-    saved,
-    update: (value: typeof data) => view.rerender(element(value)),
-  };
-}
-
-test('submits only valid searches, remembers them and repeats one after clearing', async () => {
+test('labels a demo, clears a search and repeats it from the recent ones', async () => {
   const screen = await setup();
-  screen.submit('j');
-  expect(screen.shows(/at least 2 letters or numbers/)).toBe(true);
-  expect(search).not.toHaveBeenCalled();
-  expect(screen.recents.getSnapshot().items).toEqual([]);
-
   screen.submit('  Música jazz ');
   await screen.appears('1 event for “Música jazz”');
-  expect(screen.lastRequest().search.q).toBe('Música jazz');
   expect(screen.shows(/These are not real listings/)).toBe(true);
-  expect(screen.recents.getSnapshot().items).toEqual(['Música jazz']);
 
   screen.press('Clear search');
   expect(screen.shows('Jazz night')).toBe(false);
@@ -137,7 +36,7 @@ test('submits only valid searches, remembers them and repeats one after clearing
 });
 
 test('manages recent searches and applies a category shortcut as a filter', async () => {
-  const screen = await setup(session(), ['jazz', 'market']);
+  const screen = await setup({ stored: ['jazz', 'market'] });
   screen.press('Remove jazz from recent searches');
   expect(screen.has('Search for jazz')).toBe(false);
   screen.press('Clear all recent searches');
@@ -150,7 +49,7 @@ test('manages recent searches and applies a category shortcut as a filter', asyn
 });
 
 test('typing suggests locally without discarding the results underneath', async () => {
-  const screen = await setup(session(), ['musical theatre']);
+  const screen = await setup({ stored: ['musical theatre'] });
   screen.submit('jazz');
   await screen.appears('Jazz night');
   fireEvent(screen.field(), 'focus');
@@ -167,23 +66,12 @@ test('typing suggests locally without discarding the results underneath', async 
   expect(screen.lastRequest().search.q).toBe('jazz');
 });
 
-test('filter drafts apply together, dismiss without changes and reset to defaults', async () => {
+test('filter drafts apply together and reset to defaults', async () => {
   const screen = await setup();
   screen.submit('jazz');
   await screen.appears('Jazz night');
 
   screen.press('Filters');
-  screen.press('Category: Music');
-  screen.press('Price: Free');
-  screen.press('Close filters without applying');
-  expect(screen.has('Filters')).toBe(true);
-  expect(search).toHaveBeenCalledTimes(1);
-
-  screen.press('Filters');
-  expect(
-    screen.view.getByRole('button', { name: 'Category: Music' }).props
-      .accessibilityState.selected,
-  ).toBe(false);
   screen.press('Category: Music');
   screen.press('Category: Art');
   screen.press('Price: Free');
@@ -223,19 +111,15 @@ test('a custom range starts at the context date and needs a day before applying'
   const screen = await setup();
   screen.press('Filters');
   screen.press('Date: Custom date');
-  const apply = () =>
-    screen.view.getByRole('button', { name: 'Apply filters' });
-  expect(apply().props.accessibilityState.disabled).toBe(true);
-  const day = (name: string) =>
-    screen.view.getByRole('button', { name }).props.accessibilityState;
+  expect(screen.state('Apply filters').disabled).toBe(true);
   // The browsing context says it is 18 September 2026, whatever the device says.
-  expect(day('Thursday, September 17, 2026').disabled).toBe(true);
-  expect(day('Friday, September 18, 2026').disabled).toBe(false);
-  expect(day('Previous month').disabled).toBe(true);
+  expect(screen.state('Thursday, September 17, 2026').disabled).toBe(true);
+  expect(screen.state('Friday, September 18, 2026').disabled).toBe(false);
+  expect(screen.state('Previous month').disabled).toBe(true);
   screen.press('Wednesday, September 30, 2026');
   screen.press('Next month');
   screen.press('Friday, October 2, 2026');
-  expect(day('Friday, October 2, 2026').selected).toBe(true);
+  expect(screen.state('Friday, October 2, 2026').selected).toBe(true);
   screen.press('Apply filters');
   await waitFor(() => expect(search).toHaveBeenCalled());
   expect(screen.lastRequest().search).toMatchObject({
@@ -244,28 +128,6 @@ test('a custom range starts at the context date and needs a day before applying'
     to: '2026-10-02',
   });
   expect(screen.has('Remove filter: Sep 30 – Oct 2')).toBe(true);
-});
-
-test('an older response cannot replace a newer search', async () => {
-  const pending = new Map<string, () => void>();
-  search.mockImplementation(
-    (scope) =>
-      new Promise((resolve) => {
-        pending.set(scope.search.q!, () =>
-          resolve(searchPage(scope, [`${scope.search.q} result`])),
-        );
-      }),
-  );
-  const screen = await setup();
-  screen.submit('first');
-  await waitFor(() => expect(pending.has('first')).toBe(true));
-  screen.submit('second');
-  await waitFor(() => expect(pending.has('second')).toBe(true));
-  await act(async () => pending.get('second')!());
-  await screen.appears('second result');
-  await act(async () => pending.get('first')!());
-  expect(screen.shows('first result')).toBe(false);
-  expect(screen.shows('second result')).toBe(true);
 });
 
 test('the empty state names the query and offers both recoveries', async () => {

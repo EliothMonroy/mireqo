@@ -1,12 +1,7 @@
 import { StyleSheet, View } from 'react-native';
 import { useRouter } from 'expo-router';
-import type {
-  Area,
-  EventsResponse,
-  DiscoveryDate,
-  EventSummary,
-} from '@mireqo/contracts';
-import { useEventCard } from '../../data/event-card';
+import type { DiscoveryDate, EventSummary } from '@mireqo/contracts';
+import { useEventCard, type EventSource } from '../../data/event-card';
 import { dates } from '../../domain/discovery-filters';
 import { Chip, chipStyles } from '../../ui/Chip';
 import { EventResultCard } from '../../ui/EventResultCard';
@@ -37,17 +32,13 @@ export function DateChoices({
 }
 export function Card({
   event,
-  area,
-  demo,
-  asOf,
+  source,
 }: {
   event: EventSummary;
-  area?: Area;
-  demo?: EventsResponse['demo'];
-  asOf?: string;
+  source: EventSource;
 }) {
   const router = useRouter();
-  const { preview, ...card } = useEventCard(event, area, demo, asOf);
+  const { preview, ...card } = useEventCard(event, source);
   return (
     <EventResultCard
       {...card}

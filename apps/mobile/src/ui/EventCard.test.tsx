@@ -16,6 +16,7 @@ test('save and open controls are independent, selected and blocked until hydrati
       onOpen={open}
       onSave={save}
       saved
+      saveReady
     />,
   );
   fireEvent.press(view.getByRole('button', { name: 'Remove one from Saved' }));
@@ -34,6 +35,7 @@ test('save and open controls are independent, selected and blocked until hydrati
       schedule="Date to be announced"
       price={null}
       onSave={save}
+      saved={false}
       saveReady={false}
     />,
   );
@@ -45,6 +47,9 @@ const card = (props: Partial<ComponentProps<typeof EventCard>> = {}) => (
     event={event}
     schedule="Date to be announced"
     price={null}
+    onSave={jest.fn()}
+    saved={false}
+    saveReady
     {...props}
   />
 );

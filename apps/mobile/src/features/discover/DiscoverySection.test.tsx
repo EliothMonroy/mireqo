@@ -1,8 +1,6 @@
 import { SavedContext } from '../../data/saved-context';
-import { createSavedStore } from '../../data/saved-store';
 import { fireEvent, render, waitFor } from '@testing-library/react-native';
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { View } from 'react-native';
+import { QueryClientProvider } from '@tanstack/react-query';
 import { DiscoverySection } from './DiscoverySection';
 import { CatalogError } from '../../data/catalog';
 import {
@@ -10,16 +8,9 @@ import {
   type DiscoveryScope,
 } from '../../data/discovery-catalog';
 import { page } from '../../test/discovery-fixtures';
+import { savedStore, testClient } from '../../test/stores';
 jest.mock('expo-router', () => ({ useRouter: () => ({ push: jest.fn() }) }));
-const savedStore = createSavedStore({
-  initialize: async () => {},
-  read: async () => [],
-  write: async () => {},
-});
-jest.mock('../../data/discovery-catalog', () => ({
-  ...jest.requireActual('../../data/discovery-catalog'),
-  getDiscoveryEvents: jest.fn(),
-}));
+jest.mock('../../data/discovery-catalog');
 const scope: DiscoveryScope = {
   areaId: 'coacalco',
   context: 'generation',
@@ -31,25 +22,19 @@ test('partial failure keeps successful section visible with scoped retry; empty 
       throw new CatalogError('UNAVAILABLE', 'Music temporarily unavailable');
     return page(s, 'Free concert', 'more');
   });
-  const client = new QueryClient({
-    defaultOptions: { queries: { retry: false, gcTime: Infinity } },
-  });
   const open = jest.fn();
   const view = render(
-    <QueryClientProvider client={client}>
-      <SavedContext.Provider value={savedStore}>
-        <View>
-          {(['free', 'music'] as const).map((collection) => (
-            <DiscoverySection
-              key={collection}
-              scope={{ ...scope, collection }}
-              title={collection === 'free' ? 'Free Events' : 'Music'}
-              onOpen={open}
-              onRestart={jest.fn()}
-              onEmptyRecovery={jest.fn()}
-            />
-          ))}
-        </View>
+    <QueryClientProvider client={testClient()}>
+      <SavedContext.Provider value={savedStore()}>
+        {(['free', 'music'] as const).map((collection) => (
+          <DiscoverySection
+            key={collection}
+            scope={{ ...scope, collection }}
+            title={collection === 'free' ? 'Free Events' : 'Music'}
+            onOpen={open}
+            onRestart={jest.fn()}
+          />
+        ))}
       </SavedContext.Provider>
     </QueryClientProvider>,
   );
@@ -67,9 +52,6 @@ test('partial failure keeps successful section visible with scoped retry; empty 
   // retry, which can use up the wait on a slow machine.
   await waitFor(() => expect(view.queryByText('Music') === null).toBe(true));
   expect(view.getByText('Free concert')).toBeTruthy();
-  expect(view.queryByRole('button', { name: 'See all music' })).toBeNull();
-  view.unmount();
-  client.clear();
 });
 test('pending preview uses event placeholders that are replaced by loaded cards', async () => {
   let finish!: (result: ReturnType<typeof page>) => void;
@@ -79,18 +61,14 @@ test('pending preview uses event placeholders that are replaced by loaded cards'
         finish = resolve;
       }),
   );
-  const client = new QueryClient({
-    defaultOptions: { queries: { retry: false, gcTime: Infinity } },
-  });
   const view = render(
-    <QueryClientProvider client={client}>
-      <SavedContext.Provider value={savedStore}>
+    <QueryClientProvider client={testClient()}>
+      <SavedContext.Provider value={savedStore()}>
         <DiscoverySection
           scope={scope}
           title="Free Events"
           onOpen={jest.fn()}
           onRestart={jest.fn()}
-          onEmptyRecovery={jest.fn()}
         />
       </SavedContext.Provider>
     </QueryClientProvider>,
@@ -111,6 +89,4 @@ test('pending preview uses event placeholders that are replaced by loaded cards'
     }),
   ).toBeNull();
   expect(view.queryByRole('progressbar')).toBeNull();
-  view.unmount();
-  client.clear();
 });

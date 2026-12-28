@@ -1,25 +1,37 @@
 import { memo, type ComponentProps } from 'react';
-import { ActivityIndicator, StyleSheet, Text, View } from 'react-native';
+import {
+  ActivityIndicator,
+  StyleSheet,
+  Text,
+  View,
+  type ViewStyle,
+} from 'react-native';
 import { Action } from './Action';
 import { screenStyles } from './screen-styles';
 import { useTheme } from './theme';
 export function Notice({
   message,
   label,
+  busy,
   onPress,
+  style,
 }: {
   message: string;
   label?: string;
+  busy?: boolean;
   onPress?: () => void;
+  style?: ViewStyle;
 }) {
   const theme = useTheme();
   return (
     <View
       accessibilityLiveRegion="polite"
-      style={[styles.notice, { backgroundColor: theme.accentSoft }]}
+      style={[styles.notice, { backgroundColor: theme.accentSoft }, style]}
     >
       <Text style={[screenStyles.copy, { color: theme.text }]}>{message}</Text>
-      {label && onPress && <Action secondary label={label} onPress={onPress} />}
+      {label && onPress && (
+        <Action secondary label={label} busy={busy} onPress={onPress} />
+      )}
     </View>
   );
 }
@@ -92,101 +104,97 @@ export function EventCardPlaceholders({ label }: { label: string }) {
     </View>
   );
 }
-interface ListState {
+/** What the notices and the footer show of a paged list of events. */
+interface PagedList {
+  items: unknown[];
   message: string | null;
   // The request is no longer accepted and needs a new browsing context.
   restart: boolean;
   stale: boolean;
-  hasItems: boolean;
+  hasNextPage: boolean;
+  isFetchingNextPage: boolean;
+  isFetchNextPageError: boolean;
+  loadMore: () => void;
+  refetch: () => Promise<unknown>;
 }
 // Recovery messages above a paged event list. Out of view they stay as they
 // were: changing their height would move the rows being read.
 export const EventListNotices = memo(
   function EventListNotices({
+    list,
     offline,
-    stale,
     refreshError,
-    message,
-    restart,
-    hasItems,
     onRefresh,
-    onRetry,
-  }: ListState & {
+  }: {
+    list: PagedList;
     inView: boolean;
     offline: boolean;
     refreshError: string | null;
     onRefresh: () => void;
-    onRetry: () => void;
   }) {
+    const kept = list.items.length ? 'Showing previously loaded events. ' : '';
     return (
       <>
         {offline && (
           <Notice message="You’re offline. Showing events loaded earlier in this session, when available." />
         )}
-        {stale && (
+        {list.stale && (
           <Notice message="Updating results. Showing the previous browsing snapshot until fresh results arrive." />
         )}
         {refreshError && (
           <Notice
-            message={`${hasItems ? 'Showing previously loaded events. ' : ''}${refreshError}`}
+            message={`${kept}${refreshError}`}
             label="Retry refresh"
             onPress={onRefresh}
           />
         )}
-        {/* With nothing to show, the failed refresh is the same news again. */}
-        {message && (hasItems || !refreshError) && (
-          <Notice
-            message={`${hasItems ? 'Showing previously loaded events. ' : ''}${message}`}
-            label={restart ? 'Restart list' : 'Try again'}
-            onPress={restart ? onRefresh : onRetry}
-          />
-        )}
+        {/* The footer reports a failed next page. With nothing to show, the
+            failed refresh is the same news again. */}
+        {list.message &&
+          !list.isFetchNextPageError &&
+          (kept || !refreshError) && (
+            <Notice
+              message={`${kept}${list.message}`}
+              label={list.restart ? 'Restart list' : 'Try again'}
+              onPress={list.restart ? onRefresh : () => void list.refetch()}
+            />
+          )}
       </>
     );
   },
-  (_, next) => !next.inView && next.hasItems,
+  (_, next) => !next.inView && next.list.items.length > 0,
 );
-// Pagination and refresh actions below a paged event list.
 export function EventListFooter({
-  loadingMore,
-  moreError,
-  restart,
-  stale,
-  hasNextPage,
-  hasItems,
-  onLoadMore,
+  list,
   onRefresh,
-}: Omit<ListState, 'message'> & {
-  loadingMore: boolean;
-  moreError: string | null;
-  hasNextPage: boolean;
-  onLoadMore: () => void;
+}: {
+  list: PagedList;
   onRefresh: () => void;
 }) {
   const theme = useTheme();
   return (
     <View style={screenStyles.footer}>
-      {loadingMore ? (
+      {list.isFetchingNextPage ? (
         <Loading label="Loading more events" />
-      ) : moreError ? (
+      ) : list.isFetchNextPageError && list.message ? (
         <Notice
-          message={moreError}
-          label={restart ? 'Restart list' : 'Retry loading more'}
-          onPress={restart ? onRefresh : onLoadMore}
+          message={list.message}
+          label={list.restart ? 'Restart list' : 'Retry loading more'}
+          onPress={list.restart ? onRefresh : list.loadMore}
         />
-      ) : hasNextPage ? (
+      ) : list.hasNextPage ? (
         // Stays while results update, so the end of the list does not move.
         <Action
           label="Load more events"
-          disabled={stale}
-          onPress={onLoadMore}
+          disabled={list.stale}
+          onPress={list.loadMore}
         />
-      ) : hasItems ? (
+      ) : list.items.length > 0 ? (
         <Text style={[screenStyles.copy, { color: theme.muted }]}>
           You’ve explored this selection.
         </Text>
       ) : null}
-      {hasItems && (
+      {list.items.length > 0 && (
         <Action secondary label="Refresh events" onPress={onRefresh} />
       )}
     </View>

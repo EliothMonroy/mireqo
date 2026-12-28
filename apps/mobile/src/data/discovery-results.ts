@@ -1,16 +1,10 @@
 import { useCallback, useState, useSyncExternalStore } from 'react';
-import {
-  searchCriteria,
-  type DiscoveryCategory,
-  type DiscoveryDate,
-  type DiscoveryEventsResponse,
+import type {
+  DiscoveryCategory,
+  DiscoveryContextResponse,
+  DiscoveryDate,
 } from '@mireqo/contracts';
-import {
-  notifyManager,
-  useQuery,
-  useQueryClient,
-  type UseQueryResult,
-} from '@tanstack/react-query';
+import { notifyManager, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   discoveryKey,
   getDiscoveryEvents,
@@ -18,21 +12,18 @@ import {
   type DiscoveryScope,
 } from './discovery-catalog';
 import { discoveryError } from './discovery-session';
-import { CatalogError } from './catalog';
-import { useRetainedData } from './retained-data';
-import { getSearchEvents, sameCriteria } from './search-catalog';
+import { useRetainedData, useRetainedQuery } from './retained-data';
+import { getSearchEvents, searchIdentity } from './search-catalog';
 import { listFilters, listRequest } from '../domain/list-filters';
 export function useDiscoveryPreview(scope: DiscoveryScope) {
   const query = useQuery({
     queryKey: discoveryKey(scope),
-    queryFn: ({ signal }) => getDiscoveryEvents(scope, null, 2, signal),
+    queryFn: ({ signal }) => getDiscoveryEvents(scope, signal),
     staleTime: Infinity,
     refetchOnWindowFocus: false,
-    placeholderData: (previous) =>
-      previous && matchesScope(previous, scope) ? previous : undefined,
   });
-  const data = useRetainedData(query.data, scopeIdentity(scope));
-  return previewState(query, data);
+  const { areaId, date, collection } = scope;
+  return useRetainedQuery(query, JSON.stringify([areaId, date, collection]));
 }
 // The first events of the recommendations list, asked for the same way. The key
 // stays outside 'search', whose entries are paged lists.
@@ -49,48 +40,15 @@ export function useRecommendedPreview({
 }) {
   const { fixed, initial } = listFilters({ date, interests });
   const search = listRequest(fixed, initial);
-  const identity = JSON.stringify([areaId, searchCriteria(search)]);
+  const identity = searchIdentity(areaId, search);
   const query = useQuery({
     queryKey: ['recommended', context, identity],
     queryFn: ({ signal }) =>
       getSearchEvents({ areaId, context, search }, null, 2, signal),
     staleTime: Infinity,
     refetchOnWindowFocus: false,
-    placeholderData: (previous) =>
-      previous &&
-      previous.area.id === areaId &&
-      sameCriteria(previous.query, searchCriteria(search))
-        ? previous
-        : undefined,
   });
-  return previewState(query, useRetainedData(query.data, identity));
-}
-function previewState<T>(query: UseQueryResult<T>, data: T | undefined) {
-  return {
-    ...query,
-    data,
-    message: discoveryError(query.error),
-    stale: query.isPlaceholderData || (!query.data && !!data),
-    restart:
-      query.error instanceof CatalogError &&
-      query.error.code === 'INVALID_REQUEST',
-  };
-}
-function scopeIdentity(scope: DiscoveryScope) {
-  return JSON.stringify([
-    scope.areaId,
-    scope.date,
-    scope.category,
-    scope.collection,
-  ]);
-}
-function matchesScope(page: DiscoveryEventsResponse, scope: DiscoveryScope) {
-  return (
-    page.area.id === scope.areaId &&
-    page.filters.date === scope.date &&
-    page.filters.category === (scope.category ?? null) &&
-    page.filters.collection === (scope.collection ?? null)
-  );
+  return useRetainedQuery(query, identity);
 }
 
 export function useDiscoveryRefresh(areaId: string) {
@@ -107,25 +65,31 @@ export function useDiscoveryRefresh(areaId: string) {
   const lastRenewal = () =>
     client.getQueryState(['discovery-context', areaId])?.dataUpdatedAt ?? 0;
   const renewedAt = useSyncExternalStore(subscribe, lastRenewal);
+  const cached = useSyncExternalStore(subscribe, () =>
+    client.getQueryData<DiscoveryContextResponse>([
+      'discovery-context',
+      areaId,
+    ]),
+  );
   async function refresh() {
     setFailure(null);
     try {
       // Use the shared query so overlapping foreground/manual renewals are
       // deduplicated and cannot install an older response over a newer one.
-      const next = await client.fetchQuery({
+      await client.fetchQuery({
         queryKey: ['discovery-context', areaId],
         queryFn: ({ signal }) => getDiscoveryContext(areaId, signal),
         staleTime: 0,
       });
-      return next;
     } catch (error) {
       setFailure({ message: discoveryError(error), renewedAt: lastRenewal() });
-      return null;
     }
   }
   // A failure is over once any renewal succeeds, such as the one that follows
   // when the connection returns.
   return {
+    // Choosing the area again removes the entry until its new context loads.
+    context: useRetainedData(cached, areaId)?.context,
     error: failure?.renewedAt === renewedAt ? failure.message : null,
     refresh,
   };

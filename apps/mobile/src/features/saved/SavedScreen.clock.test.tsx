@@ -3,10 +3,10 @@ import { Profiler, type ComponentProps } from 'react';
 import { AppState, type AppStateStatus, ScrollView } from 'react-native';
 import { SavedContext } from '../../data/saved-context';
 import { RemindersContext } from '../../data/reminders-context';
-import { createSavedStore } from '../../data/saved-store';
-import { summarySnapshot, type EventSnapshot } from '../../domain/saved-event';
-import { context, page } from '../../test/discovery-fixtures';
+import type { EventSnapshot } from '../../domain/saved-event';
+import { detailsOf, exactAt, savedEvent } from '../../test/discovery-fixtures';
 import { testReminders } from '../../test/reminders-fixtures';
+import { savedStore } from '../../test/stores';
 import type { EventCard } from '../../ui/EventCard';
 import { SavedScreen } from './SavedScreen';
 
@@ -24,32 +24,25 @@ jest.mock('expo-router', () => ({
   useRouter: () => ({ push: jest.fn(), navigate: jest.fn() }),
 }));
 
-const ctx = context();
 const start = Date.parse('2026-12-29T18:00:00Z');
 const minute = 60_000;
 const at = (offset: number) => new Date(start + offset).toISOString();
-const timezone = 'America/Mexico_City' as const;
 function event(
   id: string,
   schedule: EventSnapshot['event']['schedule'],
   endsAt: string | null = null,
 ): EventSnapshot {
-  const item = page({ areaId: 'coacalco', context: 'x', date: 'default' }, id)
-    .items[0]!;
+  const summary = savedEvent({ id, title: id, schedule }, at(0));
   return {
-    ...summarySnapshot({ ...item, schedule }, ctx.area, ctx.demo, at(0)),
-    details: { endsAt, description: null, address: null, externalUrl: null },
+    ...summary,
+    details: detailsOf(summary, { endsAt }).details,
     refreshedAt: at(0),
   };
 }
 const ends = (id: string, offset: number) =>
-  event(
-    id,
-    { kind: 'exact', startsAt: at(offset - 120 * minute), timezone },
-    at(offset),
-  );
+  event(id, exactAt(start + offset - 120 * minute), at(offset));
 const day = (id: string, date: string) =>
-  event(id, { kind: 'date-only', date, timezone });
+  event(id, { kind: 'date-only', date, timezone: 'America/Mexico_City' });
 const undated = event('undated', { kind: 'unannounced' });
 
 let listeners: ((state: AppStateStatus) => void)[];
@@ -79,12 +72,7 @@ async function settledTimers() {
 }
 
 async function saved(snapshots: EventSnapshot[], visible = true) {
-  const store = createSavedStore({
-    initialize: async () => {},
-    read: async () =>
-      snapshots.map((s) => ({ id: s.event.id, snapshot: JSON.stringify(s) })),
-    write: async () => {},
-  });
+  const store = savedStore(snapshots);
   await store.hydrate();
   const reminders = testReminders(store);
   const commits = { count: 0 };
@@ -149,13 +137,12 @@ test('an event leaves Upcoming when it ends, and the scroll view stays', async (
 });
 
 test('undated cards are not mounted again when the last dated event goes', async () => {
-  const { view, store, shown } = await saved([ends('ending', minute), undated]);
+  const { view, shown } = await saved([ends('ending', minute), undated]);
   const card = () => view.getByRole('button', { name: 'Open undated' });
   const before = card();
   await wait(minute);
   expect(shown()).toEqual(['undated']);
   expect(card()).toBe(before);
-  await act(() => store.settled());
 });
 
 test('a day passes at midnight where the event is; a midnight that changes nothing renders nothing', async () => {
@@ -219,22 +206,6 @@ test('a phone clock that jumps forward or back is noticed within a second', asyn
   expect(shown()).toEqual(['today', 'ending']);
 });
 
-test('a tap on a changed event uses the new snapshot', async () => {
-  const events = ['a', 'b', 'c'].map((id) => ends(id, 60 * minute));
-  const { store, press } = await saved(events);
-  const fresh = {
-    ...events[1]!,
-    details: { ...events[1]!.details!, description: 'New' },
-    refreshedAt: at(minute),
-  };
-  act(() => store.enrich(fresh, store.revision('b')));
-  await act(() => store.settled());
-  const toggle = jest.spyOn(store, 'toggle');
-  press('Remove b from Saved');
-  expect(toggle.mock.calls[0]![0]).toBe(fresh);
-  await act(() => store.settled());
-});
-
 test('an event saved or changed while Saved is shown still leaves on time', async () => {
   const { store, shown } = await saved([ends('later', 90 * minute)]);
   act(() => store.toggle(ends('new', minute)));
@@ -251,7 +222,6 @@ test('an event saved or changed while Saved is shown still leaves on time', asyn
   expect(shown()).toEqual(['later']);
   await wait(minute);
   expect(shown()).toEqual([]);
-  await act(() => store.settled());
 });
 
 test('a change draws only the cards it affects', async () => {

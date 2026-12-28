@@ -3,10 +3,14 @@ import {
   type Area,
   type DiscoveryContextResponse,
   type DiscoveryEventsResponse,
+  type EventDetailsResponse,
+  type EventSummary,
   type SearchEventsResponse,
 } from '@mireqo/contracts';
 import type { DiscoveryScope } from '../data/discovery-catalog';
+import type { DiscoverySession } from '../data/discovery-session';
 import type { SearchScope } from '../data/search-catalog';
+import { summarySnapshot, type EventSnapshot } from '../domain/saved-event';
 export const areas: Area[] = ['coacalco', 'tultitlan'].map((id) => ({
   id,
   name: id,
@@ -38,7 +42,7 @@ export function page(
     ...context(scope.areaId, scope.context),
     filters: {
       date: scope.date,
-      category: scope.category ?? null,
+      category: null,
       collection: scope.collection ?? null,
     },
     items: [
@@ -95,3 +99,62 @@ export function pagedSearch(total: number) {
 }
 export const numbered = (count: number) =>
   Array.from({ length: count }, (_, index) => `event-${index + 1}`);
+
+/** An event in Coacalco as it is saved from a list: its details are not known. */
+export const savedEvent = (
+  changes: Partial<EventSummary> = {},
+  capturedAt?: string,
+) =>
+  summarySnapshot(
+    {
+      ...page({ areaId: 'coacalco', context: 'x', date: 'default' }).items[0]!,
+      ...changes,
+    },
+    areas[0]!,
+    context().demo,
+    capturedAt,
+  );
+export const exactAt = (time: number) => ({
+  kind: 'exact' as const,
+  startsAt: new Date(time).toISOString(),
+  timezone: 'America/Mexico_City' as const,
+});
+/** The details answer for an event; without `details`, nothing more is known. */
+export const detailsOf = (
+  { event, area, demo }: EventSnapshot,
+  details: Partial<EventDetailsResponse['details']> = {},
+): EventDetailsResponse => ({
+  event,
+  area,
+  demo,
+  details: {
+    endsAt: null,
+    description: null,
+    address: null,
+    externalUrl: null,
+    ...details,
+  },
+});
+
+export type ReadySession = DiscoverySession & { selectedArea: Area };
+/** What the screens get from the session: an area whose context has loaded. */
+export const discoverySession = (
+  over: Partial<ReadySession> = {},
+): ReadySession => ({
+  areas: [],
+  areasLoading: false,
+  areasError: null,
+  retryAreas: jest.fn(),
+  selectedArea: areas[0]!,
+  hydrating: false,
+  areaProblem: null,
+  selectArea: jest.fn(),
+  date: 'default',
+  setDate: jest.fn(),
+  context: context(),
+  contextError: null,
+  contextLoading: false,
+  refresh: jest.fn(),
+  isOffline: false,
+  ...over,
+});

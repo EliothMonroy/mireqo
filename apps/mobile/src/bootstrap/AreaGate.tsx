@@ -5,8 +5,9 @@ import {
   useDiscoverySession,
   type DiscoverySession,
 } from '../data/discovery-session';
+import { LocationSelector } from '../features/location/LocationSelector';
 import { useTheme } from '../ui/theme';
-import { AreaSelector, AreaSheet } from './AreaSheet';
+import { AreaSheet } from './AreaSheet';
 // Screens behind the gate always have a selected area and can change it.
 export function AreaGate({
   children,
@@ -30,7 +31,9 @@ export function AreaGate({
     );
   const { selectedArea } = data;
   if (!selectedArea)
-    return <AreaSelector data={data} onChosen={() => setChoosingArea(false)} />;
+    return (
+      <LocationSelector data={data} onChosen={() => setChoosingArea(false)} />
+    );
   return (
     <>
       {children({ ...data, selectedArea }, () => setChoosingArea(true))}

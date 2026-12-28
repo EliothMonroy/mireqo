@@ -60,7 +60,12 @@ async function card(
   client.setQueryData(['event-details', id], known.details);
   client.setQueryData(['event-preview', id], known.preview);
   const view = renderHook(
-    () => useEventCard(list.event, list.area, list.demo, list.capturedAt),
+    () =>
+      useEventCard(list.event, {
+        area: list.area,
+        demo: list.demo,
+        context: { ...ctx.context, asOf: list.capturedAt },
+      }),
     {
       wrapper: ({ children }: PropsWithChildren) => (
         <QueryClientProvider client={client}>
@@ -74,7 +79,7 @@ async function card(
   view.result.current.preview();
   const preview = client.getQueryData<EventSnapshot>(['event-preview', id]);
   await act(async () => {
-    view.result.current.onSave!();
+    view.result.current.onSave();
     await store.settled();
   });
   view.unmount();

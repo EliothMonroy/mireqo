@@ -3,17 +3,14 @@ import {
   getDiscoveryEvents,
   discoveryKey,
 } from './discovery-catalog';
+import { getSearchEvents } from './search-catalog';
 import { context, page } from '../test/discovery-fixtures';
-const originalFetch = globalThis.fetch;
 const scope = {
   areaId: 'coacalco',
   context: 'generation',
   date: 'today' as const,
-  category: 'art' as const,
+  collection: 'free' as const,
 };
-afterEach(() => {
-  globalThis.fetch = originalFetch;
-});
 function response(value: unknown) {
   globalThis.fetch = jest.fn(async () => ({
     ok: true,
@@ -31,27 +28,21 @@ test('validates effective context and area instead of accepting malformed respon
   });
   await expect(getDiscoveryContext('coacalco')).rejects.toThrow('context');
 });
-test('passes full filter context and cancellation, rejecting mismatched response identities', async () => {
-  const { signal } = new AbortController();
+test('passes full filter context, rejecting mismatched response identities', async () => {
   response(page(scope));
-  await expect(
-    getDiscoveryEvents(scope, null, 2, signal),
-  ).resolves.toMatchObject({ filters: { category: 'art', date: 'today' } });
-  expect(globalThis.fetch).toHaveBeenCalledWith(
-    expect.stringContaining(
-      'context=generation&date=today&category=art&limit=2',
-    ),
-    { signal: expect.any(AbortSignal) },
+  await expect(getDiscoveryEvents(scope)).resolves.toMatchObject({
+    filters: { collection: 'free', date: 'today' },
+  });
+  expect(jest.mocked(globalThis.fetch).mock.calls[0]![0]).toContain(
+    'context=generation&date=today&collection=free&limit=2',
   );
   for (const override of [
     { context: 'other' },
     { date: 'tomorrow' as const },
-    { category: 'music' as const },
+    { collection: 'music' as const },
   ]) {
     response(page({ ...scope, ...override }));
-    await expect(getDiscoveryEvents(scope, null, 2)).rejects.toThrow(
-      'context mismatch',
-    );
+    await expect(getDiscoveryEvents(scope)).rejects.toThrow('context mismatch');
   }
 });
 test('query identities include every scope', () => {
@@ -60,8 +51,30 @@ test('query identities include every scope', () => {
     { areaId: 'tultitlan' },
     { context: 'next' },
     { date: 'week' as const },
-    { category: 'market' as const },
-    { collection: 'free' as const },
+    { collection: 'weekend' as const },
   ])
     expect(discoveryKey({ ...scope, ...override })).not.toEqual(baseline);
+});
+test.each([
+  [
+    'the context',
+    (signal: AbortSignal) => getDiscoveryContext('coacalco', signal),
+  ],
+  ['a section', (signal: AbortSignal) => getDiscoveryEvents(scope, signal)],
+  [
+    'a search',
+    (signal: AbortSignal) =>
+      getSearchEvents({ ...scope, search: {} }, null, 6, signal),
+  ],
+])('cancelling %s cancels its request', async (_, ask) => {
+  globalThis.fetch = ((_, options) =>
+    new Promise((_resolve, reject) =>
+      options!.signal!.addEventListener('abort', () =>
+        reject(new Error('cancelled')),
+      ),
+    )) as typeof fetch;
+  const controller = new AbortController();
+  const answer = ask(controller.signal);
+  controller.abort();
+  await expect(answer).rejects.toThrow('cancelled');
 });

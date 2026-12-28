@@ -1,14 +1,12 @@
 import { memo, useMemo, useState, useRef } from 'react';
 import { useRouter } from 'expo-router';
-import {
-  ScrollView,
-  View,
-  Text,
-  Pressable,
-  RefreshControl,
-} from 'react-native';
+import { ScrollView, View, Text, RefreshControl } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { useSaved, useEventClock } from '../../data/saved-context';
+import {
+  useSaved,
+  useSavedProblem,
+  useEventClock,
+} from '../../data/saved-context';
 import { refreshSavedEvents } from '../../data/saved-refresh';
 import type { SavedStore } from '../../data/saved-store';
 import { useReminders } from '../../data/reminders-context';
@@ -23,8 +21,10 @@ import { formatSchedule, formatPrice } from '../../domain/event-format';
 import { useTheme } from '../../ui/theme';
 import { EventCard } from '../../ui/EventCard';
 import { Action } from '../../ui/Action';
+import { Chip } from '../../ui/Chip';
 import { EventNotice } from '../../ui/EventStates';
 import { EventCardPlaceholders } from '../../ui/ListStates';
+import { screenStyles } from '../../ui/screen-styles';
 import { usePullRefresh } from '../../ui/usePullRefresh';
 // `visible` is false while another tab is shown.
 export function SavedScreen({
@@ -36,6 +36,7 @@ export function SavedScreen({
 }) {
   const theme = useTheme();
   const saved = useSaved();
+  const savedProblem = useSavedProblem();
   const offline = useIsOffline();
   const [past, setPast] = useState(false);
   const [refreshing, setRefreshing] = useState(false);
@@ -79,22 +80,20 @@ export function SavedScreen({
   const undated = filtered.filter((s) => stateOf(s) === 'undated');
   // Only a successful read can tell that a person never chose.
   const offerReminders =
-    saved.ready &&
     reminders.restored &&
     reminders.choice === null &&
     entries.some(
       (s) => s.event.status === 'scheduled' && stateOf(s) === 'upcoming',
     );
   return (
-    <SafeAreaView style={{ flex: 1, backgroundColor: theme.background }}>
+    <SafeAreaView
+      style={[screenStyles.screen, { backgroundColor: theme.background }]}
+    >
       <ScrollView
-        contentContainerStyle={{
-          padding: 24,
-          gap: 18,
-          maxWidth: 680,
-          width: '100%',
-          alignSelf: 'center',
-        }}
+        contentContainerStyle={[
+          screenStyles.content,
+          { gap: 18, paddingBottom: 24 },
+        ]}
         refreshControl={
           <RefreshControl
             refreshing={pull.refreshing}
@@ -109,40 +108,23 @@ export function SavedScreen({
         >
           Saved
         </Text>
-        <Text style={{ color: theme.muted, fontSize: 14, lineHeight: 21 }}>
+        <Text style={[screenStyles.copy, { color: theme.muted }]}>
           Your personal shortlist, stored on this device.
         </Text>
         <View style={{ flexDirection: 'row', gap: 12 }}>
           {[false, true].map((value) => (
-            <Pressable
+            <Chip
               key={String(value)}
-              accessibilityRole="button"
-              accessibilityState={{ selected: past === value }}
+              label={value ? 'Past' : 'Upcoming'}
+              selected={past === value}
               onPress={() => setPast(value)}
-              style={{
-                minHeight: 48,
-                padding: 16,
-                borderRadius: 16,
-                backgroundColor:
-                  past === value ? theme.accentSoft : theme.surface,
-              }}
-            >
-              <Text style={{ fontSize: 16, color: theme.text }}>
-                {value ? 'Past' : 'Upcoming'}
-              </Text>
-            </Pressable>
+            />
           ))}
         </View>
-        {!saved.ready && !saved.error && (
+        {!saved.ready && !savedProblem && (
           <EventCardPlaceholders label="Loading saved events" />
         )}
-        {saved.error && (
-          <EventNotice
-            message={saved.error}
-            label={saved.ready ? 'Retry saving' : 'Retry loading'}
-            onRetry={() => saved.store.retry()}
-          />
-        )}
+        {savedProblem && <EventNotice {...savedProblem} />}
         {saved.unreadable.length > 0 && (
           <EventNotice
             message={`${saved.unreadable.length} saved event${saved.unreadable.length === 1 ? '' : 's'} could not be read and cannot be shown. Nothing was deleted from this device.`}
@@ -156,7 +138,7 @@ export function SavedScreen({
             message={refreshError}
             label="Retry refresh"
             busy={refreshing}
-            onRetry={() => void refresh()}
+            onPress={() => void refresh()}
           />
         )}
         {offerReminders && (
@@ -194,11 +176,7 @@ export function SavedScreen({
           </View>
         )}
         {answered && reminders.problem && (
-          <EventNotice
-            message={reminders.problem.message}
-            label={reminders.problem.label}
-            onRetry={reminders.problem.onPress}
-          />
+          <EventNotice {...reminders.problem} />
         )}
         {answered &&
           reminders.on &&
@@ -207,7 +185,7 @@ export function SavedScreen({
             <EventNotice
               message="Your phone does not allow notifications from Mireqo, so no reminder will appear."
               label="Open phone settings"
-              onRetry={reminders.openSettings}
+              onPress={reminders.openSettings}
             />
           )}
         {answered && reminders.settingsProblem && (
@@ -216,7 +194,8 @@ export function SavedScreen({
         {answered && reminders.on && reminders.failed && (
           <EventNotice
             message="Reminders could not be scheduled. Mireqo will try again when you next open it."
-            onRetry={reminders.retryScheduling}
+            label="Try again"
+            onPress={reminders.retryScheduling}
           />
         )}
         {saved.ready && entries.length === 0 && (
@@ -227,7 +206,7 @@ export function SavedScreen({
             <Action label="Explore Discover" onPress={onExplore} />
           </>
         )}
-        {saved.ready && entries.length > 0 && filtered.length === 0 && (
+        {entries.length > 0 && filtered.length === 0 && (
           <Text style={{ color: theme.text }}>
             No {past ? 'past' : 'upcoming'} saved events.
           </Text>
@@ -256,7 +235,6 @@ export function SavedScreen({
                       : 'Date passed'
                     : null
                 }
-                ready={saved.ready}
                 offline={offline}
                 store={saved.store}
               />
@@ -280,13 +258,11 @@ export function SavedScreen({
 const SavedRow = memo(function SavedRow({
   snapshot,
   note,
-  ready,
   offline,
   store,
 }: {
   snapshot: EventSnapshot;
   note: string | null;
-  ready: boolean;
   offline: boolean;
   store: SavedStore;
 }) {
@@ -299,7 +275,7 @@ const SavedRow = memo(function SavedRow({
         schedule={formatSchedule(snapshot.event.schedule)}
         price={formatPrice(snapshot.event.price)}
         saved
-        saveReady={ready}
+        saveReady
         offline={offline}
         onSave={() => store.toggle(snapshot)}
         onOpen={() =>

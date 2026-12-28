@@ -3,6 +3,7 @@ import type { DiscoveryCategory } from '@mireqo/contracts';
 import { categories } from '../../domain/discovery-filters';
 import { searchSuggestions } from '../../domain/search-filters';
 import { Chip, chipStyles } from '../../ui/Chip';
+import { Heading } from '../../ui/Headings';
 import { screenStyles } from '../../ui/screen-styles';
 import { useTheme } from '../../ui/theme';
 
@@ -93,12 +94,7 @@ export function SearchStart({
       {recent.length > 0 && (
         <View style={screenStyles.section}>
           <View style={screenStyles.row}>
-            <Text
-              accessibilityRole="header"
-              style={[screenStyles.heading, { color: theme.text }]}
-            >
-              Recent
-            </Text>
+            <Heading title="Recent" />
             <Pressable
               accessibilityRole="button"
               accessibilityLabel="Clear all recent searches"
@@ -130,7 +126,7 @@ export function SearchStart({
                   accessibilityRole="button"
                   accessibilityLabel={`Remove ${value} from recent searches`}
                   onPress={() => onRemove(value)}
-                  style={styles.icon}
+                  style={screenStyles.touchTarget}
                 >
                   <Text
                     maxFontSizeMultiplier={1.6}
@@ -145,12 +141,7 @@ export function SearchStart({
         </View>
       )}
       <View style={screenStyles.section}>
-        <Text
-          accessibilityRole="header"
-          style={[screenStyles.heading, { color: theme.text }]}
-        >
-          Browse by category
-        </Text>
+        <Heading title="Browse by category" />
         <View style={chipStyles.row}>
           {categories.map((category) => (
             <Chip
@@ -188,12 +179,6 @@ const styles = StyleSheet.create({
     flex: 1,
     minHeight: 48,
     paddingVertical: 12,
-    justifyContent: 'center',
-  },
-  icon: {
-    minWidth: 48,
-    minHeight: 48,
-    alignItems: 'center',
     justifyContent: 'center',
   },
 });

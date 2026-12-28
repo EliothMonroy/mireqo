@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useState } from 'react';
 import { FlatList, RefreshControl, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import type { DiscoveryScope } from '../../domain/discovery-filters';
@@ -39,61 +39,35 @@ import { useHeaderInView } from '../../ui/useHeaderInView';
 import { usePullRefresh } from '../../ui/usePullRefresh';
 import { Card } from './DiscoveryParts';
 export function EventListScreen({
-  initialScope,
+  initialScope: scope,
   onBack,
 }: {
   initialScope: DiscoveryScope;
   onBack: () => void;
 }) {
   const session = useDiscoverySession();
-  const [scope, setScope] = useState(initialScope);
   const renewal = useDiscoveryRefresh(scope.areaId);
-  const refreshError = renewal.error;
   // Filters belong to this list: they last until it is left.
-  const [list] = useState(() => listFilters(initialScope));
+  const list = listFilters(scope);
   const [chosen, setFilters] = useState(list.initial);
   const sheet = useFilterSheet();
-  // The day of this list's context. It changes only together with it, so the
-  // list keeps its day while the session is on another area.
-  const [day, setDay] = useState(
-    session.context?.area.id === initialScope.areaId
-      ? session.context.context.localDate
-      : undefined,
-  );
+  // The day comes with the context of the list's own area, so it stays while the
+  // session is on another area.
+  const day = renewal.context?.localDate;
   const filters = filtersInEffect(chosen, day);
   const result = useSearchList(
     scope.areaId,
-    scope.context,
+    renewal.context?.token ?? scope.context,
     listRequest(list.fixed, filters),
     true,
   );
-  const previousSessionToken = useRef(session.context?.context.token);
-  useEffect(() => {
-    const token = session.context?.context.token;
-    if (
-      token &&
-      token !== previousSessionToken.current &&
-      session.context?.area.id === initialScope.areaId
-    ) {
-      setScope((current) => ({ ...current, context: token }));
-      setDay(session.context.context.localDate);
-    }
-    previousSessionToken.current = token;
-  }, [session.context, initialScope.areaId]);
   const theme = useTheme();
   const offline = useIsOffline();
   const first = result.first;
   // The browsing date stays known while a changed filter loads.
   const today = day ?? first?.context.localDate;
   const filtered = countFilters(filters) > 0;
-  async function refresh() {
-    const next = await renewal.refresh();
-    if (next) {
-      setScope((current) => ({ ...current, context: next.context.token }));
-      setDay(next.context.localDate);
-    }
-  }
-  const pull = usePullRefresh(refresh);
+  const pull = usePullRefresh(renewal.refresh);
   const headerView = useHeaderInView();
   const savedProblem = useSavedProblem();
   return (
@@ -110,21 +84,10 @@ export function EventListScreen({
         keyExtractor={(event) => event.id}
         contentContainerStyle={styles.content}
         renderItem={({ item }) => (
-          <Card
-            event={item}
-            area={first?.area}
-            demo={first?.demo}
-            asOf={first?.context.asOf}
-          />
+          // Rows come with their first page.
+          <Card event={item} source={first!} />
         )}
-        refreshControl={
-          <RefreshControl
-            refreshing={pull.refreshing}
-            onRefresh={pull.onRefresh}
-            tintColor={theme.accent}
-            colors={[theme.accent]}
-          />
-        }
+        refreshControl={<RefreshControl {...pull} />}
         ListHeaderComponentStyle={styles.listHeader}
         ListHeaderComponent={
           <View style={styles.gap} onLayout={headerView.onLayout}>
@@ -177,18 +140,10 @@ export function EventListScreen({
             )}
             <EventListNotices
               inView={headerView.inView}
+              list={result}
               offline={offline}
-              stale={result.stale}
-              refreshError={refreshError}
-              message={result.isFetchNextPageError ? null : result.message}
-              restart={result.restart}
-              hasItems={result.items.length > 0}
-              onRefresh={() => {
-                void refresh();
-              }}
-              onRetry={() => {
-                void result.refetch();
-              }}
+              refreshError={renewal.error}
+              onRefresh={renewal.refresh}
             />
           </View>
         }
@@ -217,18 +172,7 @@ export function EventListScreen({
           ) : null
         }
         ListFooterComponent={
-          <EventListFooter
-            loadingMore={result.isFetchingNextPage}
-            moreError={result.isFetchNextPageError ? result.message : null}
-            restart={result.restart}
-            stale={result.stale}
-            hasNextPage={result.hasNextPage}
-            hasItems={result.items.length > 0}
-            onLoadMore={result.loadMore}
-            onRefresh={() => {
-              void refresh();
-            }}
-          />
+          <EventListFooter list={result} onRefresh={renewal.refresh} />
         }
       />
       {savedProblem && <BottomNotice {...savedProblem} />}

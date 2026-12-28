@@ -1,213 +1,46 @@
-import { act, fireEvent, render, waitFor } from '@testing-library/react-native';
+import { act, fireEvent, render } from '@testing-library/react-native';
 import { RefreshControl } from 'react-native';
 import { SavedScreen } from './SavedScreen';
 import { SavedContext } from '../../data/saved-context';
 import { RemindersContext } from '../../data/reminders-context';
-import {
-  emptyKeyValues,
-  fakeScheduler,
-  testReminders,
-  tick,
-} from '../../test/reminders-fixtures';
+import { fakeScheduler, tick } from '../../test/reminders-fixtures';
+import { memory, savedStore } from '../../test/stores';
 import { createReminders } from '../../data/reminders';
-import { createSavedStore } from '../../data/saved-store';
-import { summarySnapshot } from '../../domain/saved-event';
-import { context, page } from '../../test/discovery-fixtures';
+import { createSavedStore, type SavedStorage } from '../../data/saved-store';
+import type { EventSnapshot } from '../../domain/saved-event';
+import { detailsOf, savedEvent } from '../../test/discovery-fixtures';
 import { CatalogError } from '../../data/catalog';
 import { getEventDetails } from '../../data/event-details';
 jest.mock('expo-router', () => ({
   useRouter: () => ({ push: jest.fn(), navigate: jest.fn() }),
 }));
-jest.mock('../../data/event-details', () => ({
-  ...jest.requireActual('../../data/event-details'),
-  ...jest
-    .requireActual<typeof import('../../test/event-details-fixtures')>(
-      '../../test/event-details-fixtures',
-    )
-    .fakeEventDetails(),
-}));
-const ctx = context();
-const base = summarySnapshot(
-  page({ areaId: 'coacalco', context: 'x', date: 'default' }, 'Undated')
-    .items[0]!,
-  ctx.area,
-  ctx.demo,
-);
-const old = {
-  ...base,
-  event: {
-    ...base.event,
-    id: 'old',
-    title: 'Older event',
-    schedule: {
-      kind: 'date-only' as const,
-      date: '2020-01-01',
-      timezone: 'America/Mexico_City' as const,
-    },
-  },
-};
-const recent = {
-  ...old,
-  event: {
-    ...old.event,
-    id: 'recent',
-    title: 'Recent past event',
-    schedule: { ...old.event.schedule, date: '2020-02-01' },
-  },
-};
-test('cold hydrated Saved groups undated Upcoming and recent-first Past without area/API dependency', async () => {
-  const store = createSavedStore({
-    initialize: async () => {},
-    read: async () =>
-      [base, old, recent].map((s) => ({
-        id: s.event.id,
-        snapshot: JSON.stringify(s),
-      })),
-    write: async () => {},
+jest.mock('../../data/event-details');
+const dated = (id: string, title: string, date: string) =>
+  savedEvent({
+    id,
+    title,
+    schedule: { kind: 'date-only', date, timezone: 'America/Mexico_City' },
   });
-  await store.hydrate();
-  const view = render(
-    <SavedContext.Provider value={store}>
-      <RemindersContext.Provider value={testReminders(store)}>
-        <SavedScreen onExplore={jest.fn()} />
-      </RemindersContext.Provider>
-    </SavedContext.Provider>,
-  );
-  expect(
-    view.getByRole('header', { name: 'Date to be announced' }),
-  ).toBeTruthy();
-  expect(view.getByText('Undated')).toBeTruthy();
-  expect(view.queryByText('Older event')).toBeNull();
-  expect(getEventDetails).not.toHaveBeenCalled();
-  fireEvent.press(view.getByRole('button', { name: 'Past' }));
-  expect(view.queryByText('Undated')).toBeNull();
-  const cards = view.getAllByRole('button', { name: /^Open / });
-  expect(cards.map((c) => c.props.accessibilityLabel)).toEqual([
-    'Open Recent past event',
-    'Open Older event',
-  ]);
-  fireEvent.press(
-    view.getByRole('button', { name: 'Remove Recent past event from Saved' }),
-  );
-  expect(view.queryByText('Recent past event')).toBeNull();
-  await act(() => store.settled());
-  view.unmount();
-});
-test('refresh in flight cannot restore an event removed from Saved', async () => {
-  const store = createSavedStore({
-    initialize: async () => {},
-    read: async () => [{ id: base.event.id, snapshot: JSON.stringify(base) }],
-    write: async () => {},
-  });
-  await store.hydrate();
-  let resolve!: (value: Awaited<ReturnType<typeof getEventDetails>>) => void;
-  jest.mocked(getEventDetails).mockImplementation(
-    () =>
-      new Promise((done) => {
-        resolve = done;
-      }),
-  );
-  const view = render(
-    <SavedContext.Provider value={store}>
-      <RemindersContext.Provider value={testReminders(store)}>
-        <SavedScreen onExplore={jest.fn()} />
-      </RemindersContext.Provider>
-    </SavedContext.Provider>,
-  );
-  fireEvent.press(view.getByRole('button', { name: 'Refresh saved details' }));
-  await waitFor(() => expect(getEventDetails).toHaveBeenCalled());
-  fireEvent.press(
-    view.getByRole('button', { name: 'Remove Undated from Saved' }),
-  );
-  await act(async () =>
-    resolve({
-      event: base.event,
-      area: base.area,
-      demo: base.demo,
-      details: {
-        endsAt: null,
-        description: 'Fresh',
-        address: null,
-        externalUrl: null,
-      },
-    }),
-  );
-  expect(
-    view.getByText(
-      'Keep something to look forward to. Save events as you explore.',
-    ),
-  ).toBeTruthy();
-  expect(store.getSnapshot().entries[base.event.id]).toBeUndefined();
-  view.unmount();
-});
-test('a refresh that is never answered ends with the failure message', async () => {
-  jest.useFakeTimers({ doNotFake: ['setImmediate'] });
-  try {
-    jest.mocked(getEventDetails).mockImplementation(
-      (_, signal) =>
-        new Promise((_resolve, reject) => {
-          signal!.addEventListener('abort', () => reject(new Error('aborted')));
-        }),
-    );
-    const { view } = await card({
-      events: Array.from({ length: 12 }, (_, index) => ({
-        ...upcoming,
-        event: { ...upcoming.event, id: `next-${index}` },
-      })),
-    });
-    await press(view, 'Refresh saved details');
-    // The batch, then ten of its events.
-    for (let limit = 0; limit < 2; limit++) {
-      expect(view.queryByText(/could not be refreshed/)).toBeNull();
-      await act(async () => {
-        jest.advanceTimersByTime(15_000);
-        for (let i = 0; i < 20; i++) await tick();
-      });
-    }
-    expect(
-      view.getByText(
-        '12 saved events could not be refreshed. Your saved snapshots were kept.',
-      ),
-    ).toBeTruthy();
-    view.unmount();
-  } finally {
-    jest.useRealTimers();
-  }
-});
+const undated = savedEvent({ id: 'undated', title: 'Undated' });
+const old = dated('old', 'Older event', '2020-01-01');
+const recent = dated('recent', 'Recent past event', '2020-02-01');
+const upcoming = dated('next', 'Next event', '2999-01-01');
 
 const question = 'Want a reminder before your saved events?';
-const upcoming = {
-  ...old,
-  event: {
-    ...old.event,
-    id: 'next',
-    title: 'Next event',
-    status: 'scheduled' as const,
-    schedule: { ...old.event.schedule, date: '2999-01-01' },
-  },
-};
+const storeReading = (read: SavedStorage['read']) =>
+  createSavedStore({ initialize: async () => {}, read, write: async () => {} });
 async function card({
-  events = [upcoming],
+  events = [upcoming] as EventSnapshot[],
   read = async (): Promise<string | null> => null,
-  rows = async () =>
-    events.map((s) => ({ id: s.event.id, snapshot: JSON.stringify(s) })),
+  saved = savedStore(events),
   onExplore = jest.fn(),
   phone = fakeScheduler('askable'),
   loaded = true,
 } = {}) {
-  const saved = createSavedStore({
-    initialize: async () => {},
-    read: rows,
-    write: async () => {},
-  });
-  const keyValues = {
-    ...emptyKeyValues(),
-    read,
-    write: jest.fn(async () => {}),
-  };
+  const keyValues = { ...memory(), read };
   const reminders = createReminders(keyValues, saved, phone.scheduler);
   const loading = Promise.all([saved.hydrate(), reminders.hydrate()]);
-  if (loaded) await loading;
+  await (loaded ? loading : tick());
   const view = render(
     <SavedContext.Provider value={saved}>
       <RemindersContext.Provider value={reminders}>
@@ -215,7 +48,7 @@ async function card({
       </RemindersContext.Provider>
     </SavedContext.Provider>,
   );
-  return { view, keyValues, reminders, ...phone };
+  return { view, keyValues, ...phone };
 }
 const press = (view: ReturnType<typeof render>, name: string) =>
   act(async () => {
@@ -223,6 +56,44 @@ const press = (view: ReturnType<typeof render>, name: string) =>
     await tick();
   });
 
+beforeEach(() => jest.mocked(getEventDetails).mockReset());
+
+test('Saved groups undated Upcoming and recent-first Past without asking for details', async () => {
+  const { view } = await card({ events: [undated, old, recent] });
+  expect(
+    view.getByRole('header', { name: 'Date to be announced' }),
+  ).toBeTruthy();
+  expect(view.getByText('Undated')).toBeTruthy();
+  expect(view.queryByText('Older event')).toBeNull();
+  expect(getEventDetails).not.toHaveBeenCalled();
+  await press(view, 'Past');
+  expect(view.queryByText('Undated')).toBeNull();
+  const cards = view.getAllByRole('button', { name: /^Open / });
+  expect(cards.map((c) => c.props.accessibilityLabel)).toEqual([
+    'Open Recent past event',
+    'Open Older event',
+  ]);
+  await press(view, 'Remove Recent past event from Saved');
+  expect(view.queryByText('Recent past event')).toBeNull();
+});
+test('a refresh says how many events it missed, until a later one gets them', async () => {
+  jest
+    .mocked(getEventDetails)
+    .mockRejectedValueOnce(new CatalogError('NOT_FOUND', 'x'))
+    .mockRejectedValueOnce(new CatalogError('UNAVAILABLE', 'x'));
+  const { view } = await card({ events: [upcoming, old] });
+  await press(view, 'Refresh saved details');
+  expect(
+    view.getByText(
+      '2 saved events could not be refreshed. Current details are unavailable for some events. Your saved snapshots were kept.',
+    ),
+  ).toBeTruthy();
+  jest
+    .mocked(getEventDetails)
+    .mockImplementation(async (id) => detailsOf(id === 'old' ? old : upcoming));
+  await press(view, 'Retry refresh');
+  expect(view.queryByText(/could not be refreshed/)).toBeNull();
+});
 test.each([
   ['Turn on', '["1-day"]', 1],
   ['Not now', '["off"]', 0],
@@ -235,7 +106,6 @@ test.each([
   expect(keyValues.write).toHaveBeenLastCalledWith('reminders', value);
   expect(scheduler.requestPermission).toHaveBeenCalledTimes(asks);
   expect(view.queryByText(/does not allow notifications/)).toBeNull();
-  view.unmount();
 });
 test('a refusal of the card is explained where it was tapped', async () => {
   const phone = fakeScheduler('askable');
@@ -245,7 +115,6 @@ test('a refusal of the card is explained where it was tapped', async () => {
   expect(view.getByText(/does not allow notifications/)).toBeTruthy();
   await press(view, 'Open phone settings');
   expect(phone.scheduler.openSettings).toHaveBeenCalled();
-  view.unmount();
 });
 test.each([
   ['an answered person', { read: async () => '["off"]' }],
@@ -254,14 +123,10 @@ test.each([
     { read: () => Promise.reject(new Error('unavailable')) },
   ],
   ['no saved events', { events: [] }],
-  [
-    'only past and undated events',
-    { events: [old, base] as (typeof upcoming)[] },
-  ],
+  ['only past and undated events', { events: [old, undated] }],
 ])('there is no card for %s', async (_, options) => {
   const { view } = await card(options);
   expect(view.queryByText(question)).toBeNull();
-  view.unmount();
 });
 
 const spinner = (view: ReturnType<typeof render>) =>
@@ -269,13 +134,15 @@ const spinner = (view: ReturnType<typeof render>) =>
 const running = { busy: true, disabled: true };
 test('a tapped refresh is announced on its button, and a pull joins it', async () => {
   let fail!: () => void;
-  jest.mocked(getEventDetails).mockClear();
-  jest.mocked(getEventDetails).mockImplementation(
-    () =>
-      new Promise((_, reject) => {
-        fail = () => reject(new CatalogError('UNAVAILABLE', 'x'));
-      }),
-  );
+  jest
+    .mocked(getEventDetails)
+    .mockReset()
+    .mockImplementation(
+      () =>
+        new Promise((_, reject) => {
+          fail = () => reject(new CatalogError('UNAVAILABLE', 'x'));
+        }),
+    );
   const { view } = await card();
   const button = (name: string) => view.getAllByRole('button', { name });
   const state = () =>
@@ -303,24 +170,22 @@ test('a tapped refresh is announced on its button, and a pull joins it', async (
     fail();
     await tick();
   });
-  view.unmount();
 });
 test('loading saved events is announced as that', async () => {
   const { view } = await card({
     loaded: false,
-    rows: () => new Promise<never>(() => {}),
+    saved: storeReading(() => new Promise(() => {})),
   });
   expect(
     view.getByRole('progressbar', { name: 'Loading saved events' }),
   ).toBeTruthy();
-  view.unmount();
 });
 test('one unreadable saved event does not hide the others', async () => {
   const { view } = await card({
-    rows: async () => [
+    saved: storeReading(async () => [
       { id: 'next', snapshot: JSON.stringify(upcoming) },
       { id: 'broken', snapshot: '{"event":' },
-    ],
+    ]),
   });
   expect(view.getByText('Next event')).toBeTruthy();
   expect(
@@ -328,7 +193,6 @@ test('one unreadable saved event does not hide the others', async () => {
       '1 saved event could not be read and cannot be shown. Nothing was deleted from this device.',
     ),
   ).toBeTruthy();
-  view.unmount();
 });
 test('phone settings that do not open are reported', async () => {
   const phone = fakeScheduler('askable');
@@ -338,12 +202,15 @@ test('phone settings that do not open are reported', async () => {
   await press(view, 'Turn on');
   await press(view, 'Open phone settings');
   expect(view.getByText(/settings could not be opened/i)).toBeTruthy();
-  view.unmount();
 });
-test('an empty Saved leads to Discover', async () => {
+test('an empty Saved says what it is for and leads to Discover', async () => {
   const onExplore = jest.fn();
   const { view } = await card({ events: [], onExplore });
+  expect(
+    view.getByText(
+      'Keep something to look forward to. Save events as you explore.',
+    ),
+  ).toBeTruthy();
   await press(view, 'Explore Discover');
   expect(onExplore).toHaveBeenCalledTimes(1);
-  view.unmount();
 });

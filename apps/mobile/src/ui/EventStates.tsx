@@ -1,36 +1,10 @@
-import { Text, View } from 'react-native';
-import { Action } from './Action';
+import type { ComponentProps } from 'react';
+import { View } from 'react-native';
+import { Notice } from './ListStates';
 import { useTheme } from './theme';
-export function EventNotice({
-  message,
-  onRetry,
-  label = 'Try again',
-  busy,
-}: {
-  message: string;
-  onRetry?: () => void;
-  label?: string;
-  busy?: boolean;
-}) {
-  const theme = useTheme();
-  return (
-    <View
-      accessibilityLiveRegion="polite"
-      style={{
-        padding: 16,
-        gap: 12,
-        borderRadius: 16,
-        backgroundColor: theme.accentSoft,
-      }}
-    >
-      <Text style={{ color: theme.text, fontSize: 14, lineHeight: 21 }}>
-        {message}
-      </Text>
-      {onRetry && (
-        <Action secondary label={label} busy={busy} onPress={onRetry} />
-      )}
-    </View>
-  );
+/** For a screen that already leaves a gap between its parts. */
+export function EventNotice(props: ComponentProps<typeof Notice>) {
+  return <Notice {...props} style={{ marginVertical: 0 }} />;
 }
 export function DetailPlaceholder() {
   const theme = useTheme();

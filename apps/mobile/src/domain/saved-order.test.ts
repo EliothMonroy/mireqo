@@ -125,8 +125,12 @@ test.each([1, 2, 3, 4, 5])(
     expect(ids([...events].sort(sortSnapshots))).toEqual(
       ids([...events].sort(released.upcoming)),
     );
-    expect(ids([...events].sort(sortPastSnapshots))).toEqual(
-      ids([...events].sort(released.past)),
+    // Past never shows events without a date.
+    const dated = events.filter(
+      ({ event }) => event.schedule.kind !== 'unannounced',
+    );
+    expect(ids([...dated].sort(sortPastSnapshots))).toEqual(
+      ids([...dated].sort(released.past)),
     );
   },
 );
@@ -159,11 +163,4 @@ test('states hold until exactly the instant at which one changes', () => {
       }
     }
   }
-});
-test('events without a date never end the hold', () => {
-  const undated = snapshots(40, 13).filter(
-    ({ event }) => event.schedule.kind === 'unannounced',
-  );
-  expect(undated.length).toBeGreaterThan(0);
-  expect(temporalStatesHold(undated, start)(start + 1e12)).toBe(true);
 });

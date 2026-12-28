@@ -1,8 +1,7 @@
 import { createReminders } from './reminders';
 import { createSavedStore } from './saved-store';
 import { planReminders, type ReminderChoice } from '../domain/reminders';
-import { summarySnapshot, type EventSnapshot } from '../domain/saved-event';
-import { context, page } from '../test/discovery-fixtures';
+import { exactAt, savedEvent } from '../test/discovery-fixtures';
 import { fakeScheduler, tick } from '../test/reminders-fixtures';
 
 // Random orders of launches, failed readings of the saved events, choices and
@@ -14,28 +13,9 @@ function random(seed: number) {
     return (state >>> 8) % below;
   };
 }
-const ctx = context();
-const base = summarySnapshot(
-  page({ areaId: 'coacalco', context: 'x', date: 'default' }).items[0]!,
-  ctx.area,
-  ctx.demo,
-);
 const now = Date.parse('2026-03-01T12:00:00Z');
-const event = (id: string, days: number): EventSnapshot => ({
-  ...base,
-  event: {
-    ...base.event,
-    id,
-    title: id,
-    schedule: {
-      kind: 'exact',
-      startsAt: new Date(now + days * 86_400_000)
-        .toISOString()
-        .replace('.000', ''),
-      timezone: 'America/Mexico_City',
-    },
-  },
-});
+const event = (id: string, days: number) =>
+  savedEvent({ id, title: id, schedule: exactAt(now + days * 86_400_000) });
 const ids = ['a', 'b', 'c'];
 const choices: ReminderChoice[] = ['off', '1-day', 'on-day', '2-hours'];
 

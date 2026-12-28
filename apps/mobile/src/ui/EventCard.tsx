@@ -14,8 +14,8 @@ export function EventCard({
   price,
   onOpen,
   onSave,
-  saved = false,
-  saveReady = true,
+  saved,
+  saveReady,
   saveFailed = false,
   offline = false,
 }: {
@@ -23,9 +23,9 @@ export function EventCard({
   schedule: string;
   price: string | null;
   onOpen?: () => void;
-  onSave?: () => void;
-  saved?: boolean;
-  saveReady?: boolean;
+  onSave: () => void;
+  saved: boolean;
+  saveReady: boolean;
   // Saved events could not be loaded, and nothing is loading them now.
   saveFailed?: boolean;
   offline?: boolean;
@@ -40,9 +40,9 @@ export function EventCard({
   // A new address, or a connection that came or went, is worth another try.
   const attempt = `${JSON.stringify(event.image)} ${offline}`;
   const [failed, setFailed] = useState<string | null>(null);
-  const location = [event.venue, event.neighborhood]
-    .filter(Boolean)
-    .join(' · ');
+  const location =
+    [event.venue, event.neighborhood].filter(Boolean).join(' · ') ||
+    'Venue to be announced';
   return (
     <View
       style={[
@@ -55,7 +55,7 @@ export function EventCard({
         label={`Open ${event.title}`}
         hint={[
           schedule,
-          location || 'Venue to be announced',
+          location,
           price || 'Price to be announced',
           event.status !== 'scheduled' ? event.status : null,
         ]
@@ -100,15 +100,9 @@ export function EventCard({
           >
             {event.title}
           </Text>
-          {location ? (
-            <Text style={[styles.location, { color: theme.muted }]}>
-              {location}
-            </Text>
-          ) : (
-            <Text style={[styles.location, { color: theme.muted }]}>
-              Venue to be announced
-            </Text>
-          )}
+          <Text style={[styles.location, { color: theme.muted }]}>
+            {location}
+          </Text>
           {(price || event.status !== 'scheduled') && (
             <View style={styles.bottom}>
               {price && (
@@ -125,34 +119,30 @@ export function EventCard({
           )}
         </View>
       </Content>
-      {onSave && (
-        <Pressable
-          accessibilityRole="button"
-          accessibilityLabel={`${saved ? 'Remove' : 'Save'} ${event.title}${saved ? ' from Saved' : ''}`}
-          accessibilityState={{ selected: saved, disabled: !saveReady }}
-          disabled={!saveReady}
-          onPress={onSave}
-          style={{
-            minHeight: 48,
-            padding: 16,
-            borderTopWidth: 1,
-            borderColor: theme.border,
-            justifyContent: 'center',
-          }}
-        >
-          <Text
-            style={{ color: theme.accent, fontSize: 16, fontWeight: '600' }}
-          >
-            {!saveReady
-              ? saveFailed
-                ? 'Saving is not available'
-                : 'Loading saved state…'
-              : saved
-                ? '♥ Saved · Remove'
-                : '♡ Save event'}
-          </Text>
-        </Pressable>
-      )}
+      <Pressable
+        accessibilityRole="button"
+        accessibilityLabel={`${saved ? 'Remove' : 'Save'} ${event.title}${saved ? ' from Saved' : ''}`}
+        accessibilityState={{ selected: saved, disabled: !saveReady }}
+        disabled={!saveReady}
+        onPress={onSave}
+        style={{
+          minHeight: 48,
+          padding: 16,
+          borderTopWidth: 1,
+          borderColor: theme.border,
+          justifyContent: 'center',
+        }}
+      >
+        <Text style={{ color: theme.accent, fontSize: 16, fontWeight: '600' }}>
+          {!saveReady
+            ? saveFailed
+              ? 'Saving is not available'
+              : 'Loading saved state…'
+            : saved
+              ? '♥ Saved · Remove'
+              : '♡ Save event'}
+        </Text>
+      </Pressable>
     </View>
   );
 }

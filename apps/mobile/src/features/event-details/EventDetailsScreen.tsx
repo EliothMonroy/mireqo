@@ -4,7 +4,11 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { useQueryClient } from '@tanstack/react-query';
 import { CatalogError } from '../../data/catalog';
 import { useEventDetails, detailsError } from '../../data/event-details';
-import { useSaved, useEventClock } from '../../data/saved-context';
+import {
+  useSaved,
+  useSavedProblem,
+  useEventClock,
+} from '../../data/saved-context';
 import { useIsOffline } from '../../data/discovery-session';
 import {
   locationUrl,
@@ -26,6 +30,7 @@ import { EventCard } from '../../ui/EventCard';
 import { Action } from '../../ui/Action';
 import { EventNotice, DetailPlaceholder } from '../../ui/EventStates';
 import { Loading } from '../../ui/ListStates';
+import { screenStyles } from '../../ui/screen-styles';
 import { usePullRefresh } from '../../ui/usePullRefresh';
 import { useTheme } from '../../ui/theme';
 export function EventDetailsScreen({
@@ -37,6 +42,7 @@ export function EventDetailsScreen({
 }) {
   const theme = useTheme();
   const saved = useSaved();
+  const savedProblem = useSavedProblem();
   const query = useEventDetails(id);
   const client = useQueryClient();
   const offline = useIsOffline();
@@ -46,7 +52,7 @@ export function EventDetailsScreen({
   // What is shown stays when its source is gone: the event was removed from
   // Saved, or its preview has expired.
   const [shown, setShown] = useState<EventSnapshot>();
-  const snapshot = newestEventSnapshot(id, [
+  const snapshot = newestEventSnapshot([
     query.data,
     saved.entries[id],
     client.getQueryData<EventSnapshot>(['event-preview', id]),
@@ -73,15 +79,14 @@ export function EventDetailsScreen({
   const external = safeHttps(snapshot?.details?.externalUrl);
   const location = snapshot ? locationUrl(snapshot) : null;
   return (
-    <SafeAreaView style={{ flex: 1, backgroundColor: theme.background }}>
+    <SafeAreaView
+      style={[screenStyles.screen, { backgroundColor: theme.background }]}
+    >
       <ScrollView
-        contentContainerStyle={{
-          padding: 24,
-          gap: 18,
-          maxWidth: 680,
-          width: '100%',
-          alignSelf: 'center',
-        }}
+        contentContainerStyle={[
+          screenStyles.content,
+          { gap: 18, paddingBottom: 24 },
+        ]}
         refreshControl={
           <RefreshControl
             refreshing={pull.refreshing}
@@ -116,17 +121,12 @@ export function EventDetailsScreen({
                   ? 'This event is no longer available in the catalog. Return to Discover to choose another event.'
                   : 'This event could not be loaded. The catalog may be offline. Try again.'
             }
+            label="Try again"
             busy={query.isFetching}
-            onRetry={() => void query.refetch()}
+            onPress={() => void query.refetch()}
           />
         )}
-        {saved.error && (
-          <EventNotice
-            message={saved.error}
-            onRetry={() => saved.store.retry()}
-            label={saved.ready ? 'Retry saving' : 'Retry loading'}
-          />
-        )}
+        {savedProblem && <EventNotice {...savedProblem} />}
         {snapshot && (
           <>
             <EventCard
@@ -141,7 +141,7 @@ export function EventDetailsScreen({
               offline={offline}
               onSave={() => saved.store.toggle(snapshot)}
             />
-            <Text style={{ color: theme.muted, fontSize: 14, lineHeight: 21 }}>
+            <Text style={[screenStyles.copy, { color: theme.muted }]}>
               Demo event · {snapshot.area.name}. Imagined, not a real listing.
             </Text>
             {loadingDetails ? (
@@ -261,7 +261,7 @@ export function EventDetailsScreen({
             {!snapshot.details && !loadingDetails && (
               <EventNotice
                 message="Full description, end time and address have not been downloaded. Refresh when connected."
-                onRetry={() => void query.refetch()}
+                onPress={() => void query.refetch()}
                 label="Refresh details"
                 busy={query.isFetching}
               />

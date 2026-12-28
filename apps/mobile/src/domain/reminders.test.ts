@@ -6,7 +6,6 @@ import type { EventSummary } from '@mireqo/contracts';
 import {
   planReminders,
   reminderAt,
-  reminderLimit,
   startingSoon,
   type ReminderTime,
   type ScheduledReminder,
@@ -95,6 +94,8 @@ test.each([
   ['1-day', exact('2026-01-03T06:30:00Z'), '2026-01-02T06:30:00.000Z'],
   ['2-hours', exact('2026-01-03T06:30:00Z'), '2026-01-03T04:30:00.000Z'],
   ['1-day', dateOnly('2026-01-01'), '2025-12-31T15:00:00.000Z'],
+  // The day before the first of March in a leap year.
+  ['1-day', dateOnly('2028-03-01'), '2028-02-29T15:00:00.000Z'],
   ['on-day', dateOnly('2026-01-01'), '2026-01-01T15:00:00.000Z'],
   ['2-hours', dateOnly('2026-01-01'), '2026-01-01T15:00:00.000Z'],
 ] as const)('%s for %j is %s', (time, schedule, expected) => {
@@ -192,7 +193,7 @@ test('the 50 soonest are scheduled', () => {
     }),
   );
   const { schedule } = plan(events);
-  expect(schedule).toHaveLength(reminderLimit);
+  expect(schedule).toHaveLength(50);
   expect(schedule[0]!.id).toBe('mireqo.reminder:event-59');
   expect(schedule.at(-1)!.id).toBe('mireqo.reminder:event-10');
 });

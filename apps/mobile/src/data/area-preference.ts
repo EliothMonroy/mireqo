@@ -1,87 +1,33 @@
-export interface AreaPreferenceStorage {
-  initialize(): Promise<void>;
-  read(): Promise<string | null>;
-  write(areaId: string): Promise<void>;
-}
-export interface AreaPreferenceState {
-  areaId: string | null;
-  hydrating: boolean;
-  error: string | null;
-}
+import { createPreferenceList } from './preference-list';
+import type { PreferenceStorage } from './preference-sqlite';
 
-/** Serializes disk writes while keeping the newest user intent visible. */
-export function createAreaPreference(storage: AreaPreferenceStorage) {
-  let state: AreaPreferenceState = {
-    areaId: null,
-    hydrating: true,
-    error: null,
-  };
-  let hydrated = false;
-  let hydration: Promise<void> | undefined;
-  let revision = 0;
-  let writes = Promise.resolve();
-  const listeners = new Set<() => void>();
-  function publish(next: AreaPreferenceState) {
-    state = next;
-    listeners.forEach((listener) => listener());
-  }
-  async function hydrate() {
-    if (hydrated) return;
-    if (hydration) return hydration;
-    publish({ ...state, hydrating: true, error: null });
-    hydration = (async () => {
-      try {
-        await storage.initialize();
-        const areaId = await storage.read();
-        hydrated = true;
-        publish({ areaId, hydrating: false, error: null });
-      } catch {
-        publish({
-          ...state,
-          hydrating: false,
-          error:
-            'Your area could not be restored. Try again to open local preferences.',
-        });
-      } finally {
-        hydration = undefined;
-      }
-    })();
-    return hydration;
-  }
-  function select(areaId: string) {
-    if (!hydrated) return;
-    const intent = ++revision;
-    publish({ areaId, hydrating: false, error: null });
-    writes = writes.then(async () => {
-      try {
-        await storage.write(areaId);
-        if (intent === revision) publish({ ...state, error: null });
-      } catch {
-        if (intent === revision)
-          publish({
-            ...state,
-            error:
-              'Your area changed, but could not be saved for next time. Retry saving.',
-          });
-      }
-    });
-  }
+// A list of at most one, to share the loading and writing of stored lists.
+export function createAreaPreference(storage: PreferenceStorage) {
+  const list = createPreferenceList<string>(
+    {
+      ...storage,
+      // Phones hold the area as plain text, not as a JSON list.
+      async read(key) {
+        const areaId = await storage.read(key);
+        return areaId === null ? null : JSON.stringify([areaId]);
+      },
+      write: (key, value) => storage.write(key, JSON.parse(value)[0]),
+    },
+    {
+      key: 'selected-area',
+      parse: (stored) => stored as string[],
+      saveError:
+        'Your area changed, but could not be saved for next time. Retry saving.',
+      restoreError:
+        'Your area could not be restored. Try again to open local preferences.',
+    },
+  );
   return {
-    getSnapshot: () => state,
-    subscribe(listener: () => void) {
-      listeners.add(listener);
-      return () => {
-        listeners.delete(listener);
-      };
+    ...list,
+    // Not kept for later: the stored area decides what is shown first.
+    select(areaId: string) {
+      if (list.restored()) list.change(() => [areaId]);
     },
-    hydrate,
-    select,
-    retry() {
-      if (!hydrated) void hydrate();
-      else if (state.areaId) select(state.areaId);
-    },
-    // Useful for lifecycle coordination and deterministic persistence verification.
-    settled: () => writes,
   };
 }
 export type AreaPreference = ReturnType<typeof createAreaPreference>;

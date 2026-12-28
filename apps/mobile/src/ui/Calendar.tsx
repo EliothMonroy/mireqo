@@ -6,6 +6,7 @@ import {
   monthWeeks,
   type DateRange,
 } from '../domain/calendar';
+import { screenStyles } from './screen-styles';
 import { useTheme } from './theme';
 
 const weekdays = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
@@ -36,9 +37,7 @@ export function Calendar({
   onPick: (day: string) => void;
 }) {
   const theme = useTheme();
-  const [month, setMonth] = useState(() =>
-    monthOf(range && range.from > today ? range.from : today),
-  );
+  const [month, setMonth] = useState(() => monthOf(range?.from ?? today));
   const title = monthTitle(`${month}-01`);
   const first = month <= monthOf(today);
   const arrow = (label: string, symbol: string, step: number, off: boolean) => (
@@ -48,7 +47,7 @@ export function Calendar({
       accessibilityState={{ disabled: off }}
       disabled={off}
       onPress={() => setMonth(addMonths(month, step))}
-      style={[styles.arrow, { opacity: off ? 0.3 : 1 }]}
+      style={[screenStyles.touchTarget, { opacity: off ? 0.3 : 1 }]}
     >
       <Text
         maxFontSizeMultiplier={1.6}
@@ -140,12 +139,6 @@ export function Calendar({
 const styles = StyleSheet.create({
   header: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   title: { flex: 1, textAlign: 'center', fontSize: 18, fontWeight: '600' },
-  arrow: {
-    minWidth: 48,
-    minHeight: 48,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
   symbol: { fontSize: 28 },
   week: { flexDirection: 'row' },
   weekday: {

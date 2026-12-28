@@ -10,7 +10,6 @@ import {
 import * as Network from 'expo-network';
 import { CatalogError } from '../data/catalog';
 import { createAreaPreference } from '../data/area-preference';
-import { sqliteAreaStorage } from '../data/area-sqlite';
 import { DiscoverySessionProvider } from '../data/discovery-session';
 import { createSavedStore } from '../data/saved-store';
 import { sqliteSavedStorage } from '../data/saved-sqlite';
@@ -56,9 +55,7 @@ export function AppProviders({ children }: PropsWithChildren) {
       }),
   );
   const [keyValues] = useState(sqlitePreferences);
-  const [preferences] = useState(() =>
-    createAreaPreference(sqliteAreaStorage(keyValues)),
-  );
+  const [preferences] = useState(() => createAreaPreference(keyValues));
   const [appearance] = useState(() => createAppearance(keyValues));
   const [recents] = useState(() => createRecentSearches(keyValues));
   const [interests] = useState(() => createInterests(keyValues));
@@ -86,17 +83,13 @@ export function AppProviders({ children }: PropsWithChildren) {
         state.isConnected !== false && state.isInternetReachable !== false,
       );
     };
-    let active = true;
     void Network.getNetworkStateAsync()
-      .then((state) => {
-        if (active) updateNetwork(state);
-      })
+      .then(updateNetwork)
       .catch(() => {
         /* Requests remain the authority when native connectivity is unavailable. */
       });
     const network = Network.addNetworkStateListener(updateNetwork);
     return () => {
-      active = false;
       appState.remove();
       network.remove();
     };

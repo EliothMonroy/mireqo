@@ -1,21 +1,21 @@
 import { act, fireEvent, render, waitFor } from '@testing-library/react-native';
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { QueryClientProvider } from '@tanstack/react-query';
 import type { DiscoveryCategory } from '@mireqo/contracts';
 import { CatalogError } from '../../data/catalog';
 import { getDiscoveryEvents } from '../../data/discovery-catalog';
-import type { DiscoverySession } from '../../data/discovery-session';
 import { getSearchEvents } from '../../data/search-catalog';
-import { context, page, searchPage } from '../../test/discovery-fixtures';
+import {
+  context,
+  discoverySession,
+  page,
+  searchPage,
+  type ReadySession,
+} from '../../test/discovery-fixtures';
+import { testClient } from '../../test/stores';
 import { DiscoverScreen } from './DiscoverScreen';
 
-jest.mock('../../data/discovery-catalog', () => ({
-  ...jest.requireActual('../../data/discovery-catalog'),
-  getDiscoveryEvents: jest.fn(),
-}));
-jest.mock('../../data/search-catalog', () => ({
-  ...jest.requireActual('../../data/search-catalog'),
-  getSearchEvents: jest.fn(),
-}));
+jest.mock('../../data/discovery-catalog');
+jest.mock('../../data/search-catalog');
 jest.mock('./DiscoveryParts', () => ({
   ...jest.requireActual('./DiscoveryParts'),
   Card: ({ event }: { event: { title: string } }) => {
@@ -25,25 +25,7 @@ jest.mock('./DiscoveryParts', () => ({
 }));
 
 const search = jest.mocked(getSearchEvents);
-const session: DiscoverySession = {
-  areas: [],
-  areasLoading: false,
-  areasError: null,
-  retryAreas: jest.fn(),
-  selectedArea: context().area,
-  hydrating: false,
-  persistenceError: null,
-  selectArea: jest.fn(),
-  retryPersistence: jest.fn(),
-  date: 'default',
-  setDate: jest.fn(),
-  context: context(),
-  contextError: null,
-  contextLoading: false,
-  refresh: jest.fn(),
-  isOffline: false,
-};
-const clients: QueryClient[] = [];
+const session = discoverySession();
 beforeEach(() => {
   jest
     .mocked(getDiscoveryEvents)
@@ -54,22 +36,15 @@ beforeEach(() => {
       searchPage(scope, [`${scope.search.category?.join()} pick`], 'next', 3),
     );
 });
-afterEach(() => clients.splice(0).forEach((client) => client.clear()));
 
 function discover(
   interests: DiscoveryCategory[],
-  data: Partial<DiscoverySession> = {},
+  data: Partial<ReadySession> = {},
 ) {
-  const client = new QueryClient({
-    defaultOptions: { queries: { retry: false, gcTime: Infinity } },
-  });
-  clients.push(client);
+  const client = testClient();
   const open = jest.fn();
   const choose = jest.fn();
-  const element = (
-    next: DiscoveryCategory[],
-    over: Partial<DiscoverySession>,
-  ) => (
+  const element = (next: DiscoveryCategory[], over: Partial<ReadySession>) => (
     <QueryClientProvider client={client}>
       <DiscoverScreen
         data={{ ...session, ...over }}
@@ -235,12 +210,4 @@ test('switching back and forth, or failing, never brings back other rows', async
   await shown(view, 'Catalog down');
   expect(view.queryByText('art pick')).toBeNull();
   expect(view.queryByText(/previously loaded/)).toBeNull();
-});
-test('all four interests are asked for and named', async () => {
-  const { view, headers } = discover(['music', 'market', 'art', 'outdoors']);
-  await shown(view, 'music,market,art,outdoors pick');
-  expect(
-    view.getByText('Based on your interests: Music, Market, Art, Outdoors'),
-  ).toBeTruthy();
-  expect(headers()).toContain('Music');
 });

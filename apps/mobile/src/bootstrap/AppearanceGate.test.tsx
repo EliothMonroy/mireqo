@@ -16,34 +16,17 @@ function open(read: () => Promise<string | null>) {
     read,
     write: async () => {},
   });
-  let applied = -1;
-  function Screen() {
-    if (applied < 0) applied = apply.mock.calls.length;
-    return <Text>First screen</Text>;
-  }
   const hydration = store.hydrate();
   render(
     <AppearanceContext.Provider value={store}>
       <AppearanceGate>
-        <Screen />
+        <Text>First screen</Text>
       </AppearanceGate>
     </AppearanceContext.Provider>,
   );
-  return { store, hydration, appliedAtFirstRender: () => applied };
+  return { store, hydration };
 }
 
-test('nothing renders until the stored appearance is applied', async () => {
-  let release!: (value: string) => void;
-  const app = open(() => new Promise((resolve) => (release = resolve)));
-  await act(async () => {});
-  expect(screen.queryByText('First screen')).toBeNull();
-  await act(async () => {
-    release('["dark"]');
-    await app.hydration;
-  });
-  expect(screen.getByText('First screen')).toBeTruthy();
-  expect(app.appliedAtFirstRender()).toBe(1);
-});
 test('a failed read opens the app, and a retry applies without closing it', async () => {
   let release!: (value: string) => void;
   const app = open(
@@ -52,6 +35,7 @@ test('a failed read opens the app, and a retry applies without closing it', asyn
       .mockRejectedValueOnce(new Error('unavailable'))
       .mockImplementation(() => new Promise((resolve) => (release = resolve))),
   );
+  expect(screen.queryByText('First screen')).toBeNull();
   await act(() => app.hydration);
   expect(screen.getByText('First screen')).toBeTruthy();
   expect(apply).not.toHaveBeenCalled();

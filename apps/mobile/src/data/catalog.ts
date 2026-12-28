@@ -1,22 +1,12 @@
-import { parseApiError, parseAreasResponse } from '@mireqo/contracts';
+import { parseAreasResponse } from '@mireqo/contracts';
 import { patientGet } from './patient-get';
 const apiUrl = process.env.EXPO_PUBLIC_API_URL || 'http://localhost:3000';
 export class CatalogError extends Error {
   constructor(
     public readonly code: string,
     message: string,
-    // For a 404, the API's own code: NOT_FOUND is a route that it does not have,
-    // unlike EVENT_NOT_FOUND. Missing when the answer is not from the API.
-    public readonly apiCode?: string,
   ) {
     super(message);
-  }
-}
-async function errorCode(response: Response): Promise<string | undefined> {
-  try {
-    return parseApiError(await response.json()).error.code;
-  } catch {
-    return undefined;
   }
 }
 async function readAnswer(response: Response): Promise<unknown> {
@@ -30,7 +20,6 @@ async function readAnswer(response: Response): Promise<unknown> {
       response.status === 400
         ? 'This list is out of date. Refresh to load it again.'
         : 'We could not reach the event catalog. Please try again.',
-      response.status === 404 ? await errorCode(response) : undefined,
     );
   }
   return await response.json();
@@ -53,12 +42,7 @@ export async function request(
   } catch (error) {
     // Native transport/body-read exceptions can contain implementation details
     // and URLs. Keep cancellation and typed HTTP failures intact.
-    if (
-      error instanceof CatalogError ||
-      signal?.aborted ||
-      (error instanceof Error && error.name === 'AbortError')
-    )
-      throw error;
+    if (error instanceof CatalogError || signal?.aborted) throw error;
     throw new CatalogError(
       'UNAVAILABLE',
       'We could not reach the event catalog. Please try again.',

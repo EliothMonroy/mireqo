@@ -1,7 +1,7 @@
 import { createReminders, type ReminderPermission } from '../data/reminders';
 import type { SavedStore } from '../data/saved-store';
-import { createSavedStore } from '../data/saved-store';
 import type { ScheduledReminder } from '../domain/reminders';
+import { memory } from './stores';
 
 /** A phone's notifications, kept in memory. */
 export function fakeScheduler(start: ReminderPermission = 'granted') {
@@ -30,19 +30,6 @@ export function fakeScheduler(start: ReminderPermission = 'granted') {
 export const tick = () =>
   new Promise<void>((done) => setImmediate(() => done()));
 
-export const emptyKeyValues = () => ({
-  initialize: async () => {},
-  read: async (): Promise<string | null> => null,
-  write: async () => {},
-});
-
 /** Reminders for screens whose tests are about something else. */
-export function testReminders(
-  saved: SavedStore = createSavedStore({
-    initialize: async () => {},
-    read: async () => [],
-    write: async () => {},
-  }),
-) {
-  return createReminders(emptyKeyValues(), saved, fakeScheduler().scheduler);
-}
+export const testReminders = (saved: SavedStore) =>
+  createReminders(memory(), saved, fakeScheduler().scheduler);

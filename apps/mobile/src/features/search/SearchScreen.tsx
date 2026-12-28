@@ -17,11 +17,9 @@ import {
   type Area,
   type DiscoveryCategory,
   type EventSummary,
-  type EventsResponse,
 } from '@mireqo/contracts';
-import { useDiscoveryRefresh } from '../../data/discovery-results';
 import type { DiscoverySession } from '../../data/discovery-session';
-import { useEventCard } from '../../data/event-card';
+import { useEventCard, type EventSource } from '../../data/event-card';
 import { useRecentSearches } from '../../data/recent-searches-context';
 import { useRetainedData } from '../../data/retained-data';
 import { useSavedProblem } from '../../data/saved-context';
@@ -52,6 +50,7 @@ import {
   EventListNotices,
   Notice,
 } from '../../ui/ListStates';
+import { Heading, ScreenTitle } from '../../ui/Headings';
 import { screenStyles } from '../../ui/screen-styles';
 import { useTheme } from '../../ui/theme';
 import { nearListEnd } from '../../ui/nearListEnd';
@@ -61,19 +60,15 @@ import { SearchStart, Suggestions } from './SearchParts';
 
 function ResultCard({
   event,
-  area,
-  demo,
-  asOf,
+  source,
   onLeave,
 }: {
   event: EventSummary;
-  area?: Area;
-  demo?: EventsResponse['demo'];
-  asOf?: string;
+  source: EventSource;
   onLeave: () => void;
 }) {
   const router = useRouter();
-  const { preview, ...card } = useEventCard(event, area, demo, asOf);
+  const { preview, ...card } = useEventCard(event, source);
   return (
     <EventResultCard
       {...card}
@@ -116,9 +111,9 @@ export function SearchScreen({
     searchRequest(query, filters),
     active,
   );
-  const renewal = useDiscoveryRefresh(area.id);
+  // Without a query, the cache can still have the rows of an earlier one.
   const items = active ? result.items : [];
-  const first = active ? result.first : undefined;
+  const { first } = result;
   const suggesting = focused && text !== (query ?? '');
 
   // Android's Back button hides the keyboard but keeps the field focused, and a
@@ -138,7 +133,6 @@ export function SearchScreen({
   }, [area.id]);
 
   function dismiss() {
-    input.current?.blur();
     Keyboard.dismiss();
     setFocused(false);
   }
@@ -165,27 +159,19 @@ export function SearchScreen({
     dismiss();
     if (!filters.category.includes(id)) setFilters(toggleCategory(filters, id));
   }
-  function refresh() {
-    void renewal.refresh();
-  }
-  const pull = usePullRefresh(renewal.refresh);
+  const pull = usePullRefresh(data.refresh);
   const headerView = useHeaderInView();
   const savedProblem = useSavedProblem();
   function openFilters() {
     dismiss();
     sheet.show();
   }
-  const contextError = active ? data.contextError : null;
+  // Until there is a context, a failure is that of the first load.
+  const renewing = !!data.context || items.length > 0;
 
   const header = (
     <View style={screenStyles.gap} onLayout={headerView.onLayout}>
-      <Text
-        accessibilityRole="header"
-        maxFontSizeMultiplier={1.6}
-        style={[screenStyles.title, { color: theme.text }]}
-      >
-        Search
-      </Text>
+      <ScreenTitle title="Search" />
       <View
         style={[
           styles.field,
@@ -223,7 +209,7 @@ export function SearchScreen({
               setInvalid(false);
               input.current?.focus();
             }}
-            style={styles.clear}
+            style={screenStyles.touchTarget}
           >
             <Text
               maxFontSizeMultiplier={1.6}
@@ -262,12 +248,8 @@ export function SearchScreen({
       </View>
       <FilterChips filters={filters} today={today} onChange={setFilters} />
       <PassedDateNotice chosen={chosen} inEffect={filters} />
-      {data.persistenceError && (
-        <Notice
-          message={data.persistenceError}
-          label="Retry saving area"
-          onPress={data.retryPersistence}
-        />
+      {data.areaProblem && (
+        <Notice {...data.areaProblem} label="Retry saving area" />
       )}
       {recents.error && (
         <Notice
@@ -309,20 +291,14 @@ export function SearchScreen({
           </Text>
           <EventListNotices
             inView={headerView.inView}
+            list={result}
             offline={data.isOffline}
-            stale={result.stale}
-            refreshError={renewal.error ?? (items.length ? contextError : null)}
-            message={result.isFetchNextPageError ? null : result.message}
-            restart={result.restart}
-            hasItems={items.length > 0}
-            onRefresh={refresh}
-            onRetry={() => {
-              void result.refetch();
-            }}
+            refreshError={renewing ? data.contextError : null}
+            onRefresh={data.refresh}
           />
-          {!items.length && !renewal.error && contextError && (
+          {!renewing && data.contextError && (
             <Notice
-              message={contextError}
+              message={data.contextError}
               label="Try again"
               onPress={data.refresh}
             />
@@ -349,39 +325,17 @@ export function SearchScreen({
         keyboardShouldPersistTaps="handled"
         keyboardDismissMode="on-drag"
         renderItem={({ item }) => (
-          <ResultCard
-            event={item}
-            area={first?.area}
-            demo={first?.demo}
-            asOf={first?.context.asOf}
-            onLeave={dismiss}
-          />
+          // Rows come with their first page.
+          <ResultCard event={item} source={first!} onLeave={dismiss} />
         )}
         ListHeaderComponentStyle={screenStyles.listHeader}
         ListHeaderComponent={header}
         // Always present: adding it later would remount the list and the field.
-        refreshControl={
-          <RefreshControl
-            enabled={active}
-            refreshing={pull.refreshing}
-            onRefresh={pull.onRefresh}
-            tintColor={theme.accent}
-            colors={[theme.accent]}
-          />
-        }
+        refreshControl={<RefreshControl {...pull} enabled={active} />}
         ListEmptyComponent={
           !active ? null : first?.total === 0 && !result.isError ? (
             <View style={styles.empty}>
-              <Text
-                accessibilityRole="header"
-                style={[
-                  screenStyles.heading,
-                  styles.centered,
-                  { color: theme.text },
-                ]}
-              >
-                No events found
-              </Text>
+              <Heading title="No events found" style={styles.centered} />
               <Text
                 style={[
                   screenStyles.copy,
@@ -414,16 +368,7 @@ export function SearchScreen({
         }
         ListFooterComponent={
           active ? (
-            <EventListFooter
-              loadingMore={result.isFetchingNextPage}
-              moreError={result.isFetchNextPageError ? result.message : null}
-              restart={result.restart}
-              stale={result.stale}
-              hasNextPage={result.hasNextPage}
-              hasItems={items.length > 0}
-              onLoadMore={result.loadMore}
-              onRefresh={refresh}
-            />
+            <EventListFooter list={result} onRefresh={data.refresh} />
           ) : null
         }
       />
@@ -450,12 +395,6 @@ const styles = StyleSheet.create({
     paddingHorizontal: 16,
     paddingVertical: 12,
     fontSize: 16,
-  },
-  clear: {
-    minWidth: 48,
-    minHeight: 48,
-    alignItems: 'center',
-    justifyContent: 'center',
   },
   empty: { paddingVertical: 32, gap: 16 },
   centered: { textAlign: 'center' },

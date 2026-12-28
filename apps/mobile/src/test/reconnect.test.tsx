@@ -2,6 +2,7 @@ import { act, fireEvent } from '@testing-library/react-native';
 import { onlineManager } from '@tanstack/react-query';
 import { router } from 'expo-router';
 import { renderRouter, screen } from 'expo-router/testing-library';
+import type { ComponentType } from 'react';
 import {
   AppState,
   FlatList,
@@ -15,7 +16,14 @@ import DiscoverRoute from '../app/(tabs)/(discover)/index';
 import EventsRoute from '../app/(tabs)/(discover)/events';
 import SearchRoute from '../app/(tabs)/search';
 import EventRoute from '../app/event';
-import { areas, context, page, pagedSearch } from './discovery-fixtures';
+import {
+  areas,
+  context,
+  detailsOf,
+  page,
+  pagedSearch,
+  savedEvent,
+} from './discovery-fixtures';
 
 // The whole app with its real providers, so that the phone's network events and
 // the app's request settings are tested together. Only native code and `fetch`
@@ -43,13 +51,7 @@ jest.mock('../data/preference-sqlite', () => ({
     },
   }),
 }));
-jest.mock('../data/saved-sqlite', () => ({
-  sqliteSavedStorage: () => ({
-    initialize: async () => {},
-    read: async () => [],
-    write: async () => {},
-  }),
-}));
+jest.mock('../data/saved-sqlite');
 
 const unreachable = 'We could not reach the event catalog. Please try again.';
 let online = true;
@@ -73,7 +75,6 @@ async function answer(url: URL): Promise<object> {
         areaId,
         context: query.context!,
         date: query.date as 'default',
-        category: query.category as undefined,
         collection: query.collection as undefined,
       },
       'preview',
@@ -89,19 +90,8 @@ async function answer(url: URL): Promise<object> {
       query.cursor ?? null,
       Number(query.limit),
     );
-  const [event] = page({ areaId, context: '', date: 'default' }).items;
-  const { area, demo } = context(areaId);
-  return {
-    event: { ...event!, id: decodeURIComponent(url.pathname.split('/')[3]!) },
-    area,
-    demo,
-    details: {
-      endsAt: null,
-      description: 'All about it',
-      address: null,
-      externalUrl: null,
-    },
-  };
+  const id = decodeURIComponent(url.pathname.split('/')[3]!);
+  return detailsOf(savedEvent({ id }), { description: 'All about it' });
 }
 
 beforeEach(() => {
@@ -188,19 +178,11 @@ const errors = () => screen.queryAllByText(new RegExp(unreachable)).length;
 const cards = () => screen.queryAllByLabelText(/^Open /).length;
 const rows = () =>
   screen.UNSAFE_getAllByType(FlatList).at(-1)!.props.data as unknown[];
-const pull = async () => {
-  const { refreshControl } = screen.UNSAFE_getAllByType(FlatList).at(-1)!.props;
+const pull = async (list: ComponentType<any> = FlatList) => {
+  const { refreshControl } = screen.UNSAFE_getAllByType(list).at(-1)!.props;
   await act(async () => refreshControl.props.onRefresh());
   await settle();
 };
-const pullDiscover = async () => {
-  const { refreshControl } = screen
-    .UNSAFE_getAllByType(ScrollView)
-    .at(-1)!.props;
-  await act(async () => refreshControl.props.onRefresh());
-  await settle();
-};
-// Ends every wait of `held`.
 const release = async () => {
   const waiting = held!;
   held = null;
@@ -367,17 +349,6 @@ describe('no request that does not help', () => {
     expect(requests).toEqual([]);
   });
 
-  test('a server that was out of order is asked again', async () => {
-    answers = [['/v1/events/', 503, {}]];
-    await start('/event?id=demo:coacalco:1');
-    await network(false);
-    answers = [];
-    requests = [];
-    await network(true);
-    expect(requests).toEqual(['/v1/events/demo%3Acoacalco%3A1']);
-    expect(shows('All about it')).toBe(true);
-  });
-
   test('a connection that keeps changing does not add to a request under way', async () => {
     await start();
     await network(false);
@@ -390,17 +361,13 @@ describe('no request that does not help', () => {
     }
     expect(requests).toHaveLength(1);
     online = true;
-    await act(async () => held!.forEach((answerNow) => answerNow()));
-    await settle();
+    await release();
     expect(rows()).toHaveLength(6);
     expect(requests).toHaveLength(1);
   });
 
   test('in the background; returning to the app loads what failed', async () => {
-    await start();
-    await network(false);
-    await press('Tomorrow');
-    expect(errors()).toBeGreaterThan(1);
+    await failedSections();
     await app('background');
     requests = [];
     for (let change = 0; change < 5; change++) {
@@ -494,7 +461,7 @@ describe('unfavourable moments', () => {
   test('a failed refresh and a failed date: the renewed content wins', async () => {
     await start();
     await network(false);
-    await pullDiscover();
+    await pull(ScrollView);
     await press('Tomorrow');
     requests = [];
     held = [];

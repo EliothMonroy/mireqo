@@ -7,10 +7,9 @@ import MainTabs from '../app/(tabs)/_layout';
 import SavedRoute from '../app/(tabs)/saved';
 import { RemindersContext } from '../data/reminders-context';
 import { SavedContext } from '../data/saved-context';
-import { createSavedStore } from '../data/saved-store';
-import { summarySnapshot } from '../domain/saved-event';
-import { context, page } from './discovery-fixtures';
+import { exactAt, savedEvent } from './discovery-fixtures';
 import { testReminders } from './reminders-fixtures';
+import { savedStore } from './stores';
 import type { EventCard } from '../ui/EventCard';
 
 const mockCards: string[] = [];
@@ -27,37 +26,14 @@ jest.mock('../ui/EventCard', () => {
 const start = Date.parse('2026-12-29T18:00:00Z');
 const hour = 3_600_000;
 const day = 24 * hour;
-const ctx = context();
-const saved = (id: string, days: number) => {
-  const item = page({ areaId: 'coacalco', context: 'x', date: 'default' }, id)
-    .items[0]!;
-  return summarySnapshot(
-    {
-      ...item,
-      schedule: {
-        kind: 'exact',
-        startsAt: new Date(start + days * day).toISOString(),
-        timezone: 'America/Mexico_City',
-      },
-    },
-    ctx.area,
-    ctx.demo,
-  );
-};
+const saved = (id: string, days: number) =>
+  savedEvent({ id, title: id, schedule: exactAt(start + days * day) });
 beforeEach(() => jest.useFakeTimers({ now: start }));
 afterEach(() => jest.useRealTimers());
 
 async function openSaved(initialUrl = '/saved') {
   mockCards.length = 0;
-  const store = createSavedStore({
-    initialize: async () => {},
-    read: async () =>
-      [saved('today', 0), saved('next-week', 7)].map((snapshot) => ({
-        id: snapshot.event.id,
-        snapshot: JSON.stringify(snapshot),
-      })),
-    write: async () => {},
-  });
+  const store = savedStore([saved('today', 0), saved('next-week', 7)]);
   await store.hydrate();
   const reminders = testReminders(store);
   renderRouter(
@@ -131,7 +107,7 @@ test('Saved behind an event it opened is already right before the return', async
   await act(() => store.settled());
 });
 
-test('opening Saved, returning to it and opening an event draw each card at most once', async () => {
+test('opening Saved draws each card once, and returning to it draws none', async () => {
   await openSaved();
   expect(mockCards).toEqual(['today', 'next-week']);
   mockCards.length = 0;
@@ -141,7 +117,7 @@ test('opening Saved, returning to it and opening an event draw each card at most
   await act(async () => router.navigate('/settings'));
   mockCards.length = 0;
   await act(async () => router.navigate('/saved'));
-  expect(mockCards.length).toBeLessThanOrEqual(2);
+  expect(mockCards).toEqual([]);
 });
 
 // The navigator reports the selected tab one render after the focus.

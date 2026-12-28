@@ -1,43 +1,65 @@
 import { act, render, waitFor, fireEvent } from '@testing-library/react-native';
 import { Profiler } from 'react';
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { QueryClientProvider } from '@tanstack/react-query';
 import { EventDetailsScreen } from './EventDetailsScreen';
 import { SavedContext } from '../../data/saved-context';
-import { createSavedStore } from '../../data/saved-store';
+import type { SavedStorage } from '../../data/saved-store';
 import { formatMoment } from '../../domain/event-format';
-import { summarySnapshot } from '../../domain/saved-event';
-import { context, page } from '../../test/discovery-fixtures';
-// Query boundary performs a real runtime-validated request with controlled transport.
-const ctx = context();
-const snapshot = summarySnapshot(
-  page({ areaId: 'coacalco', context: 'x', date: 'default' }).items[0]!,
-  ctx.area,
-  ctx.demo,
-);
+import type { EventSnapshot } from '../../domain/saved-event';
+import { detailsOf, exactAt, savedEvent } from '../../test/discovery-fixtures';
+import { savedStore, testClient } from '../../test/stores';
+const snapshot = savedEvent();
+const withDetails = (
+  details: Parameters<typeof detailsOf>[1],
+  refreshedAt = '2026-09-18T12:00:00.000Z',
+): EventSnapshot => ({
+  ...snapshot,
+  details: detailsOf(snapshot, details).details,
+  refreshedAt,
+});
 const fetchMock = jest.fn();
 globalThis.fetch = fetchMock;
-test('offline saved summary remains usable, and save failure does not erase it', async () => {
-  fetchMock.mockRejectedValue(new Error('offline'));
-  const store = createSavedStore({
-    initialize: async () => {},
-    read: async () => [
-      { id: snapshot.event.id, snapshot: JSON.stringify(snapshot) },
-    ],
-    write: async () => {
-      throw new Error('full');
-    },
-  });
+async function open({
+  saved = [],
+  cached,
+  updatedAt,
+  id = 'one',
+  write,
+  onBack = () => {},
+  onRender = () => {},
+}: {
+  saved?: EventSnapshot[];
+  cached?: EventSnapshot;
+  updatedAt?: number;
+  id?: string;
+  write?: SavedStorage['write'];
+  onBack?: () => void;
+  onRender?: () => void;
+}) {
+  const store = savedStore(saved, write);
   await store.hydrate();
-  const client = new QueryClient({
-    defaultOptions: { queries: { retry: false, gcTime: Infinity } },
-  });
+  const client = testClient();
+  if (cached) client.setQueryData(['event-details', id], cached, { updatedAt });
   const view = render(
     <QueryClientProvider client={client}>
       <SavedContext.Provider value={store}>
-        <EventDetailsScreen id={snapshot.event.id} onBack={jest.fn()} />
+        <Profiler id="details" onRender={onRender}>
+          <EventDetailsScreen id={id} onBack={onBack} />
+        </Profiler>
       </SavedContext.Provider>
     </QueryClientProvider>,
   );
+  return { store, view };
+}
+afterEach(() => {
+  jest.useRealTimers();
+});
+test('offline saved summary remains usable, and save failure does not erase it', async () => {
+  fetchMock.mockRejectedValue(new Error('offline'));
+  const { store, view } = await open({
+    saved: [snapshot],
+    write: () => Promise.reject(new Error('full')),
+  });
   await waitFor(() =>
     expect(view.getByText(/Could not refresh event details/)).toBeTruthy(),
   );
@@ -49,28 +71,11 @@ test('offline saved summary remains usable, and save failure does not erase it',
     view.getByRole('button', { name: 'Remove one from Saved' }),
   ).toBeTruthy();
   expect(view.getByText(/could not be stored/)).toBeTruthy();
-  view.unmount();
-  client.clear();
 });
 test('unknown unsaved event has distinct recovery and initial structured loading', async () => {
   fetchMock.mockResolvedValue({ ok: false, status: 404 });
-  const store = createSavedStore({
-    initialize: async () => {},
-    read: async () => [],
-    write: async () => {},
-  });
-  await store.hydrate();
-  const client = new QueryClient({
-    defaultOptions: { queries: { retry: false, gcTime: Infinity } },
-  });
-  const back = jest.fn();
-  const view = render(
-    <QueryClientProvider client={client}>
-      <SavedContext.Provider value={store}>
-        <EventDetailsScreen id="unknown" onBack={back} />
-      </SavedContext.Provider>
-    </QueryClientProvider>,
-  );
+  const onBack = jest.fn();
+  const { view } = await open({ id: 'unknown', onBack });
   expect(
     view.getByRole('progressbar', { name: 'Loading event details' }),
   ).toBeTruthy();
@@ -78,224 +83,75 @@ test('unknown unsaved event has distinct recovery and initial structured loading
     expect(view.getByText(/no longer available in the catalog/)).toBeTruthy(),
   );
   fireEvent.press(view.getByRole('button', { name: 'Back' }));
-  expect(back).toHaveBeenCalled();
-  view.unmount();
-  client.clear();
+  expect(onBack).toHaveBeenCalled();
 });
 
+const cached = withDetails({ description: 'Old cached content' });
+const latest = withDetails(
+  { description: 'Newer saved content' },
+  '2026-09-18T12:00:20.000Z',
+);
 test('reopening details uses the newer Saved snapshot over a still-fresh older query cache', async () => {
-  const details = {
-    endsAt: null,
-    address: null,
-    description: 'Earlier event information',
-    externalUrl: null,
-  };
-  const earlier = {
-    ...snapshot,
-    details,
-    refreshedAt: '2026-09-18T12:00:00.000Z',
-  };
-  const latest = {
-    ...earlier,
-    details: { ...details, description: 'Latest event information' },
-    refreshedAt: '2026-09-18T12:00:20.000Z',
-  };
-  const store = createSavedStore({
-    initialize: async () => {},
-    read: async () => [
-      { id: snapshot.event.id, snapshot: JSON.stringify(latest) },
-    ],
-    write: async () => {},
-  });
-  await store.hydrate();
-  const client = new QueryClient({
-    defaultOptions: { queries: { retry: false, gcTime: Infinity } },
-  });
-  client.setQueryData(['event-details', snapshot.event.id], earlier);
-  const view = render(
-    <QueryClientProvider client={client}>
-      <SavedContext.Provider value={store}>
-        <EventDetailsScreen id={snapshot.event.id} onBack={jest.fn()} />
-      </SavedContext.Provider>
-    </QueryClientProvider>,
-  );
-  try {
-    expect(view.getByText('Latest event information')).toBeTruthy();
-    expect(view.queryByText('Earlier event information')).toBeNull();
-  } finally {
-    view.unmount();
-    client.clear();
-  }
+  const { view } = await open({ saved: [latest], cached });
+  expect(view.getByText('Newer saved content')).toBeTruthy();
+  expect(view.queryByText('Old cached content')).toBeNull();
 });
-
-test.each([404, 503])(
+test.each([
+  [404, /Current details are unavailable/],
+  [503, /Could not refresh event details/],
+])(
   'failed refresh (%i) retains newer Saved content and its truthful freshness',
-  async (status) => {
-    const details = {
-      endsAt: null,
-      address: null,
-      description: 'Old cached content',
-      externalUrl: null,
-    };
-    const earlier = {
-      ...snapshot,
-      details,
-      refreshedAt: '2026-09-18T12:00:00.000Z',
-    };
-    const latest = {
-      ...earlier,
-      details: { ...details, description: 'Newer saved content' },
-      refreshedAt: '2026-09-18T12:00:20.000Z',
-    };
-    const store = createSavedStore({
-      initialize: async () => {},
-      read: async () => [
-        { id: snapshot.event.id, snapshot: JSON.stringify(latest) },
-      ],
-      write: async () => {},
-    });
-    await store.hydrate();
-    const client = new QueryClient({
-      defaultOptions: { queries: { retry: false, gcTime: Infinity } },
-    });
-    client.setQueryData(['event-details', snapshot.event.id], earlier, {
+  async (status, message) => {
+    fetchMock.mockResolvedValue({ ok: false, status });
+    const { store, view } = await open({
+      saved: [latest],
+      cached,
       updatedAt: Date.now() - 61_000,
     });
-    fetchMock.mockResolvedValue({ ok: false, status });
-    const view = render(
-      <QueryClientProvider client={client}>
-        <SavedContext.Provider value={store}>
-          <EventDetailsScreen id={snapshot.event.id} onBack={jest.fn()} />
-        </SavedContext.Provider>
-      </QueryClientProvider>,
+    await waitFor(() => expect(view.getByText(message)).toBeTruthy());
+    expect(view.getByText('Newer saved content')).toBeTruthy();
+    expect(view.queryByText('Old cached content')).toBeNull();
+    expect(view.getByText(/Last-known details/).props.children).toContain(
+      formatMoment(latest.refreshedAt!),
     );
-    try {
-      await waitFor(() =>
-        expect(
-          view.getByText(
-            status === 404
-              ? /Current details are unavailable/
-              : /Could not refresh event details/,
-          ),
-        ).toBeTruthy(),
-      );
-      expect(view.getByText('Newer saved content')).toBeTruthy();
-      expect(view.queryByText('Old cached content')).toBeNull();
-      expect(view.getByText(/Last-known details/).props.children).toContain(
-        formatMoment(latest.refreshedAt),
-      );
-      expect(store.getSnapshot().entries[snapshot.event.id]).toEqual(latest);
-    } finally {
-      view.unmount();
-      client.clear();
-    }
+    expect(store.getSnapshot().entries.one).toEqual(latest);
   },
 );
 
-test.each([
-  [
-    'short multiline',
-    'Line one\nLine two\nLine three\nLine four\nLine five\nLine six',
-    false,
-  ],
-  [
-    'long',
-    'A detailed description with enough useful event information. '.repeat(6),
-    true,
-  ],
-] as const)(
-  '%s descriptions are fully reachable and long descriptions still expand/collapse',
-  async (_name, description, expandable) => {
-    const full = {
-      ...snapshot,
-      details: { endsAt: null, address: null, description, externalUrl: null },
-      refreshedAt: '2026-09-18T12:00:00.000Z',
-    };
-    const store = createSavedStore({
-      initialize: async () => {},
-      read: async () => [
-        { id: snapshot.event.id, snapshot: JSON.stringify(full) },
-      ],
-      write: async () => {},
-    });
-    await store.hydrate();
-    const client = new QueryClient({
-      defaultOptions: { queries: { retry: false, gcTime: Infinity } },
-    });
-    client.setQueryData(['event-details', snapshot.event.id], full);
-    const view = render(
-      <QueryClientProvider client={client}>
-        <SavedContext.Provider value={store}>
-          <EventDetailsScreen id={snapshot.event.id} onBack={jest.fn()} />
-        </SavedContext.Provider>
-      </QueryClientProvider>,
-    );
-    try {
-      expect(view.getByText(description).props.numberOfLines).toBe(
-        expandable ? 5 : undefined,
-      );
-      if (expandable) {
-        fireEvent.press(view.getByRole('button', { name: 'Show more' }));
-        expect(view.getByText(description).props.numberOfLines).toBeUndefined();
-        fireEvent.press(view.getByRole('button', { name: 'Show less' }));
-        expect(view.getByText(description).props.numberOfLines).toBe(5);
-        expect(view.getByRole('button', { name: 'Show more' })).toBeTruthy();
-      } else {
-        expect(view.queryByRole('button', { name: 'Show more' })).toBeNull();
-        expect(view.getByText(description).props.children).toContain(
-          'Line six',
-        );
-      }
-    } finally {
-      view.unmount();
-      client.clear();
-    }
-  },
-);
+test('a short description is shown whole, also with many lines', async () => {
+  const description =
+    'Line one\nLine two\nLine three\nLine four\nLine five\nLine six';
+  const { view } = await open({ cached: withDetails({ description }) });
+  expect(view.getByText(description).props.numberOfLines).toBeUndefined();
+  expect(view.queryByRole('button', { name: 'Show more' })).toBeNull();
+});
+test('a long description expands and collapses', async () => {
+  const description =
+    'A detailed description with enough useful event information. '.repeat(6);
+  const { view } = await open({ cached: withDetails({ description }) });
+  const lines = () => view.getByText(description).props.numberOfLines;
+  expect(lines()).toBe(5);
+  fireEvent.press(view.getByRole('button', { name: 'Show more' }));
+  expect(lines()).toBeUndefined();
+  fireEvent.press(view.getByRole('button', { name: 'Show less' }));
+  expect(lines()).toBe(5);
+  expect(view.getByRole('button', { name: 'Show more' })).toBeTruthy();
+});
 test('an open event is marked as ended when it ends, without rendering each second', async () => {
   fetchMock.mockRejectedValue(new Error('offline'));
   const now = Date.parse('2026-12-29T18:00:00Z');
   jest.useFakeTimers({ now });
   const later = (ms: number) => new Date(now + ms).toISOString();
-  const ending = {
-    ...snapshot,
-    event: {
-      ...snapshot.event,
-      schedule: {
-        kind: 'exact' as const,
-        startsAt: later(-3_600_000),
-        timezone: 'America/Mexico_City' as const,
-      },
-    },
-    details: {
-      endsAt: later(60_000),
-      description: null,
-      address: null,
-      externalUrl: null,
-    },
-    refreshedAt: later(-60_000),
-  };
-  const store = createSavedStore({
-    initialize: async () => {},
-    read: async () => [
-      { id: ending.event.id, snapshot: JSON.stringify(ending) },
-    ],
-    write: async () => {},
-  });
-  await store.hydrate();
-  const client = new QueryClient({
-    defaultOptions: { queries: { retry: false, gcTime: Infinity } },
-  });
   const commits = jest.fn();
-  const view = render(
-    <QueryClientProvider client={client}>
-      <SavedContext.Provider value={store}>
-        <Profiler id="details" onRender={commits}>
-          <EventDetailsScreen id={ending.event.id} onBack={jest.fn()} />
-        </Profiler>
-      </SavedContext.Provider>
-    </QueryClientProvider>,
-  );
+  const { view } = await open({
+    saved: [
+      {
+        ...withDetails({ endsAt: later(60_000) }, later(-60_000)),
+        event: { ...snapshot.event, schedule: exactAt(now - 3_600_000) },
+      },
+    ],
+    onRender: commits,
+  });
   await act(() => jest.advanceTimersByTimeAsync(5000));
   commits.mockClear();
   act(() => jest.advanceTimersByTime(54_000));
@@ -303,7 +159,4 @@ test('an open event is marked as ended when it ends, without rendering each seco
   expect(view.queryByText(/^Ended/)).toBeNull();
   act(() => jest.advanceTimersByTime(1000));
   expect(view.getByText(/^Ended/)).toBeTruthy();
-  view.unmount();
-  client.clear();
-  jest.useRealTimers();
 });

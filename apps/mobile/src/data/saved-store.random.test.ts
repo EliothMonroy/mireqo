@@ -3,12 +3,8 @@ import {
   type SavedChange,
   type SavedStorage,
 } from './saved-store';
-import {
-  parseSnapshot,
-  summarySnapshot,
-  type EventSnapshot,
-} from '../domain/saved-event';
-import { context, page } from '../test/discovery-fixtures';
+import { parseSnapshot, type EventSnapshot } from '../domain/saved-event';
+import { exactAt, savedEvent } from '../test/discovery-fixtures';
 
 // Many random orders of taps, refreshes, failed writes, retries, restarts and
 // clock changes, checked against rules that hold for every order. The seed is in
@@ -20,12 +16,7 @@ function random(seed: number) {
     return (state >>> 8) % below;
   };
 }
-const ctx = context();
-const base = summarySnapshot(
-  page({ areaId: 'coacalco', context: 'x', date: 'default' }).items[0]!,
-  ctx.area,
-  ctx.demo,
-);
+const base = savedEvent();
 const minute = 60_000;
 /** The event as the catalog has it in `version`, seen at `at`. */
 function seen(
@@ -42,15 +33,9 @@ function seen(
       id,
       title: `v${version}`,
       venue: `Hall ${version >> 1}`,
-      schedule: {
-        kind: 'exact',
-        startsAt: new Date(
-          Date.parse('2026-10-01T20:00:00Z') + version * 86_400_000,
-        )
-          .toISOString()
-          .replace('.000', ''),
-        timezone: 'America/Mexico_City',
-      },
+      schedule: exactAt(
+        Date.parse('2026-10-01T20:00:00Z') + version * 86_400_000,
+      ),
     },
     capturedAt: taken,
     refreshedAt: complete ? taken : null,

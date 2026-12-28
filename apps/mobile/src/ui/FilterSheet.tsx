@@ -16,6 +16,7 @@ import {
 import { Action } from './Action';
 import { Calendar } from './Calendar';
 import { Chip, chipStyles } from './Chip';
+import { screenStyles } from './screen-styles';
 import { useTheme } from './theme';
 
 // Edits stay in this draft until Apply; closing the sheet unmounts it.
@@ -67,7 +68,7 @@ export function FilterSheet({
           accessibilityRole="button"
           accessibilityLabel="Close filters without applying"
           onPress={onClose}
-          style={styles.close}
+          style={screenStyles.touchTarget}
         >
           <Text
             maxFontSizeMultiplier={1.6}
@@ -97,7 +98,7 @@ export function FilterSheet({
               />
             )),
           )}
-        {hiddenSection !== 'date' && draft.date === 'custom' && (
+        {draft.date === 'custom' && (
           <View style={styles.calendar}>
             <Text
               accessibilityLiveRegion="polite"
@@ -194,12 +195,6 @@ const styles = StyleSheet.create({
     borderBottomWidth: 1,
   },
   title: { fontSize: 24, fontWeight: '600', flexShrink: 1 },
-  close: {
-    minHeight: 48,
-    minWidth: 48,
-    justifyContent: 'center',
-    alignItems: 'center',
-  },
   content: {
     padding: 16,
     gap: 24,

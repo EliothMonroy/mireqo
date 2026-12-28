@@ -8,40 +8,37 @@ import {
   View,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import type { Area } from '@mireqo/contracts';
+import type { DiscoverySession } from '../../data/discovery-session';
 import { useTheme } from '../../ui/theme';
 import { Notice } from '../../ui/ListStates';
-export interface LocationSelectorProps {
+import { screenStyles } from '../../ui/screen-styles';
+export function LocationSelector({
+  data,
+  title,
+  onChosen,
+  onClose,
+}: {
+  data: DiscoverySession;
   // Replaces the picture, the heading and the question under it.
   title?: string;
-  areas: Area[];
-  selectedId?: string;
-  loading: boolean;
-  error: string | null;
-  persistenceError: string | null;
-  onRetryPersistence: () => void;
-  onSelect: (areaId: string) => void;
-  onRetry: () => void;
+  onChosen: () => void;
   onClose?: () => void;
-}
-export function LocationSelector({
-  title,
-  areas,
-  selectedId,
-  loading,
-  error,
-  persistenceError,
-  onRetryPersistence,
-  onSelect,
-  onRetry,
-  onClose,
-}: LocationSelectorProps) {
+}) {
   const theme = useTheme();
+  const { areaProblem, selectedArea } = data;
+  function select(id: string) {
+    data.selectArea(id);
+    // A choice is not kept until the stored area has been read: stay here,
+    // with the message and its retry when the reading failed.
+    if (selectedArea || !(data.hydrating || areaProblem)) onChosen();
+  }
   return (
     <SafeAreaView
-      style={[styles.screen, { backgroundColor: theme.background }]}
+      style={[screenStyles.screen, { backgroundColor: theme.background }]}
     >
-      <ScrollView contentContainerStyle={styles.content}>
+      <ScrollView
+        contentContainerStyle={[screenStyles.content, styles.content]}
+      >
         <View style={styles.top}>
           <Text style={[styles.brand, { color: theme.accent }]}>MIREQO</Text>
           {onClose && (
@@ -49,7 +46,7 @@ export function LocationSelector({
               accessibilityRole="button"
               accessibilityLabel="Close area selection"
               onPress={onClose}
-              style={styles.close}
+              style={screenStyles.touchTarget}
             >
               <Text style={{ color: theme.text, fontSize: 16 }}>Close</Text>
             </Pressable>
@@ -65,7 +62,7 @@ export function LocationSelector({
         <Text
           accessibilityRole="header"
           maxFontSizeMultiplier={title ? 1.6 : undefined}
-          style={[styles.title, { color: theme.text }]}
+          style={[screenStyles.title, styles.title, { color: theme.text }]}
         >
           {title ??
             (onClose ? 'A change of scene.' : 'Good things\nare close by.')}
@@ -78,38 +75,34 @@ export function LocationSelector({
             WHERE SHALL WE GO?
           </Text>
         )}
-        {loading && (
+        {(data.areasLoading || data.hydrating) && (
           <ActivityIndicator
             accessibilityLabel="Loading supported areas"
             color={theme.accent}
           />
         )}
-        {error && (
+        {data.areasError && (
           <Notice
-            message={error}
+            message={data.areasError}
             label="Try loading areas again"
-            onPress={onRetry}
+            onPress={data.retryAreas}
           />
         )}
-        {persistenceError && (
-          <Notice
-            message={persistenceError}
-            label="Retry local preferences"
-            onPress={onRetryPersistence}
-          />
-        )}
-        {areas.map((area, index) => (
+        {areaProblem && <Notice {...areaProblem} />}
+        {data.areas.map((area, index) => (
           <Pressable
             key={area.id}
             accessibilityRole="button"
             accessibilityLabel={`Choose ${area.name}, ${area.administrativeContext}`}
-            accessibilityState={{ selected: area.id === selectedId }}
-            onPress={() => onSelect(area.id)}
+            accessibilityState={{ selected: area.id === selectedArea?.id }}
+            onPress={() => select(area.id)}
             style={({ pressed }) => [
               styles.area,
               {
                 backgroundColor:
-                  area.id === selectedId ? theme.accentSoft : theme.surface,
+                  area.id === selectedArea?.id
+                    ? theme.accentSoft
+                    : theme.surface,
                 borderColor: theme.border,
                 opacity: pressed ? 0.7 : 1,
               },
@@ -134,7 +127,7 @@ export function LocationSelector({
               accessibilityElementsHidden
               style={[styles.arrow, { color: theme.accent }]}
             >
-              {area.id === selectedId ? '✓' : '↗'}
+              {area.id === selectedArea?.id ? '✓' : '↗'}
             </Text>
           </Pressable>
         ))}
@@ -152,14 +145,7 @@ export function LocationSelector({
   );
 }
 const styles = StyleSheet.create({
-  screen: { flex: 1 },
-  content: {
-    padding: 24,
-    width: '100%',
-    maxWidth: 640,
-    alignSelf: 'center',
-    paddingBottom: 40,
-  },
+  content: { maxWidth: 640 },
   top: {
     flexDirection: 'row',
     justifyContent: 'space-between',
@@ -167,20 +153,8 @@ const styles = StyleSheet.create({
     marginBottom: 24,
   },
   brand: { fontSize: 14, fontWeight: '800', letterSpacing: 3 },
-  close: {
-    minHeight: 48,
-    minWidth: 48,
-    justifyContent: 'center',
-    alignItems: 'center',
-  },
   hero: { width: '100%', height: 165, borderRadius: 24, marginBottom: 28 },
-  title: {
-    fontSize: 36,
-    lineHeight: 40,
-    letterSpacing: -1.2,
-    fontWeight: '600',
-    marginBottom: 14,
-  },
+  title: { lineHeight: 40, marginBottom: 14 },
   description: { fontSize: 16, lineHeight: 24, marginBottom: 28 },
   eyebrow: {
     fontSize: 11,

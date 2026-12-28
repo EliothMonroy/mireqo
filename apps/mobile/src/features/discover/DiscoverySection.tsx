@@ -12,35 +12,34 @@ import {
 import { Action } from '../../ui/Action';
 import { useTheme } from '../../ui/theme';
 import { EventCardPlaceholders, Notice } from '../../ui/ListStates';
+import { Heading } from '../../ui/Headings';
 import { screenStyles as styles } from '../../ui/screen-styles';
 import { Card } from './DiscoveryParts';
+// The way out of an empty section. A section without one is hidden when empty.
+type EmptyRecovery = { label: string; onPress: () => void };
 export function DiscoverySection({
   scope,
   title,
-  general = false,
   onOpen,
   onRestart,
-  onEmptyRecovery,
+  emptyRecovery,
 }: {
   scope: DiscoveryScope;
   title: string;
-  general?: boolean;
   onOpen: (scope: DiscoveryScope) => void;
   onRestart: () => void;
-  onEmptyRecovery: () => void;
+  emptyRecovery?: EmptyRecovery;
 }) {
   return (
     <Preview
       result={useDiscoveryPreview(scope)}
       title={title}
-      general={general}
-      seeAll={general ? 'See all events' : `See all ${title.toLowerCase()}`}
+      seeAll={
+        emptyRecovery ? 'See all events' : `See all ${title.toLowerCase()}`
+      }
       onSeeAll={() => onOpen(scope)}
       onRestart={onRestart}
-      emptyRecovery={{
-        label: scope.date === 'default' ? 'Change area' : 'Reset date',
-        onPress: onEmptyRecovery,
-      }}
+      emptyRecovery={emptyRecovery}
     />
   );
 }
@@ -67,13 +66,11 @@ export function RecommendedSection({
     />
   );
 }
-// Only the general section stays when empty, offering a way out.
 function Preview({
   result,
   title,
   name = title.toLowerCase(),
   subtitle,
-  general = false,
   seeAll,
   onSeeAll,
   onRestart,
@@ -84,31 +81,20 @@ function Preview({
   // Names the section inside its loading and retry labels.
   name?: string;
   subtitle?: string;
-  general?: boolean;
   seeAll: string;
   onSeeAll: () => void;
   onRestart: () => void;
-  emptyRecovery?: { label: string; onPress: () => void };
+  emptyRecovery?: EmptyRecovery;
 }) {
   const theme = useTheme();
-  if (
-    !general &&
-    result.data?.items.length === 0 &&
-    !result.error &&
-    !result.isFetching
-  )
-    return null;
+  const empty =
+    result.data?.items.length === 0 && !result.error && !result.isFetching;
+  if (empty && !emptyRecovery) return null;
   return (
     <View style={styles.section}>
       <View style={styles.row}>
         <View style={local.titles}>
-          <Text
-            accessibilityRole="header"
-            maxFontSizeMultiplier={2.2}
-            style={[styles.heading, { color: theme.text }]}
-          >
-            {title}
-          </Text>
+          <Heading title={title} maxFontSizeMultiplier={2.2} />
           {subtitle && (
             <Text style={[styles.copy, { color: theme.muted }]}>
               {subtitle}
@@ -142,30 +128,20 @@ function Preview({
         />
       )}
       {result.data?.items.map((event) => (
-        <Card
-          key={event.id}
-          event={event}
-          area={result.data!.area}
-          demo={result.data!.demo}
-          asOf={result.data!.context.asOf}
-        />
+        <Card key={event.id} event={event} source={result.data!} />
       ))}
-      {emptyRecovery &&
-        general &&
-        result.data?.items.length === 0 &&
-        !result.error &&
-        !result.isFetching && (
-          <View style={styles.gap}>
-            <Text style={[styles.copy, { color: theme.muted }]}>
-              No events match this area and date. Try another date or area.
-            </Text>
-            <Action
-              secondary
-              label={emptyRecovery.label}
-              onPress={emptyRecovery.onPress}
-            />
-          </View>
-        )}
+      {empty && emptyRecovery && (
+        <View style={styles.gap}>
+          <Text style={[styles.copy, { color: theme.muted }]}>
+            No events match this area and date. Try another date or area.
+          </Text>
+          <Action
+            secondary
+            label={emptyRecovery.label}
+            onPress={emptyRecovery.onPress}
+          />
+        </View>
+      )}
     </View>
   );
 }

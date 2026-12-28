@@ -72,7 +72,7 @@ export function toggleCategory(
       : inCatalogOrder([...filters.category, id]),
   };
 }
-export interface FilterChip {
+interface FilterChip {
   key: string;
   label: string;
   without: SearchFilters;
@@ -128,7 +128,6 @@ export function filterChips(
 export function countFilters(filters: SearchFilters): number {
   return filterChips(filters).length;
 }
-// The API parameters for a submitted query and applied filters.
 export function searchRequest(query: string | null, filters: SearchFilters) {
   return {
     ...(query === null ? {} : { q: query }),
@@ -142,7 +141,7 @@ export function searchRequest(query: string | null, filters: SearchFilters) {
   };
 }
 
-export const MAX_RECENT_SEARCHES = 8;
+const MAX_RECENT_SEARCHES = 8;
 export function addRecentSearch(recent: string[], text: string): string[] {
   const value = text.trim();
   const key = normalizeSearchText(value);
@@ -158,8 +157,7 @@ export function removeRecentSearch(recent: string[], text: string): string[] {
 // Suggestions come only from this device's recent searches and the categories.
 export function searchSuggestions(recent: string[], text: string) {
   const typed = normalizeSearchText(text);
-  if (!typed)
-    return { recent: text.trim() ? [] : recent, categories: [] as never[] };
+  if (!typed) return { recent: text.trim() ? [] : recent, categories: [] };
   return {
     recent: recent.filter((item) => normalizeSearchText(item).includes(typed)),
     categories: categories.filter((item) =>

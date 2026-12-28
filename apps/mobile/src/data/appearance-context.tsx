@@ -6,21 +6,14 @@ export const AppearanceContext = createContext<AppearancePreference | null>(
 export function useAppearance() {
   const store = useContext(AppearanceContext);
   if (!store) throw new Error('Appearance provider is missing');
-  const { hydrating, error } = useSyncExternalStore(
+  const { hydrating } = useSyncExternalStore(
     store.subscribe,
-    store.getSnapshot,
     store.getSnapshot,
   );
   return {
     choice: store.choice(),
     choose: store.choose,
     hydrating,
-    problem: error
-      ? {
-          message: error,
-          label: store.restored() ? 'Retry saving' : 'Retry loading',
-          onPress: store.retry,
-        }
-      : null,
+    problem: store.problem(),
   };
 }

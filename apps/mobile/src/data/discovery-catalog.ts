@@ -4,8 +4,8 @@ import {
 } from '@mireqo/contracts';
 import { request } from './catalog';
 import type { DiscoveryScope as ScreenScope } from '../domain/discovery-filters';
-// The discovery operation has no interests; recommendations use search.
-export type DiscoveryScope = Omit<ScreenScope, 'interests'>;
+// Previews of the general section and the collections; the rest uses search.
+export type DiscoveryScope = Omit<ScreenScope, 'interests' | 'category'>;
 export async function getDiscoveryContext(
   areaId: string,
   signal?: AbortSignal,
@@ -21,12 +21,9 @@ export async function getDiscoveryContext(
 }
 export async function getDiscoveryEvents(
   scope: DiscoveryScope,
-  cursor: string | null,
-  limit: number,
   signal?: AbortSignal,
 ) {
-  const params = new URLSearchParams({ ...scope, limit: String(limit) });
-  if (cursor) params.set('cursor', cursor);
+  const params = new URLSearchParams({ ...scope, limit: '2' });
   const result = parseDiscoveryEventsResponse(
     await request(`/v1/discovery/events?${params}`, signal),
   );
@@ -34,7 +31,6 @@ export async function getDiscoveryEvents(
     result.area.id !== scope.areaId ||
     result.context.token !== scope.context ||
     result.filters.date !== scope.date ||
-    result.filters.category !== (scope.category ?? null) ||
     result.filters.collection !== (scope.collection ?? null)
   )
     throw new Error('Discovery context mismatch');
@@ -46,6 +42,5 @@ export const discoveryKey = (scope: DiscoveryScope) =>
     scope.areaId,
     scope.context,
     scope.date,
-    scope.category ?? null,
     scope.collection ?? null,
   ] as const;

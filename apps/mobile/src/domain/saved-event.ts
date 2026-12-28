@@ -6,7 +6,7 @@ import {
   type EventsResponse,
   parseEventsResponse,
 } from '@mireqo/contracts';
-import { reuse } from './formatters';
+import { reuse, zonedFormat } from './formatters';
 export type EventSnapshot = {
   event: EventSummary;
   area: Area;
@@ -40,7 +40,7 @@ export function detailSnapshot(
  * How new an instant taken from the phone's clock is. One still to come was
  * taken before the clock was set back, so it counts as the oldest.
  */
-export function freshness(instant: string | null, now: number): number {
+function freshness(instant: string | null, now: number): number {
   const time = Date.parse(instant ?? '');
   return time <= now ? time : -Infinity;
 }
@@ -68,11 +68,10 @@ function withKnownDetails(
   };
 }
 /**
- * The event as last seen, with the newest details known of it. Whole snapshots
+ * One event as last seen, with the newest details known of it. Whole snapshots
  * are chosen where possible, so that the same candidates give the same object.
  */
 export function newestEventSnapshot(
-  id: string,
   candidates: (EventSnapshot | undefined)[],
   now = Date.now(),
 ): EventSnapshot | undefined {
@@ -82,7 +81,7 @@ export function newestEventSnapshot(
   let newest: EventSnapshot | undefined;
   let detailed: EventSnapshot | undefined;
   for (const candidate of candidates) {
-    if (candidate?.event.id !== id) continue;
+    if (!candidate) continue;
     if (!newest || seen(candidate) > seen(newest)) newest = candidate;
     if (
       candidate.details &&
@@ -108,12 +107,6 @@ export function parseSnapshot(raw: string): EventSnapshot {
   const value = JSON.parse(raw) as EventSnapshot;
   if (!validEventId(value?.event?.id))
     throw new Error('Invalid snapshot identity');
-  parseEventsResponse({
-    area: value.area,
-    demo: value.demo,
-    items: [value.event],
-    nextCursor: null,
-  });
   if (
     !Number.isFinite(Date.parse(value.capturedAt)) ||
     (value.refreshedAt !== null &&
@@ -128,19 +121,23 @@ export function parseSnapshot(raw: string): EventSnapshot {
       details: value.details,
     });
     if (!value.refreshedAt) throw new Error('Missing detail freshness');
-  } else if (value.refreshedAt !== null)
-    throw new Error('Invalid summary freshness');
+  } else {
+    parseEventsResponse({
+      area: value.area,
+      demo: value.demo,
+      items: [value.event],
+      nextCursor: null,
+    });
+    if (value.refreshedAt !== null)
+      throw new Error('Invalid summary freshness');
+  }
   return value;
 }
-const dayFormat = reuse(
-  (timeZone) =>
-    new Intl.DateTimeFormat('en-US', {
-      timeZone,
-      year: 'numeric',
-      month: '2-digit',
-      day: '2-digit',
-    }),
-);
+const dayFormat = zonedFormat({
+  year: 'numeric',
+  month: '2-digit',
+  day: '2-digit',
+});
 export function localDay(instant: number, timezone: string): string {
   const parts = dayFormat(timezone).formatToParts(instant);
   const part = (type: string) => parts.find((p) => p.type === type)!.value;
@@ -166,7 +163,7 @@ const eventDay = once<Scheduled>(({ event: { schedule } }) =>
       : localDay(Date.parse(schedule.startsAt), schedule.timezone),
 );
 
-export type TemporalState = 'upcoming' | 'ended' | 'date-passed' | 'undated';
+type TemporalState = 'upcoming' | 'ended' | 'date-passed' | 'undated';
 /** The state of any number of events at one instant. */
 export function temporalStateAt(now: number) {
   const today = reuse((timezone) => localDay(now, timezone));
@@ -259,9 +256,7 @@ export function validEventId(value: unknown): value is string {
 const pastKey = once<EventSnapshot>((snapshot) =>
   snapshot.details?.endsAt
     ? localTime(snapshot.details.endsAt, snapshot.area.timezone)
-    : snapshot.event.schedule.kind === 'unannounced'
-      ? '9999'
-      : `${eventDay(snapshot)}~`,
+    : `${eventDay(snapshot)}~`,
 );
 export function sortPastSnapshots(a: EventSnapshot, b: EventSnapshot): number {
   return (

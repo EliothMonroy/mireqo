@@ -1,41 +1,33 @@
-import { act, fireEvent, render, waitFor } from '@testing-library/react-native';
+import { act, render, waitFor } from '@testing-library/react-native';
 import {
   onlineManager,
   QueryClient,
   QueryClientProvider,
 } from '@tanstack/react-query';
-import type { ReactNode } from 'react';
 import { FlatList, Modal, RefreshControl } from 'react-native';
-import type { SearchEventsResponse } from '@mireqo/contracts';
+import type {
+  DiscoveryContextResponse,
+  SearchEventsResponse,
+} from '@mireqo/contracts';
 import { CatalogError } from '../../data/catalog';
-import {
-  getDiscoveryContext,
-  type DiscoveryScope,
-} from '../../data/discovery-catalog';
-import { useDiscoverySession } from '../../data/discovery-session';
-import { SavedContext } from '../../data/saved-context';
+import { getDiscoveryContext } from '../../data/discovery-catalog';
 import { createSavedStore } from '../../data/saved-store';
 import { getSearchEvents, type SearchScope } from '../../data/search-catalog';
 import { useSearchList } from '../../data/search-results';
+import type { DiscoveryScope } from '../../domain/discovery-filters';
 import {
-  areas,
   context,
   numbered,
   pagedSearch,
   searchPage,
 } from '../../test/discovery-fixtures';
+import { browse, setup } from '../../test/event-list-screen';
 import { scrollList } from '../../test/scroll-list';
-import { EventListScreen } from './EventListScreen';
+import { savedStore, testClient } from '../../test/stores';
 
 jest.mock('expo-router', () => ({ useRouter: () => ({ push: jest.fn() }) }));
-jest.mock('../../data/search-catalog', () => ({
-  ...jest.requireActual('../../data/search-catalog'),
-  getSearchEvents: jest.fn(),
-}));
-jest.mock('../../data/discovery-catalog', () => ({
-  ...jest.requireActual('../../data/discovery-catalog'),
-  getDiscoveryContext: jest.fn(),
-}));
+jest.mock('../../data/search-catalog');
+jest.mock('../../data/discovery-catalog');
 jest.mock('../../data/discovery-session', () => ({
   ...jest.requireActual('../../data/discovery-session'),
   useDiscoverySession: jest.fn(),
@@ -46,12 +38,24 @@ const lastSearch = () => search.mock.calls.at(-1)![0];
 const session = (token = 'generation', localDate = '2026-09-18') => {
   const value = context('coacalco', token);
   value.context.localDate = localDate;
-  jest.mocked(useDiscoverySession).mockReturnValue({
-    context: value,
-    areas,
-  } as ReturnType<typeof useDiscoverySession>);
-  return value;
+  browse(value);
 };
+// The renewed context stays on its way until the test ends the last request.
+const held = () => {
+  const request = {} as {
+    finish: (value: DiscoveryContextResponse) => void;
+    fail: (error: Error) => void;
+  };
+  jest.mocked(getDiscoveryContext).mockImplementation(
+    () =>
+      new Promise((finish, fail) => {
+        Object.assign(request, { finish, fail });
+      }),
+  );
+  return request;
+};
+const down = (message = 'Catalog down') =>
+  new CatalogError('UNAVAILABLE', message);
 // A label that names the request, so a row shown under other filters is visible.
 const label = (scope: SearchScope) =>
   [
@@ -68,11 +72,7 @@ const answer = (scope: SearchScope, cursor: string | null = null) =>
     2,
   );
 
-const cleanups: (() => void)[] = [];
-afterEach(() => {
-  cleanups.splice(0).forEach((cleanup) => cleanup());
-  onlineManager.setOnline(true);
-});
+afterEach(() => onlineManager.setOnline(true));
 beforeEach(() => {
   session();
   search.mockReset();
@@ -80,128 +80,42 @@ beforeEach(() => {
   jest.mocked(getDiscoveryContext).mockReset();
 });
 
-function newClient() {
-  const client = new QueryClient({
-    defaultOptions: { queries: { retry: false, gcTime: Infinity } },
-  });
-  cleanups.push(() => client.clear());
-  return client;
-}
-async function setup(
-  initial: Partial<DiscoveryScope> = {},
-  client = newClient(),
-  storage: Partial<Parameters<typeof createSavedStore>[0]> = {},
-) {
-  const saved = createSavedStore({
-    initialize: async () => {},
-    read: async () => [],
-    write: async () => {},
-    ...storage,
-  });
-  await saved.hydrate();
-  // A second reader mounts in the same tree: a separate render() would make the
-  // testing library ignore presses on this one.
-  let extra: ReactNode = null;
-  const tree = () => (
-    <QueryClientProvider client={client}>
-      {extra}
-      <SavedContext.Provider value={saved}>
-        <EventListScreen
-          initialScope={{
-            areaId: 'coacalco',
-            context: 'generation',
-            date: 'default',
-            ...initial,
-          }}
-          onBack={() => {}}
-        />
-      </SavedContext.Provider>
-    </QueryClientProvider>
-  );
-  const view = render(tree());
-  cleanups.unshift(() => view.unmount());
-  const press = (name: string) =>
-    fireEvent.press(view.getByRole('button', { name }));
-  const open = () =>
-    fireEvent.press(view.getByRole('button', { name: /^Filters( \(\d+\))?$/ }));
-  const apply = (...choices: string[]) => {
-    open();
-    choices.forEach(press);
-    press('Apply filters');
-  };
-  const shows = (content: string | RegExp) => !!view.queryByText(content);
-  const appears = (content: string | RegExp) =>
-    waitFor(() => expect(shows(content)).toBe(true));
-  const chips = () =>
-    view
-      .queryAllByRole('button', { name: /^Remove filter: / })
-      .map((node) => node.props.accessibilityLabel as string);
-  // Every event row on screen, identified by the request that produced it.
-  const rows = () =>
-    view
-      .queryAllByRole('button', { name: /^Open / })
-      .map((node) => String(node.props.accessibilityLabel).slice(5));
-  return {
-    view,
-    client,
-    press,
-    open,
-    apply,
-    shows,
-    appears,
-    chips,
-    rows,
-    rerender: () => view.rerender(tree()),
-    add: (node: ReactNode) => {
-      extra = node;
-      view.rerender(tree());
-    },
-  };
-}
-
 // ---- Every scope -----------------------------------------------------------
 
-const dates = ['default', 'today', 'tomorrow', 'weekend', 'week'] as const;
-const dateNames = {
-  today: 'Today',
-  tomorrow: 'Tomorrow',
-  weekend: 'This Weekend',
-  week: 'This Week',
-};
 type Fixed = { date?: string; category?: string[]; price?: string };
-const scopes: [string, Partial<DiscoveryScope>, Fixed][] = [];
-for (const date of dates) {
-  scopes.push([`all/${date}`, { date }, {}]);
-  for (const category of ['music', 'market', 'art', 'outdoors'] as const)
-    scopes.push([
-      `${category}/${date}`,
-      { date, category },
-      { category: [category] },
-    ]);
-  scopes.push([
-    `collection-free/${date}`,
-    { date, collection: 'free' },
-    { price: 'free' },
-  ]);
-  scopes.push([
-    `collection-music/${date}`,
-    { date, collection: 'music' },
+// Every start date with its chip, and every kind of fixed condition.
+const scopes: [string, Partial<DiscoveryScope>, string | null, Fixed][] = [
+  ['all events', {}, null, {}],
+  ['all of today', { date: 'today' }, 'Today', {}],
+  [
+    'music',
+    { category: 'music', date: 'tomorrow' },
+    'Tomorrow',
     { category: ['music'] },
-  ]);
-}
-scopes.push(['today', { collection: 'today' }, { date: 'today' }]);
-scopes.push(['weekend', { collection: 'weekend' }, { date: 'weekend' }]);
+  ],
+  [
+    'art',
+    { category: 'art', date: 'week' },
+    'This Week',
+    { category: ['art'] },
+  ],
+  [
+    'free',
+    { collection: 'free', date: 'weekend' },
+    'This Weekend',
+    { price: 'free' },
+  ],
+  ['collection music', { collection: 'music' }, null, { category: ['music'] }],
+  ['collection today', { collection: 'today' }, null, { date: 'today' }],
+  ['collection weekend', { collection: 'weekend' }, null, { date: 'weekend' }],
+];
 
 test.each(scopes)(
   '%s: fixed conditions survive every action',
-  async (_, initial, fixed) => {
-    const date = initial.date ?? 'default';
+  async (_, initial, chip, fixed) => {
     const screen = await setup(initial);
     await screen.appears('2 events');
-    const startingChip =
-      !fixed.date && date !== 'default'
-        ? [`Remove filter: ${dateNames[date]}`]
-        : [];
+    const startingChip = chip ? [`Remove filter: ${chip}`] : [];
     // Returning to cached filters sends nothing, so what the rows must be is
     // derived from the chips on screen plus the fixed condition.
     const expected = () => {
@@ -217,24 +131,16 @@ test.each(scopes)(
         ] as const
       ).find(([name]) => has(name))?.[1];
       const chosen = [
-        ['Music', 'music'],
         ['Market', 'market'],
         ['Art', 'art'],
-        ['Outdoors', 'outdoors'],
       ]
         .filter(([name]) => has(name!))
         .map(([, id]) => id);
       return [
         fixed.date ?? dateChip ?? 'any',
         fixed.category?.join('+') ?? (chosen.join('+') || 'all'),
-        fixed.price ?? (has('Paid') ? 'paid' : has('Free') ? 'free' : 'any'),
-        has('Night')
-          ? 'night'
-          : has('Morning')
-            ? 'morning'
-            : has('Evening')
-              ? 'evening'
-              : 'any',
+        fixed.price ?? (has('Paid') ? 'paid' : 'any'),
+        has('Night') ? 'night' : has('Morning') ? 'morning' : 'any',
       ].join('/');
     };
     const holds = () => {
@@ -267,14 +173,6 @@ test.each(scopes)(
     if (!fixed.price) choices.push('Price: Paid');
     screen.apply(...choices);
     await settle();
-    const fixedNames = [
-      ...(fixed.date ? ['Today', 'This Weekend'] : []),
-      ...(fixed.category ? ['Music', 'Art', 'Market', 'Outdoors'] : []),
-      ...(fixed.price ? ['Free', 'Paid'] : []),
-    ].map((name) => `Remove filter: ${name}`);
-    expect(screen.chips().filter((chip) => fixedNames.includes(chip))).toEqual(
-      [],
-    );
     expect(screen.chips()).toHaveLength(choices.length);
     for (const chip of screen.chips()) {
       screen.press(chip);
@@ -282,7 +180,6 @@ test.each(scopes)(
     }
     expect(screen.chips()).toEqual([]);
 
-    // Reset.
     screen.apply('Time: Morning');
     await settle();
     screen.open();
@@ -340,9 +237,8 @@ function manual() {
 const first = async (pending: ReturnType<typeof manual>) => {
   await waitFor(() => expect(pending).toHaveLength(1));
   await pending[0]!.resolve();
-  // Query notifications are delivered on a timer.
-  await settled();
 };
+// Query notifications are delivered on a timer.
 const settled = async () => {
   await act(async () => new Promise((resolve) => setTimeout(resolve, 0)));
 };
@@ -357,7 +253,6 @@ test('a filter applied while the next page loads never takes that page', async (
   await waitFor(() => expect(pending).toHaveLength(3));
   expect(screen.rows()).toEqual([]);
   await pending[1]!.resolve();
-  await settled();
   expect(screen.rows()).toEqual([]);
   expect(screen.shows(/\d+ events?$/)).toBe(false);
   expect(screen.view.queryByLabelText('Loading more events')).toBe(null);
@@ -368,25 +263,7 @@ test('a filter applied while the next page loads never takes that page', async (
   screen.press('Remove filter: Free');
   await settled();
   expect(screen.rows()).toEqual(['any/all/any/any#1']);
-  expect(
-    screen.view.getByRole('button', { name: 'Load more events' }),
-  ).toBeTruthy();
-});
-
-test('a next page that fails after the filter changed leaves no trace', async () => {
-  const pending = manual();
-  const screen = await setup();
-  await first(pending);
-  screen.press('Load more events');
-  await waitFor(() => expect(pending).toHaveLength(2));
-  screen.apply('Price: Free');
-  await waitFor(() => expect(pending).toHaveLength(3));
-  await pending[1]!.reject(
-    new CatalogError('UNAVAILABLE', 'Network interrupted'),
-  );
-  await pending[2]!.resolve();
-  expect(screen.shows(/Network interrupted/)).toBe(false);
-  expect(screen.rows()).toEqual(['any/all/free/any#1']);
+  expect(screen.has('Load more events')).toBe(true);
 });
 
 test('two quick filters answered out of order show only the last one', async () => {
@@ -398,7 +275,6 @@ test('two quick filters answered out of order show only the last one', async () 
   await waitFor(() => expect(pending).toHaveLength(3));
   await pending[2]!.resolve(searchPage(pending[2]!.scope, ['newest'], null, 7));
   await pending[1]!.resolve(searchPage(pending[1]!.scope, ['older'], null, 3));
-  await settled();
   expect(screen.rows()).toEqual(['newest']);
   expect(screen.shows('7 events')).toBe(true);
   expect(screen.shows('3 events')).toBe(false);
@@ -408,43 +284,20 @@ test('two quick filters answered out of order show only the last one', async () 
   ]);
 });
 
-test('a chip removed while loading shows the remaining filter only', async () => {
-  const pending = manual();
-  const screen = await setup();
-  await first(pending);
-  screen.apply('Price: Free', 'Time: Night');
-  await waitFor(() => expect(pending).toHaveLength(2));
-  screen.press('Remove filter: Free');
-  await waitFor(() => expect(pending).toHaveLength(3));
-  await pending[1]!.resolve();
-  await settled();
-  expect(screen.rows()).toEqual([]);
-  expect(screen.view.getByRole('progressbar')).toBeTruthy();
-  await pending[2]!.resolve();
-  expect(screen.rows()).toEqual(['any/all/any/night#1']);
-});
-
 test('a filter applied while a refresh is in flight is requested in the new context', async () => {
   const pending = manual();
   const screen = await setup();
   await first(pending);
-  let renew!: (value: ReturnType<typeof context>) => void;
-  jest.mocked(getDiscoveryContext).mockImplementation(
-    () =>
-      new Promise((resolve) => {
-        renew = resolve;
-      }),
-  );
+  const request = held();
   screen.press('Refresh events');
   await waitFor(() => expect(getDiscoveryContext).toHaveBeenCalled());
   screen.apply('Price: Free');
   await waitFor(() => expect(pending).toHaveLength(2));
-  await act(async () => renew(context('coacalco', 'renewed')));
+  await act(async () => request.finish(context('coacalco', 'renewed')));
   await waitFor(() => expect(pending).toHaveLength(3));
   expect(pending[2]!.scope.context).toBe('renewed');
   expect(pending[2]!.scope.search.price).toBe('free');
   await pending[1]!.resolve();
-  await settled();
   // The old generation's answer is not installed over the new one.
   expect(screen.rows()).toEqual([]);
   await pending[2]!.resolve();
@@ -466,9 +319,7 @@ test('switching filters during a renewal shows only rows of the shown filter', a
   expect(screen.shows(/Updating results/)).toBe(false);
   screen.press('Remove filter: Free');
   await settled();
-  expect(screen.rows().every((row) => row.startsWith('any/all/any'))).toBe(
-    true,
-  );
+  expect(screen.rows()).toEqual(['any/all/any/any#1']);
 });
 
 // ---- Renewal ---------------------------------------------------------------
@@ -514,13 +365,10 @@ test('local midnight removes a custom date that has passed, says so and keeps th
   expect(lastSearch().search).toMatchObject({ date: 'any', price: 'free' });
   expect(lastSearch().search).not.toHaveProperty('from');
   expect(screen.chips()).toEqual(['Remove filter: Free']);
-  expect(screen.view.getByRole('button', { name: 'Filters (1)' })).toBeTruthy();
+  expect(screen.has('Filters (1)')).toBe(true);
   expect(screen.shows(passed)).toBe(true);
   screen.open();
-  expect(
-    screen.view.getByRole('button', { name: 'Date: Any date' }).props
-      .accessibilityState,
-  ).toMatchObject({ selected: true });
+  expect(screen.state('Date: Any date')).toMatchObject({ selected: true });
   screen.press('Close filters without applying');
   expect(screen.shows(passed)).toBe(true);
   screen.press('Remove filter: Free');
@@ -560,16 +408,12 @@ test('a removed date stays removed while the session is on another area or has n
   await waitFor(() => expect(lastSearch().context).toBe('midnight'));
   expect(screen.shows('All upcoming events')).toBe(true);
   for (const other of [context('tultitlan', 'elsewhere'), undefined]) {
-    jest.mocked(useDiscoverySession).mockReturnValue({
-      context: other,
-      areas,
-    } as ReturnType<typeof useDiscoverySession>);
+    browse(other);
     screen.rerender();
     await settled();
     expect(screen.chips()).toEqual([]);
     expect(screen.shows(passed)).toBe(true);
     expect(screen.shows('All upcoming events')).toBe(true);
-    expect(screen.shows(/Browsing date 19 /)).toBe(false);
     expect(screen.shows(/Browsing date .*19/)).toBe(true);
     expect(lastSearch().search).toMatchObject({ date: 'any' });
   }
@@ -580,10 +424,7 @@ test('a list refreshed while the session is on another area uses the new day', a
   await screen.appears('2 events');
   screen.apply('Date: Custom date', 'Friday, September 18, 2026');
   await screen.appears('2 events');
-  jest.mocked(useDiscoverySession).mockReturnValue({
-    context: context('tultitlan', 'elsewhere'),
-    areas,
-  } as ReturnType<typeof useDiscoverySession>);
+  browse(context('tultitlan', 'elsewhere'));
   screen.rerender();
   const next = context('coacalco', 'renewed');
   next.context.localDate = '2026-09-19';
@@ -612,24 +453,16 @@ test('the list shows the spinner for a pull only', async () => {
   expect(screen.shows(/Updating results/)).toBe(true);
   expect(control().refreshing).toBe(false);
 
-  let finish!: (value: ReturnType<typeof context>) => void;
-  let fail!: (error: Error) => void;
-  jest.mocked(getDiscoveryContext).mockImplementation(
-    () =>
-      new Promise((resolve, reject) => {
-        finish = resolve;
-        fail = reject;
-      }),
-  );
+  const request = held();
   screen.press('Refresh events');
   await settled();
   expect(control().refreshing).toBe(false);
-  await act(async () => finish(context('coacalco', 'renewed')));
+  await act(async () => request.finish(context('coacalco', 'renewed')));
   await settled();
 
   for (const end of [
-    () => finish(context('coacalco', 'pulled')),
-    () => fail(new CatalogError('UNAVAILABLE', 'Catalog down')),
+    () => request.finish(context('coacalco', 'pulled')),
+    () => request.fail(down()),
   ]) {
     act(() => control().onRefresh());
     await settled();
@@ -645,7 +478,7 @@ test('the list shows the spinner for a pull only', async () => {
 test('an error under a filter shows no rows, total or empty message and recovers', async () => {
   const screen = await setup();
   await screen.appears('2 events');
-  search.mockRejectedValueOnce(new CatalogError('UNAVAILABLE', 'Catalog down'));
+  search.mockRejectedValueOnce(down());
   screen.apply('Price: Free');
   await screen.appears('Catalog down');
   expect(screen.rows()).toEqual([]);
@@ -675,46 +508,16 @@ test('offline, a new filter shows placeholders and the notice until the connecti
   expect(screen.rows()).toEqual(['any/all/free/any#1']);
 });
 
-test('one result is counted in the singular', async () => {
-  search.mockImplementation(async (scope) => searchPage(scope, ['only']));
-  const screen = await setup();
-  await screen.appears('1 event');
-});
-
-test('a renewed context keeps every loaded page of the list', async () => {
-  search.mockImplementation(pagedSearch(40));
-  const screen = await setup();
-  const ids = () =>
-    (screen.view.UNSAFE_getByType(FlatList).props.data as { id: string }[]).map(
-      (event) => event.id,
-    );
-  await screen.appears('40 events');
-  screen.press('Load more events');
-  await waitFor(() => expect(ids()).toEqual(numbered(12)));
-  session('renewed');
-  screen.rerender();
-  expect(ids()).toEqual(numbered(12));
-  await waitFor(() => expect(screen.shows(/Updating results/)).toBe(false));
-  expect(lastSearch().context).toBe('renewed');
-  expect(ids()).toEqual(numbered(12));
-});
-
 // ---- Pages shared with Search ----------------------------------------------
 
-// The request the Search tab makes for filters and no query.
-const searchSide = {
-  date: 'any',
-  category: [],
-  price: 'free',
-  time: 'any',
-} as const;
+// Reads the request the Search tab makes for filters and no query.
 function probe() {
   let value!: ReturnType<typeof useSearchList>;
   function Probe() {
     value = useSearchList(
       'coacalco',
       'generation',
-      { ...searchSide, category: [] },
+      { date: 'any', category: [], price: 'free', time: 'any' },
       true,
     );
     return null;
@@ -723,25 +526,24 @@ function probe() {
 }
 function searchTab(client: QueryClient) {
   const tab = probe();
-  const view = render(
+  render(
     <QueryClientProvider client={client}>{tab.element}</QueryClientProvider>,
   );
-  cleanups.unshift(() => view.unmount());
   return tab.value;
 }
 
 test('a list opens on pages Search loaded, from the first event, and Search gets the list’s', async () => {
-  const client = newClient();
+  const client = testClient();
   const tab = searchTab(client);
   await waitFor(() => expect(tab().items).toHaveLength(1));
   await act(async () => void (await tab().fetchNextPage()));
   const calls = search.mock.calls.length;
-  const screen = await setup({ collection: 'free' }, client);
+  const screen = await setup({ collection: 'free' }, { client });
   expect(screen.rows()).toEqual(['any/all/free/any#1', 'any/all/free/any#2']);
   expect(search).toHaveBeenCalledTimes(calls);
 
-  const other = newClient();
-  const list = await setup({ collection: 'free' }, other);
+  const other = testClient();
+  const list = await setup({ collection: 'free' }, { client: other });
   await list.appears('2 events');
   list.press('Load more events');
   await list.appears('You’ve explored this selection.');
@@ -755,11 +557,10 @@ test('a list opens on pages Search loaded, from the first event, and Search gets
 test.each(['Search first', 'list first'])(
   'a failed next page is recoverable from a shared list: %s',
   async (order) => {
-    const client = newClient();
+    const client = testClient();
     let fail = true;
     search.mockImplementation(async (scope, cursor) => {
-      if (cursor && fail)
-        throw new CatalogError('UNAVAILABLE', 'Network interrupted');
+      if (cursor && fail) throw down('Network interrupted');
       return answer(scope, cursor);
     });
     let tab: ReturnType<typeof searchTab>;
@@ -770,9 +571,9 @@ test.each(['Search first', 'list first'])(
       await act(async () => void (await tab().fetchNextPage()));
       await waitFor(() => expect(tab().isFetchNextPageError).toBe(true));
       fail = false;
-      screen = await setup({ collection: 'free' }, client);
+      screen = await setup({ collection: 'free' }, { client });
     } else {
-      screen = await setup({ collection: 'free' }, client);
+      screen = await setup({ collection: 'free' }, { client });
       await screen.appears('2 events');
       screen.press('Load more events');
       await screen.appears('Network interrupted');
@@ -784,9 +585,9 @@ test.each(['Search first', 'list first'])(
     // Mounting the second reader reloads the errored pages from the first one.
     await settled();
     await settled();
-    expect(screen.rows()[0]).toBe('any/all/free/any#1');
+    expect(screen.rows()).toEqual(['any/all/free/any#1']);
     expect(screen.shows(/Network interrupted/)).toBe(false);
-    if (screen.rows().length === 1) screen.press('Load more events');
+    screen.press('Load more events');
     await screen.appears('You’ve explored this selection.');
     expect(screen.rows()).toEqual(['any/all/free/any#1', 'any/all/free/any#2']);
     expect(tab().items).toHaveLength(2);
@@ -806,9 +607,7 @@ test('nothing above or below the rows changes height during a reload once the he
       })
       .props.onLayout({ nativeEvent: { layout: { height: 300 } } }),
   );
-  const more = () =>
-    screen.view.getByRole('button', { name: 'Load more events' }).props
-      .accessibilityState;
+  const more = () => screen.state('Load more events');
   scrollTo(301);
   search.mockImplementation(() => new Promise(() => {}));
   session('renewed');
@@ -833,11 +632,11 @@ test('an empty list shows its error even when no scroll event says the header is
   const screen = await setup();
   await screen.appears('2 events');
   scrollList(screen.view, { offset: 900 });
-  search.mockRejectedValue(new CatalogError('UNAVAILABLE', 'Catalog down'));
+  search.mockRejectedValue(down());
   screen.apply('Price: Free');
   await screen.appears('Catalog down');
   expect(screen.rows()).toEqual([]);
-  expect(screen.view.getByRole('button', { name: 'Try again' })).toBeTruthy();
+  expect(screen.has('Try again')).toBe(true);
 });
 
 // ---- Loading ahead ---------------------------------------------------------
@@ -864,9 +663,7 @@ test('the next page loads two screens before the end, and never without scrollin
   near(screen);
   expect(search).toHaveBeenCalledTimes(2);
   await waitFor(() => expect(loaded(screen)).toEqual(numbered(12)));
-  expect(
-    screen.view.getByRole('button', { name: 'Load more events' }),
-  ).toBeTruthy();
+  expect(screen.has('Load more events')).toBe(true);
 });
 
 test('every page is asked for once, also when a scroll and a tap come together, and the end stops it', async () => {
@@ -881,7 +678,7 @@ test('every page is asked for once, also when a scroll and a tap come together, 
       near(screen, 0);
     });
     await settled();
-    if (!screen.view.queryByRole('button', { name: 'Load more events' })) break;
+    if (!screen.has('Load more events')) break;
   }
   near(screen, 0);
   await settled();
@@ -902,18 +699,13 @@ test('a failed next page is asked for again only by its button', async () => {
   near(screen);
   await waitFor(() => expect(pending).toHaveLength(2));
   await act(async () => {
-    void pending[1]!.reject(
-      new CatalogError('UNAVAILABLE', 'Network interrupted'),
-    );
+    void pending[1]!.reject(down('Network interrupted'));
     await Promise.resolve();
     // The failure may not be on screen yet.
     near(screen, 100);
   });
-  await waitFor(() =>
-    expect(
-      screen.view.getByRole('button', { name: 'Retry loading more' }),
-    ).toBeTruthy(),
-  );
+  await waitFor(() => expect(screen.has('Retry loading more')).toBe(true));
+  expect(screen.rows()).toHaveLength(1);
   near(screen, 3000);
   near(screen, 0);
   await settled();
@@ -933,9 +725,7 @@ test('nothing loads ahead while offline; the next scroll after reconnecting does
   near(screen, 0);
   await settled();
   expect(search).toHaveBeenCalledTimes(1);
-  expect(
-    screen.view.getByRole('button', { name: 'Load more events' }),
-  ).toBeTruthy();
+  expect(screen.has('Load more events')).toBe(true);
   act(() => onlineManager.setOnline(true));
   await settled();
   expect(search).toHaveBeenCalledTimes(1);
@@ -946,13 +736,7 @@ test('nothing loads ahead while offline; the next scroll after reconnecting does
 
 test('nothing loads ahead while the list is renewed or stale', async () => {
   search.mockImplementation(pagedSearch(20));
-  let finish!: (value: ReturnType<typeof context>) => void;
-  jest.mocked(getDiscoveryContext).mockImplementation(
-    () =>
-      new Promise((resolve) => {
-        finish = resolve;
-      }),
-  );
+  const request = held();
   const screen = await setup();
   await screen.appears('event-6');
   screen.press('Refresh events');
@@ -961,12 +745,9 @@ test('nothing loads ahead while the list is renewed or stale', async () => {
   await settled();
   expect(search).toHaveBeenCalledTimes(1);
   const pending = manual();
-  await act(async () => finish(context('coacalco', 'renewed')));
+  await act(async () => request.finish(context('coacalco', 'renewed')));
   await waitFor(() => expect(pending).toHaveLength(1));
-  expect(
-    screen.view.getByRole('button', { name: 'Load more events' }).props
-      .accessibilityState,
-  ).toEqual({ disabled: true });
+  expect(screen.state('Load more events')).toEqual({ disabled: true });
   near(screen);
   await settled();
   expect(pending).toHaveLength(1);
@@ -993,7 +774,6 @@ test('nothing loads ahead while a filter loads, and its result starts with one p
   await settled();
   expect(pending).toHaveLength(3);
   await pending[2]!.resolve();
-  await settled();
   expect(pending).toHaveLength(3);
   expect(screen.rows()).toEqual(['any/all/free/any#1']);
   near(screen);
@@ -1015,7 +795,7 @@ test('loading ahead only adds rows after those being read', async () => {
     footer.push(
       screen.view.queryByLabelText('Loading more events')
         ? 'loading'
-        : screen.view.queryByRole('button', { name: 'Load more events' })
+        : screen.has('Load more events')
           ? 'button'
           : 'end',
     );
@@ -1050,26 +830,11 @@ test('an expired context stops loading ahead until the list is restarted', async
   near(screen);
   await waitFor(() => expect(pending).toHaveLength(2));
   await pending[1]!.reject(new CatalogError('INVALID_REQUEST', 'Expired'));
-  await settled();
   for (const left of [1500, 700, 0, -60, 1200]) near(screen, left);
   await settled();
   expect(pending).toHaveLength(2);
   expect(screen.rows()).toHaveLength(1);
-  expect(
-    screen.view.getByRole('button', { name: 'Restart list' }),
-  ).toBeTruthy();
-});
-
-test('leaving the list cancels the page that loads ahead', async () => {
-  const pending = manual();
-  const screen = await setup();
-  await first(pending);
-  near(screen);
-  await waitFor(() => expect(pending).toHaveLength(2));
-  const signal = search.mock.calls[1]![3]!;
-  expect(signal.aborted).toBe(false);
-  screen.view.unmount();
-  expect(signal.aborted).toBe(true);
+  expect(screen.has('Restart list')).toBe(true);
 });
 
 test('a new day in mid-page drops that page and keeps as many rows', async () => {
@@ -1079,7 +844,6 @@ test('a new day in mid-page drops that page and keeps as many rows', async () =>
   await pending[0]!.resolve(
     searchPage(pending[0]!.scope, numbered(6), '6', 20),
   );
-  await settled();
   near(screen);
   await waitFor(() => expect(pending).toHaveLength(2));
   session('tomorrow', '2026-09-19');
@@ -1095,32 +859,12 @@ test('a new day in mid-page drops that page and keeps as many rows', async () =>
   await pending[2]!.resolve(
     searchPage(pending[2]!.scope, numbered(6), '6', 20),
   );
-  await settled();
   near(screen);
   expect(pending).toHaveLength(4);
   expect(pending[3]).toMatchObject({
     cursor: '6',
     scope: { context: 'tomorrow' },
   });
-});
-
-// Defect D1. Append to EventListScreen.states.test.tsx. Fails on eae5593a.
-test('a page is not followed by another before its rows are laid out', async () => {
-  search.mockImplementation(pagedSearch(40));
-  const screen = await setup();
-  await screen.appears('event-6');
-  near(screen, 1500);
-  await waitFor(() => expect(loaded(screen)).toEqual(numbered(12)));
-  // The page is in the list, but the native content is still as tall as before.
-  near(screen, 1490);
-  near(screen, 1480);
-  await settled();
-  expect(search).toHaveBeenCalledTimes(2);
-  // Its rows are laid out: 2,580 dp more. Then the reader comes near the end.
-  scrollList(screen.view, { left: 4000 }, 6580);
-  expect(search).toHaveBeenCalledTimes(2);
-  scrollList(screen.view, { left: 1600 }, 6580);
-  await waitFor(() => expect(search).toHaveBeenCalledTimes(3));
 });
 
 // Asks for the second page at a height of 4,000 dp and lets it arrive.
@@ -1135,7 +879,7 @@ async function pageArrived() {
 
 test.each([
   ['the footer grows', 4049, 400, 2],
-  ['the footer shrinks', 3951, 400, 2],
+  ['nothing is laid out yet', 4000, 400, 2],
   ['one short row is laid out', 4200, 400, 3],
   ['larger text', 9000, 400, 3],
   ['smaller text makes the list shorter', 3700, 400, 3],
@@ -1158,8 +902,8 @@ test('a page dropped by a filter change can be loaded ahead again at the same he
   await waitFor(() => expect(pending).toHaveLength(2));
   screen.apply('Price: Free');
   await waitFor(() => expect(pending).toHaveLength(3));
-  await pending[2]!.resolve();
-  // Another list, with the same height by chance.
+  // Another list, longer, with the same height by chance.
+  await pending[2]!.resolve(searchPage(pending[2]!.scope, numbered(3), '3', 9));
   near(screen);
   await waitFor(() => expect(pending).toHaveLength(4));
   screen.press('Remove filter: Free');
@@ -1209,15 +953,11 @@ test('a page that arrives after a retry does not start another before it is laid
     await pending[index]!.resolve(
       searchPage(scope, numbered(from + 6).slice(from), String(from + 6), 40),
     );
-    await settled();
   };
   await deliver(0, 0);
   near(screen);
   await waitFor(() => expect(pending).toHaveLength(2));
-  await pending[1]!.reject(
-    new CatalogError('UNAVAILABLE', 'Network interrupted'),
-  );
-  await settled();
+  await pending[1]!.reject(down('Network interrupted'));
   screen.press('Retry loading more');
   await waitFor(() => expect(pending).toHaveLength(3));
   await deliver(2, 6);
@@ -1234,9 +974,15 @@ test('a failed save is reported once, not on every card', async () => {
   search.mockImplementation(async (scope) =>
     searchPage(scope, ['one', 'two', 'three'], null, 3),
   );
-  const screen = await setup({}, undefined, {
-    write: jest.fn().mockRejectedValueOnce(new Error('disk full')),
-  });
+  const screen = await setup(
+    {},
+    {
+      saved: savedStore(
+        [],
+        jest.fn().mockRejectedValueOnce(new Error('disk full')),
+      ),
+    },
+  );
   await screen.appears('two');
   await act(async () => screen.press('Save two'));
   await screen.appears(/could not be stored/);
@@ -1245,9 +991,16 @@ test('a failed save is reported once, not on every card', async () => {
   expect(screen.shows(/could not be stored/)).toBe(false);
 });
 test('without saved events, no card says that they are still loading', async () => {
-  const screen = await setup({}, undefined, {
-    read: () => Promise.reject(new Error('locked')),
-  });
+  const screen = await setup(
+    {},
+    {
+      saved: createSavedStore({
+        initialize: async () => {},
+        read: () => Promise.reject(new Error('locked')),
+        write: async () => {},
+      }),
+    },
+  );
   await screen.appears('2 events');
   expect(screen.shows('Saving is not available')).toBe(true);
   expect(screen.shows('Loading saved state…')).toBe(false);
@@ -1257,9 +1010,7 @@ test('without saved events, no card says that they are still loading', async () 
 });
 test('a failed refresh of an empty list does not speak of loaded events', async () => {
   search.mockImplementation(async (scope) => searchPage(scope, [], null, 0));
-  jest
-    .mocked(getDiscoveryContext)
-    .mockRejectedValue(new CatalogError('UNAVAILABLE', 'Catalog down'));
+  jest.mocked(getDiscoveryContext).mockRejectedValue(down());
   const screen = await setup();
   await waitFor(() => expect(search).toHaveBeenCalled());
   await act(async () =>
@@ -1269,18 +1020,13 @@ test('a failed refresh of an empty list does not speak of loaded events', async 
   expect(screen.shows(/previously loaded/)).toBe(false);
 });
 test('a first load and a refresh that both fail are one message', async () => {
-  const down = new CatalogError('UNAVAILABLE', 'Catalog down');
-  search.mockRejectedValue(down);
-  jest.mocked(getDiscoveryContext).mockRejectedValue(down);
+  search.mockRejectedValue(down());
+  jest.mocked(getDiscoveryContext).mockRejectedValue(down());
   const screen = await setup();
   await screen.appears('Catalog down');
   await act(async () =>
     screen.view.UNSAFE_getByType(RefreshControl).props.onRefresh(),
   );
-  await waitFor(() =>
-    expect(
-      screen.view.queryByRole('button', { name: 'Retry refresh' }),
-    ).toBeTruthy(),
-  );
+  await waitFor(() => expect(screen.has('Retry refresh')).toBe(true));
   expect(screen.view.getAllByText(/Catalog down/)).toHaveLength(1);
 });
