@@ -1,5 +1,7 @@
 # Discover collections — final independent review
 
+The screenshots, the test logs, `helper-archive/` and `reviewer-current.md` named in this record were removed on 2026-12-28. They are in Git at `6771e47`.
+
 Date: 2026-09-18
 
 ## Verdict: Successful
@@ -19,7 +21,7 @@ R01 complete: Successful. R02 complete: feature committed, pushed and PR opened.
 - Pull request: [#4 — Add Discover date filters and collection browsing](https://github.com/EliothMonroy/mireqo/pull/4), base `main`, source `codex/discover-collections`; attached to the Codex task. No merge, deployment or release.
 - Dated changelog included. No speculative backlog item added. Final source/delivery review and credential-pattern scan found no unintended changes or exposed secrets. Only trailing whitespace was removed from two captured test logs; application source remained identical to the verified manifest.
 - Cleanup: confirmed the backend helper agent completed and its branch had no divergent commits. Fourteen helper files matched authoritative copies; three unique planning documents were archived opaquely under `helper-archive/` with hashes and committed/pushed before removal. Ignored helper content consisted only of dependency/build directories. Removed `/Users/eliothmonroy/Documents/Github/mireqo/.worktrees/discover-collections-backend` and `codex/discover-collections-backend` successfully.
-- Retained: open PR source branch and authoritative worktree; original root planning drafts; active normal API/Metro preview, development/test databases, emulator/simulator and temporary native result bundles. These remain useful for the open PR and preserve development data/evidence. Durable feature evidence is committed; no blanket cleanup performed.
+- Retained: open PR source branch and authoritative worktree; original root planning drafts; active normal API/Metro preview, development/test databases, emulator/simulator and temporary native result bundles. These remain useful for the open PR and preserve development data/evidence. Feature evidence was committed; no blanket cleanup performed.
 
 This follow-up delivery record contains no application changes.
 

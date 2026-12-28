@@ -1,5 +1,7 @@
 # Independent foundation testing
 
+The screenshots and `reviewer-current.md` named in this record were removed on 2026-12-28. They are in Git at `6771e47`.
+
 Testing passed against the clarified foundation requirements. This is a tester handoff, not final feature approval. Tester: `foundation_tester`; verified 2026-09-06 local date. No application code changes, delegation, commits, or pushes.
 
 ## Tested state
@@ -23,10 +25,10 @@ Authoritative worktree: `/Users/eliothmonroy/Documents/Github/mireqo/.worktrees/
 
 After dependency installation and successful host checks, started `mise exec -- pnpm run dev` with its default listener. Android used `adb shell am force-stop com.mireqo.app` then `adb shell am start -a android.intent.action.VIEW -d 'exp+mireqo://expo-development-client/?url=http%3A%2F%2F127.0.0.1%3A8081' com.mireqo.app`, with existing adb reverse8081. iOS used `xcrun simctl terminate booted com.mireqo.app` then `xcrun simctl openurl booted` with the same development URL. Waited for app content rather than treating transient loading screens as launch success.
 
-- [Android light, font_scale1.0](evidence/tester-android-light.png)
-- [Android dark, font_scale2.0](evidence/tester-android-dark-large.png)
-- [iOS light, Dynamic Type large](evidence/tester-ios-light.png)
-- [iOS dark, Dynamic Type accessibility-medium](evidence/tester-ios-dark-large.png)
+- Android light, font_scale1.0 (`evidence/tester-android-light.png`)
+- Android dark, font_scale2.0 (`evidence/tester-android-dark-large.png`)
+- iOS light, Dynamic Type large (`evidence/tester-ios-light.png`)
+- iOS dark, Dynamic Type accessibility-medium (`evidence/tester-ios-dark-large.png`)
 
 Set Android samples with `adb shell settings put system font_scale 2.0` and `adb shell cmd uimode night yes`; queried font_scale and received `2.0`. Set iOS with `xcrun simctl ui booted appearance dark` and `xcrun simctl ui booted content_size accessibility-medium`; queried content_size and received `accessibility-medium`. Captured via adb screencap/simctl screenshot and inspected images directly. Restored Android1.0/night no and iOS large/light afterward. Expo's development Tools overlay is visible in evidence; the Android overlay's own label truncates at enlarged system text, while all Mireqo content remains readable.
 
@@ -40,7 +42,7 @@ An initial tester run overlapped a sandbox-restricted install with checks/Metro;
 
 ## Reviewer handoff and resource inventory
 
-Use [current reviewer summary](reviewer-current.md) plus this testing record, actual code, architecture/build guidance and persona/workflow instructions. Current summary supplies goal, clarified decisions, implementation and delivery context without investigation history.
+The reviewer used `reviewer-current.md` and this testing record, actual code, architecture/build guidance and persona/workflow instructions.
 
 - Sole feature worktree/branch as above; uncommitted task files ready for reviewer assessment.
 - Active tester Metro session93325, `/tmp/mireqo-tester-metro.log`, port8081; previous implementer Metro exited during dependency relinking.

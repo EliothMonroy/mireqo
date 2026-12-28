@@ -1,5 +1,7 @@
 # Event Details / Saved — Android native verification
 
+The screenshots and the checksum list named in this record were removed on 2026-12-28. They are in Git at `6771e47`.
+
 Coordinator implementation-stage evidence, 2026-09-18. This is not the independent tester verdict.
 
 Environment: emulator-5554, Medium Phone API37.1 / Android17, existing com.mireqo.app development shell. Current JavaScript served from the authoritative feature worktree via Metro8081; real local API3000/PostgreSQL54329 with explicit demo-v3:2026-09-18 seed. No fresh native app compilation or physical-device verification is claimed. UI interactions use the computer-control tool bound to Android Studio's Running Devices window; screenshots/database/process inspection use read-only Android tooling.

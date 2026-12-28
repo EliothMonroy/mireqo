@@ -8,7 +8,7 @@ Build a single-page website introducing **Mireqo**, a mobile app for discovering
 
 The priorities are **mobile first, responsive design, and concision**. A visitor should understand what Mireqo does within a few seconds. This is a product introduction, not a browser version of the app.
 
-This brief references shared repository assets in [`assets/brand/`](../../assets/brand/) and [`assets/screenshots/`](../../assets/screenshots/). When handing it to another agent, provide those directories together with this document, preserving their repository-relative layout, or give the agent access to the repository. The handoff folder intentionally contains only this spec. Implement in the destination project chosen by the owner; use its existing conventions. This document does not authorize changes to the Mireqo mobile app, a deployment, or a new backend.
+This brief references shared repository assets in [`assets/brand/`](../../assets/brand/) and [`apps/website/public/screenshots/`](../../apps/website/public/screenshots/). When handing it to another agent, provide those directories together with this document, preserving their repository-relative layout, or give the agent access to the repository. The handoff folder intentionally contains only this spec. Implement in the destination project chosen by the owner; use its existing conventions. This document does not authorize changes to the Mireqo mobile app, a deployment, or a new backend.
 
 ## Product facts and claim boundaries
 
@@ -53,11 +53,11 @@ Section heading: **Discover. Explore. Save.**
 
 Build three visual feature cards, each combining its screenshot, heading, and benefit. These are the main feature explanation; do not repeat them in another grid further down the page.
 
-| Screenshot                                                      | Heading                            | Supporting copy                                                                                               |
-| --------------------------------------------------------------- | ---------------------------------- | ------------------------------------------------------------------------------------------------------------- |
-| [discover.png](../../assets/screenshots/discover.png)           | **Find something for your day.**   | Choose an area, browse categories, and explore events for today, tomorrow, or the weekend.                    |
-| [event-details.png](../../assets/screenshots/event-details.png) | **Get the details before you go.** | Check dates, venue, price, and event information. Share a find or open available location and event links.    |
-| [saved.png](../../assets/screenshots/saved.png)                 | **Keep your next outing close.**   | Save events to a personal shortlist, browse Upcoming and Past, and read previously saved information offline. |
+| Screenshot                                                                   | Heading                            | Supporting copy                                                                                               |
+| ---------------------------------------------------------------------------- | ---------------------------------- | ------------------------------------------------------------------------------------------------------------- |
+| [discover.png](../../apps/website/public/screenshots/discover.png)           | **Find something for your day.**   | Choose an area, browse categories, and explore events for today, tomorrow, or the weekend.                    |
+| [event-details.png](../../apps/website/public/screenshots/event-details.png) | **Get the details before you go.** | Check dates, venue, price, and event information. Share a find or open available location and event links.    |
+| [saved.png](../../apps/website/public/screenshots/saved.png)                 | **Keep your next outing close.**   | Save events to a personal shortlist, browse Upcoming and Past, and read previously saved information offline. |
 
 Place this visible caption directly beside or beneath the previews: **Actual development screens. Events shown are fictional examples.**
 
@@ -132,19 +132,19 @@ This preview is for implementation reference; it is not an additional public web
 
 ## Screenshot assets
 
-Three original, unmodified iOS simulator captures are available in [`assets/screenshots/`](../../assets/screenshots/). Each PNG is **1206 × 2622**. Their use illustrates the shared app experience; it does not imply Android screenshots were captured here.
+Three original, unmodified iOS simulator captures are available in [`apps/website/public/screenshots/`](../../apps/website/public/screenshots/). Each PNG is **1206 × 2622**. Their use illustrates the shared app experience; it does not imply Android screenshots were captured here.
 
-| File                                                            | Suggested alternative text                                                                            | Original repository source                                  |
-| --------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------- | ----------------------------------------------------------- |
-| [discover.png](../../assets/screenshots/discover.png)           | Mireqo Discover in Tultitlán, showing date shortcuts and event categories.                            | `plans/event-details-saved/ios-date-back-tabs-retained.png` |
-| [event-details.png](../../assets/screenshots/event-details.png) | Mireqo event details showing a demo music event, its date, venue, price, and Save and Share controls. | `plans/event-details-saved/ios-detail-saved.png`            |
-| [saved.png](../../assets/screenshots/saved.png)                 | Mireqo Saved with Upcoming and Past tabs and a saved demo music event.                                | `plans/event-details-saved/ios-saved-upcoming.png`          |
+| File                                                                         | Suggested alternative text                                                                            |
+| ---------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------- |
+| [discover.png](../../apps/website/public/screenshots/discover.png)           | Mireqo Discover in Tultitlán, showing date shortcuts and event categories.                            |
+| [event-details.png](../../apps/website/public/screenshots/event-details.png) | Mireqo event details showing a demo music event, its date, venue, price, and Save and Share controls. |
+| [saved.png](../../apps/website/public/screenshots/saved.png)                 | Mireqo Saved with Upcoming and Past tabs and a saved demo music event.                                |
 
 Use these assets rather than fabricated UI mockups. Do not repaint, replace text, remove demo labels, or change dates inside them. These are dated development previews, not a live event feed. Keep original PNGs available; web-optimized copies are allowed if they preserve content and readability. Use local asset paths in the delivered website, not repository filesystem paths or third-party image hotlinks.
 
-| Discover                                                   | Event details                                                        | Saved                                                |
-| ---------------------------------------------------------- | -------------------------------------------------------------------- | ---------------------------------------------------- |
-| ![Discover preview](../../assets/screenshots/discover.png) | ![Event details preview](../../assets/screenshots/event-details.png) | ![Saved preview](../../assets/screenshots/saved.png) |
+| Discover                                                                | Event details                                                                     | Saved                                                             |
+| ----------------------------------------------------------------------- | --------------------------------------------------------------------------------- | ----------------------------------------------------------------- |
+| ![Discover preview](../../apps/website/public/screenshots/discover.png) | ![Event details preview](../../apps/website/public/screenshots/event-details.png) | ![Saved preview](../../apps/website/public/screenshots/saved.png) |
 
 ## Accessibility, performance, and functionality
 

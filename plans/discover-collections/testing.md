@@ -1,5 +1,7 @@
 # Discover collections — independent testing
 
+The screenshots, the test logs, the checksum list and `reviewer-current.md` named in this record were removed on 2026-12-28. They are in Git at `6771e47`.
+
 Tester verdict: **Required verification passed**, including the structured initial-loading correction, 2026-09-18. Current source is the 91-file manifest `1a205be5c7df30331a7703472c49af617a16e2a3223fe26fc011ad98a8b98a1b`; current correction evidence is recorded below. T01 is complete; the reviewer owns the feature verdict and delivery. No application fixes, commits, pushes or delegation were performed by the tester. The tester added one focused host regression test for selected-area midnight renewal.
 
 ## Initial tested state (preserved evidence)
@@ -66,7 +68,7 @@ Initial shell lacked mise on PATH; using its configured absolute executable reso
 
 API 3000 now PID 38859/session 12262, log `/tmp/mireqo-tester-api-service.log`; Metro 8081 session 33459, `/tmp/mireqo-collections-metro.log`. Existing development54329 and isolated test 54330 remain. Development seed 2026-09-18. No fault proxy/alternate API is active. Android connectivity/reverse/default appearance retained; iOS light/large retained. Temporary runner/result bundles, independent API/Android probe scripts and full logs remain under `/tmp/mireqo-*`. Supporting worktree `.worktrees/discover-collections-backend` and original main planning copy are preserved. No branch/worktree cleanup or delivery action performed.
 
-Curated self-contained reviewer input is `reviewer-current.md`. It supplies only current requirements, implementation, passing evidence, source identity and inventory. R01/R02 remain reviewer-owned and unstarted.
+R01/R02 remain reviewer-owned and unstarted.
 
 ## Structured initial-loading correction — independent verification passed
 
@@ -82,4 +84,4 @@ Native observation used a temporary read-only relay that delayed real API respon
 
 AC08 loading and AC10 affected native appearance pass on the corrected source. Other ACs retain their prior passing evidence because their behavior is unchanged; relevant mobile regressions were rerun in the full check. Initial harness-only connection/scroll/label selectors were corrected using actual native state; passing results above supersede those attempts and do not claim them as successful.
 
-Temporary relay/API 3002 stopped after verification. Android night mode=no/font_scale=1.0 and iOS light/large text restored. Normal API 3000 restored from the authoritative checkout as PID 43096, root-owned session 85606, log `/tmp/mireqo-collections-api-final.log`. No application edits, commits, pushes, new database mutations or delegation by tester. T01 correction retest complete; R01 re-review is ready using current reviewer-current.md.
+Temporary relay/API 3002 stopped after verification. Android night mode=no/font_scale=1.0 and iOS light/large text restored. Normal API 3000 restored from the authoritative checkout as PID 43096, root-owned session 85606, log `/tmp/mireqo-collections-api-final.log`. No application edits, commits, pushes, new database mutations or delegation by tester. T01 correction retest complete; R01 re-review is ready.
