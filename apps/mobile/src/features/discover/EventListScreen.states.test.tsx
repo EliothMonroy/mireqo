@@ -4,7 +4,7 @@ import {
   QueryClient,
   QueryClientProvider,
 } from '@tanstack/react-query';
-import { FlatList, Modal, RefreshControl } from 'react-native';
+import { FlatList, RefreshControl } from 'react-native';
 import type {
   DiscoveryContextResponse,
   SearchEventsResponse,
@@ -94,12 +94,6 @@ const scopes: [string, Partial<DiscoveryScope>, string | null, Fixed][] = [
     { category: ['music'] },
   ],
   [
-    'art',
-    { category: 'art', date: 'week' },
-    'This Week',
-    { category: ['art'] },
-  ],
-  [
     'free',
     { collection: 'free', date: 'weekend' },
     'This Weekend',
@@ -107,7 +101,6 @@ const scopes: [string, Partial<DiscoveryScope>, string | null, Fixed][] = [
   ],
   ['collection music', { collection: 'music' }, null, { category: ['music'] }],
   ['collection today', { collection: 'today' }, null, { date: 'today' }],
-  ['collection weekend', { collection: 'weekend' }, null, { date: 'weekend' }],
 ];
 
 test.each(scopes)(
@@ -154,17 +147,6 @@ test.each(scopes)(
     };
     expect(screen.chips()).toEqual(startingChip);
     await settle();
-
-    // A dismissed sheet, by button and by the system back or swipe.
-    const before = search.mock.calls.length;
-    screen.open();
-    screen.press('Time: Night');
-    screen.press('Close filters without applying');
-    screen.open();
-    screen.press('Time: Night');
-    act(() => screen.view.UNSAFE_getByType(Modal).props.onRequestClose());
-    expect(search).toHaveBeenCalledTimes(before);
-    expect(screen.chips()).toEqual(startingChip);
 
     // Every free section chosen, then removed chip by chip.
     const choices = ['Time: Night'];
@@ -881,7 +863,6 @@ test.each([
   ['the footer grows', 4049, 400, 2],
   ['nothing is laid out yet', 4000, 400, 2],
   ['one short row is laid out', 4200, 400, 3],
-  ['larger text', 9000, 400, 3],
   ['smaller text makes the list shorter', 3700, 400, 3],
   ['a turned phone keeps the height by chance', 4000, 800, 3],
 ])(

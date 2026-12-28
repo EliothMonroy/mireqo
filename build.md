@@ -8,7 +8,7 @@ Install [mise 2026.9.1](https://mise.jdx.dev/getting-started.html) once at user 
 
 | Tool                                               | Version authority                                        |
 | -------------------------------------------------- | -------------------------------------------------------- |
-| Node 24.20.0, Ruby 3.4.8, Temurin JDK 17.0.18+8    | `mise.toml`                                              |
+| Node 24.24.0, Ruby 3.4.8, Temurin JDK 17.0.18+8    | `mise.toml`                                              |
 | pnpm 12.3.4                                        | `package.json` `packageManager`, read by mise            |
 | Expo, React Native and React                       | `apps/mobile/package.json` and root `pnpm-lock.yaml`     |
 | TypeScript 6.0.3, ESLint, Jest and Testing Library | `apps/mobile/package.json` and root `pnpm-lock.yaml`     |
@@ -65,7 +65,7 @@ Run commands through `mise exec --`, for example `mise exec -- pnpm run check`.
 | `pnpm run check`                  | Build, lint, typecheck, format check, then tests; stops on failure; skips steps that already passed        |
 | `pnpm run website`                | Serve the static product page from `apps/website/public` on 127.0.0.1:4173                                 |
 
-GitHub Actions runs the full `check` on every pull request and push to `main` through `.github/workflows/check.yml`, installing only Node and pnpm from the repository pins with the mise release above; database integration tests and native builds are not part of that job.
+GitHub Actions runs the full `check` on every pull request and push to `main` through `.github/workflows/check.yml`, installing only Node and pnpm from the repository pins with the mise release above; database integration tests and native builds are not part of that job. Only there, the mobile tests run in three parallel workers; everywhere else they run one file at a time, set by `maxWorkers` in `apps/mobile/jest.config.cjs`. The job keeps the Jest and Prettier caches between runs; a change of `pnpm-lock.yaml` or `mise.toml` starts them anew.
 
 `check` needs no simulator, device or database. Passing it does not prove native compilation or launch. Doctor never installs, repairs, regenerates, or changes shell configuration. It checks basic executable/SDK prerequisites, not Xcode Platform Support registration, every native build failure, or device availability. An iOS basic-prerequisite pass still requires the manual Platform Support check above.
 

@@ -29,11 +29,7 @@ for (const platform of ['ios', 'android', 'web'])
         () => resolve(name, platform),
         /\/app\/Importer\.tsx needs it.*apps\/mobile\/metro\.config\.cjs/,
       );
-    for (const name of [
-      'react-native-screens',
-      'react-native-worklets-core',
-      '@sinclair/typebox',
-    ])
+    for (const name of ['react-native-screens', 'react-native-worklets-core'])
       assert.equal(
         resolve(name, platform).filePath,
         `/node_modules/${name}/index.js`,

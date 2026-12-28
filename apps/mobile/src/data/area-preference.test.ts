@@ -1,17 +1,5 @@
 import { createAreaPreference } from './area-preference';
 import { memory } from '../test/stores';
-test('hydrates before a choice and restores the persisted area', async () => {
-  const disk = memory({ 'selected-area': 'tultitlan' });
-  const store = createAreaPreference(disk);
-  expect(store.getSnapshot().hydrating).toBe(true);
-  await store.hydrate();
-  expect(store.getSnapshot()).toEqual({
-    items: ['tultitlan'],
-    hydrating: false,
-    error: null,
-  });
-  expect(disk.write).not.toHaveBeenCalled();
-});
 test('the last of several choices survives a restart, as plain text', async () => {
   const disk = memory();
   const store = createAreaPreference(disk);

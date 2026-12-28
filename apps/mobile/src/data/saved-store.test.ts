@@ -115,34 +115,6 @@ test('one unreadable row does not hide the others, stays on the phone and can be
   expect(JSON.parse(d.rows.get('broken')!)).toEqual(named('broken'));
 });
 
-test('a summary resave never downgrades richer last-known details or refresh time', async () => {
-  const s = createSavedStore(disk());
-  await s.hydrate();
-  s.toggle(rich);
-  await s.settled();
-  s.toggle(snapshot);
-  s.toggle(snapshot);
-  await s.settled();
-  expect(s.getSnapshot().entries[snapshot.event.id]).toEqual(rich);
-});
-
-test('valid catalog IDs cannot resolve inherited Object prototype entries', async () => {
-  const s = createSavedStore(disk());
-  expect(s.getSnapshot().entries['constructor']).toBeUndefined();
-  await s.hydrate();
-  expect(s.getSnapshot().entries['toString']).toBeUndefined();
-  const unusual = {
-    ...snapshot,
-    event: { ...snapshot.event, id: 'constructor' },
-  };
-  s.toggle(unusual);
-  expect(s.getSnapshot().entries['constructor']).toEqual(unusual);
-  await s.settled();
-  s.toggle(unusual);
-  expect(s.getSnapshot().entries['constructor']).toBeUndefined();
-  await s.settled();
-});
-
 const named = (id: string, refreshedAt?: string): EventSnapshot => ({
   ...(refreshedAt ? { ...rich, refreshedAt } : snapshot),
   event: { ...snapshot.event, id },

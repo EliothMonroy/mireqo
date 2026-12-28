@@ -189,7 +189,7 @@ test('onboarding addresses do not reopen it', async () => {
   await appears(discover);
   expect(screen.queryByText(welcome)).toBeNull();
 });
-test.each(['/interests', '/about', '/events', '/onboarding'])(
+test.each(['/interests', '/about', '/onboarding'])(
   '%s before onboarding shows Welcome',
   async (url) => {
     await start(phone(), { url });

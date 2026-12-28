@@ -17,8 +17,8 @@ const host = {
   exists: () => true,
   platform: 'darwin',
   env: { ANDROID_HOME: '/sdk' },
-  nodeVersion: '24.20.0',
-  nodePin: '24.20.0',
+  nodeVersion: '24.24.0',
+  nodePin: '24.24.0',
   pnpmPin: '12.3.4',
 };
 

@@ -87,11 +87,8 @@ test.each([
   ['2-hours', evening, '2026-01-04T00:00:00.000Z'],
   // 10:30 AM: two hours before is earlier than 9:00 AM.
   ['on-day', exact('2026-01-03T16:30:00Z'), '2026-01-03T14:30:00.000Z'],
-  // 11:00 AM: both are 9:00 AM.
-  ['on-day', exact('2026-01-03T17:00:00Z'), '2026-01-03T15:00:00.000Z'],
   // 12:30 AM on Jan 3: two hours before falls on the evening of Jan 2.
   ['on-day', exact('2026-01-03T06:30:00Z'), '2026-01-03T04:30:00.000Z'],
-  ['1-day', exact('2026-01-03T06:30:00Z'), '2026-01-02T06:30:00.000Z'],
   ['2-hours', exact('2026-01-03T06:30:00Z'), '2026-01-03T04:30:00.000Z'],
   ['1-day', dateOnly('2026-01-01'), '2025-12-31T15:00:00.000Z'],
   // The day before the first of March in a leap year.

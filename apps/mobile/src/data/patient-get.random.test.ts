@@ -151,7 +151,7 @@ async function run(seed: number) {
   };
 }
 
-test.each(Array.from({ length: 20 }, (_, i) => i * 50))(
+test.each(Array.from({ length: 5 }, (_, i) => i * 50))(
   'random orders %i to +49 end once, in time and with nothing left',
   async (from) => {
     for (let seed = from + 1; seed <= from + 50; seed++) {

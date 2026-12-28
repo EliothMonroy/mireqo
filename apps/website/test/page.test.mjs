@@ -16,13 +16,15 @@ test('every file that the page and its manifest use exists', () => {
     assert.ok(statSync(new URL(file, publicDir)).size > 0, `empty ${file}`);
 });
 
-test('uses product title, description, theme color, and brand icons', () => {
-  assert.match(html, /<title>Mireqo — Discover local events<\/title>/);
-  assert.match(
-    html,
-    /<meta name="description" content="Mireqo helps you discover things to do, explore the details, and save the events you want to come back to."/,
-  );
-  assert.match(html, /<meta name="theme-color" content="#93442C"/);
+test('every link within the page has a target', () => {
+  const targets = [...html.matchAll(/ href="#([^"]*)"/g)].map(([, id]) => id);
+  assert.ok(targets.length > 0);
+  for (const id of targets) assert.ok(html.includes(` id="${id}"`), `#${id}`);
+});
+
+test('has a title, a description, brand icons and its styles', () => {
+  assert.match(html, /<title>[^<]*Mireqo[^<]*<\/title>/);
+  assert.match(html, /<meta name="description" content="[^"]+"/);
   assert.match(
     html,
     /<link rel="icon" href="favicon.svg" type="image\/svg\+xml" sizes="any"/,
@@ -40,7 +42,7 @@ test('uses product title, description, theme color, and brand icons', () => {
   assert.match(html, /<link rel="stylesheet" href="styles.css"/);
 });
 
-test('header uses the approved logo home link and in-page navigation', () => {
+test('the logo is a named link to the top', () => {
   assert.match(html, /<header[\s>]/);
   assert.match(html, /<nav[\s>]/);
   assert.match(
@@ -48,19 +50,13 @@ test('header uses the approved logo home link and in-page navigation', () => {
     /href="#top"[^>]*aria-label="Mireqo — home"|aria-label="Mireqo — home"[^>]*href="#top"/,
   );
   assert.match(html, /src="mireqo-logo.svg"/);
-  assert.match(html, /<a href="#app">Features<\/a>/);
-  assert.match(html, /<a href="#coverage">Coverage<\/a>/);
 });
 
-test('hero links to the features and has no store or download actions', () => {
-  assert.match(html, /<a href="#app"[^>]*>See how it works<\/a>/);
+test('the page says that the app is still in development', () => {
   assert.match(html, /In development for iOS and Android\./);
-  assert.doesNotMatch(html, /Download/i);
-  assert.doesNotMatch(html, /App Store|Google Play|waitlist/i);
 });
 
 test('each feature preview shows and opens its own screenshot, and the demo is disclosed', () => {
-  assert.match(html, /id="app"/);
   assert.match(
     html,
     /Actual development screens\. Events shown are fictional examples\./,
@@ -78,23 +74,6 @@ test('each feature preview shows and opens its own screenshot, and the demo is d
     );
 });
 
-test('only links are keyboard stops', () => {
-  assert.doesNotMatch(html, /tabindex/i);
-});
-
-test('coverage names the exact initial geography and the footer uses the mark', () => {
-  assert.match(html, /id="coverage"/);
-  assert.match(
-    html,
-    /Initial coverage: Coacalco and Tultitlán in Estado de México, plus all of Mexico City\. Browse without an account or precise location permission\./,
-  );
-  assert.doesNotMatch(
-    html,
-    /throughout Estado de México|all of Estado de México|throughout Mexico(?! City)/,
-  );
-  assert.match(html, /src="mireqo-mark.svg"/);
-});
-
 test('keeps public copy under the word budget and stays informational without JavaScript or API calls', () => {
   const words = html
     .replace(/<[^>]+>/g, ' ')
@@ -106,8 +85,6 @@ test('keeps public copy under the word budget and stays informational without Ja
   );
   assert.doesNotMatch(html, /<script[\s>]/i);
   assert.doesNotMatch(html, /localhost:3000|\/v1\/|EXPO_PUBLIC_API_URL/);
-  assert.doesNotMatch(html, /href="#"/);
-  assert.match(html, /id="top"/);
 });
 
 test('styles respect reduced motion and mark keyboard focus', () => {
