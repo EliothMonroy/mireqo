@@ -262,7 +262,21 @@ Visual design and the styling-library choice are deferred. Follow the UI specifi
 
 `react-native-worklets` is installed (`package.json` lists it, and without that entry `react-native-drawer-layout` would bring it back) but left out of every bundle that Metro makes, development builds included. As soon as it loads, it starts a frame loop that never stops, also while the phone is locked. Mireqo does not use it, but on Android `expo-router` loads `@expo/ui`, which loads Worklets if it can. The iOS bundle never contained either; the rule applies there too, so that both platforms refuse the same imports. The block in `apps/mobile/metro.config.cjs` makes it "not installed": `@expo/ui` then works without it, and any import that must have it (Reanimated, `expo-router/drawer`) stops the build with a message.
 
-Native stack, tabs, `Modal` and React Native's `Animated` do not need Worklets. A `no-restricted-syntax` lint rule in `apps/mobile/eslint.config.cjs` reports what would otherwise fail silently: `'worklet'` callbacks, an optional `require`, and any import of `@expo/ui`, some parts of which throw or do less without Worklets. An `@expo/ui` part that works without them may be allowed on its line with an ESLint comment. To adopt Reanimated or Worklets, remove the block, the lint rule and `scripts/worklets.test.mjs`, and measure the idle cost again. The native libraries are still in the app.
+Native stack, tabs, `Modal` and React Native's `Animated` do not need Worklets. A `no-restricted-syntax` lint rule in `apps/mobile/eslint.config.cjs` reports what would otherwise fail silently: `'worklet'` callbacks, an optional `require`, and any import of `@expo/ui`, some parts of which throw or do less without Worklets. An `@expo/ui` part that works without them may be allowed on its line with an ESLint comment; on iOS its native code is missing too (next section). To adopt Reanimated or Worklets, remove the block, the lint rule and `scripts/worklets.test.mjs`, and measure the idle cost again. Their native code is also left out (next section), so take them off that list and build the native app again.
+
+### Unused native modules
+
+Expo autolinking builds the native half of every installed package into the app, even when the JavaScript bundle never loads it. `expo.autolinking` in `apps/mobile/package.json` leaves out those that the bundle does not use:
+
+| Package | iOS | Android |
+| --- | --- | --- |
+| `@expo/ui` | Left out | Kept: `expo-router` loads it |
+| `react-native-reanimated`, `react-native-worklets` | Left out | Left out |
+| `react-native-gesture-handler` | Left out | Left out |
+
+The packages stay installed, because `expo-router` and `react-native-drawer-layout` depend on them. On iOS, the pod of Gesture Handler requires that of Worklets whenever the package is installed, so putting Gesture Handler back means putting Worklets back too; otherwise `pod install` fails.
+
+`apps/mobile/metro.config.cjs` reads the same list and refuses to bundle a left-out package on that platform, with a message that says what to change. An optional `require` gets "not installed", which is then true. To use one of the packages, remove it from the list and build the native app again; for Reanimated and Worklets, follow the previous section as well. The Worklets block there is separate on purpose: linking its native code again, for example for Gesture Handler, must not bring the frame loop back.
 
 ## Verification boundaries
 

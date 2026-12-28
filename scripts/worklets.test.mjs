@@ -30,7 +30,7 @@ for (const platform of ['ios', 'android', 'web'])
         /\/app\/Importer\.tsx needs it.*apps\/mobile\/metro\.config\.cjs/,
       );
     for (const name of [
-      '@expo/ui/jetpack-compose',
+      'react-native-screens',
       'react-native-worklets-core',
       '@sinclair/typebox',
     ])
