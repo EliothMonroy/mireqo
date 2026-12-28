@@ -1,7 +1,7 @@
 import { sql, type Kysely, type SelectQueryBuilder } from 'kysely';
 import type { DiscoveryCategory, DiscoveryContext } from '@mireqo/contracts';
 import type { Database } from './db/database.ts';
-import { CatalogError } from './catalog-model.ts';
+import { CatalogError, toArea } from './catalog-model.ts';
 import { invalidContext, type Signer } from './signing.ts';
 
 // Rules shared by the context-bound listings: discovery and search.
@@ -21,14 +21,16 @@ export function requireDemoCatalog(enabled: boolean) {
 }
 // The areas that the app offers.
 export const areaIds = ['coacalco', 'tultitlan', 'mexico-city'];
-export async function areaRow(trx: Kysely<Database>, id: string) {
-  const row = await trx
+const areaNotFound = () =>
+  new CatalogError(404, 'AREA_NOT_FOUND', 'Area not found');
+export async function areaRow(db: Kysely<Database>, id: string) {
+  const row = await db
     .selectFrom('browse_areas')
     .selectAll()
     .where('id', '=', id)
     .where('id', 'in', areaIds)
     .executeTakeFirst();
-  if (!row) throw new CatalogError(404, 'AREA_NOT_FOUND', 'Area not found');
+  if (!row) throw areaNotFound();
   return row;
 }
 export function demoProvenance(row: Database['browse_areas']) {
@@ -38,27 +40,31 @@ export function demoProvenance(row: Database['browse_areas']) {
     datasetVersion: row.dataset_version,
   };
 }
+// Checks everything that needs no database. The returned version is that of the
+// dataset the context was issued for; eventPage compares it with the stored one.
 export function readContext(
   signer: Signer,
-  token: string,
-  row: Database['browse_areas'],
+  { areaId, context: token }: { areaId: string; context: string },
   now: Date,
-): DiscoveryContext {
+): { context: DiscoveryContext; version: unknown } {
+  if (!areaIds.includes(areaId)) throw areaNotFound();
   const raw = signer.read(token);
   if (
     raw.type !== 'context' ||
-    raw.areaId !== row.id ||
-    raw.version !== row.dataset_version ||
+    raw.areaId !== areaId ||
     typeof raw.asOf !== 'string' ||
     typeof raw.localDate !== 'string' ||
     typeof raw.expiresAt !== 'string' ||
     Date.parse(raw.expiresAt) <= now.getTime()
   )
     throw invalidContext();
-  return { token, asOf: raw.asOf, localDate: raw.localDate };
+  return {
+    context: { token, asOf: raw.asOf, localDate: raw.localDate },
+    version: raw.version,
+  };
 }
-export function areaEvents(trx: Kysely<Database>, areaId: string) {
-  return trx.selectFrom('catalog_events').where('area_id', '=', areaId);
+export function areaEvents(db: Kysely<Database>, areaId: string) {
+  return db.selectFrom('catalog_events').where('area_id', '=', areaId);
 }
 export type EventFilter = SelectQueryBuilder<
   Database,
@@ -88,52 +94,93 @@ export function upcoming(
       sql<boolean>`(order_key > ${`0:${context.localDate}:2`} or summary->'schedule'->>'kind' = 'date-only' or (summary->'schedule'->>'startsAt')::timestamptz >= ${context.asOf}::timestamptz)`,
     );
 }
+function readCursor(signer: Signer, cursor: string, identity: string) {
+  const { type, key, id, ...raw } = signer.read(cursor);
+  if (
+    type !== 'cursor' ||
+    raw.identity !== identity ||
+    typeof key !== 'string' ||
+    typeof id !== 'string'
+  )
+    throw invalidContext();
+  return { key, id };
+}
 // Pages a filtered listing in catalog order. The signed cursor is bound to the
 // identity of the listing and must still name a row inside its filtered result.
+// One statement reads everything: that is a single trip to the database, and the
+// area, the total and the events observe the same snapshot.
 export async function eventPage(
-  filtered: EventFilter,
+  db: Kysely<Database>,
   signer: Signer,
-  identity: string,
-  { cursor, limit = 6 }: { cursor?: string; limit?: number },
+  {
+    areaId,
+    cursor,
+    limit = 6,
+  }: { areaId: string; cursor?: string; limit?: number },
+  listing: {
+    version: unknown;
+    identity: string;
+    events: EventFilter;
+    counted: boolean;
+  },
 ) {
-  let remaining = filtered;
-  if (cursor) {
-    const after = signer.read(cursor);
-    if (
-      after.type !== 'cursor' ||
-      after.identity !== identity ||
-      typeof after.key !== 'string' ||
-      typeof after.id !== 'string'
+  const { version, identity, events, counted } = listing;
+  const after = cursor ? readCursor(signer, cursor, identity) : null;
+  const remaining = after
+    ? events.where(sql<boolean>`(order_key,id)>(${after.key},${after.id})`)
+    : events;
+  // The left join keeps the area when no event is left.
+  const rows = await db
+    .selectFrom('browse_areas as area')
+    .leftJoinLateral(
+      remaining
+        .select(['id as event_id', 'summary', 'order_key'])
+        .orderBy('order_key')
+        .orderBy('id')
+        .limit(limit + 1)
+        .as('page'),
+      (join) => join.onTrue(),
     )
-      throw invalidContext();
-    const boundary = await filtered
-      .select('id')
-      .where('id', '=', after.id)
-      .where('order_key', '=', after.key)
-      .executeTakeFirst();
-    if (!boundary) throw invalidContext();
-    remaining = remaining.where(
-      sql<boolean>`(order_key,id)>(${after.key},${after.id})`,
-    );
-  }
-  const rows = await remaining
-    .select(['id', 'summary', 'order_key'])
-    .orderBy('order_key')
-    .orderBy('id')
-    .limit(limit + 1)
+    .selectAll()
+    .$if(counted, (query) =>
+      query.select(
+        events.select(sql<string>`count(*)`.as('count')).as('total'),
+      ),
+    )
+    .select(({ exists, lit }) =>
+      (after
+        ? exists(
+            events
+              .select('id')
+              .where('id', '=', after.id)
+              .where('order_key', '=', after.key),
+          )
+        : lit(true)
+      ).as('cursor_valid'),
+    )
+    .where('area.id', '=', areaId)
+    .orderBy('page.order_key')
+    .orderBy('page.event_id')
     .execute();
+  const area = rows[0];
+  if (!area) throw areaNotFound();
+  if (area.dataset_version !== version || !area.cursor_valid)
+    throw invalidContext();
   const page = rows.slice(0, limit);
-  const last = page.at(-1);
+  const last = page.at(-1)!;
   return {
-    items: page.map((row) => row.summary),
+    area: toArea(area),
+    demo: demoProvenance(area),
+    items: page.flatMap((row) => row.summary ?? []),
     nextCursor:
-      rows.length > limit && last
+      rows.length > limit
         ? signer.sign({
             type: 'cursor',
             identity,
             key: last.order_key,
-            id: last.id,
+            id: last.event_id,
           })
         : null,
+    ...(counted && { total: Number(area.total) }),
   };
 }

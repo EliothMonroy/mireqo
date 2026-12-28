@@ -217,16 +217,17 @@ interface PlanNode {
   'Rows Removed by Filter'?: number;
   Plans?: PlanNode[];
 }
+// The most rows that any single scan of the events reads, over all its loops.
 function rowsRead(node: PlanNode): number {
   const own =
     node['Relation Name'] === 'catalog_events'
       ? (node['Actual Rows'] + (node['Rows Removed by Filter'] ?? 0)) *
         node['Actual Loops']
       : 0;
-  return own + (node.Plans ?? []).reduce((sum, n) => sum + rowsRead(n), 0);
+  return Math.max(own, ...(node.Plans ?? []).map(rowsRead));
 }
-// Counts work instead of timing it: the rows each catalog statement reads and
-// the columns it returns, with many past events in the area.
+// Counts work instead of timing it: the statements of each request, the rows they
+// read and the columns they return, with many past events in the area.
 export async function verifyQueryCost(db: Kysely<Database>, url: string) {
   await seedDemo(db, url, '2026-09-18');
   const statements: { sql: string; parameters: unknown[] }[] = [];
@@ -234,7 +235,7 @@ export async function verifyQueryCost(db: Kysely<Database>, url: string) {
   const logged = new Kysely<Database>({
     dialect: new PostgresDialect({ pool }),
     log({ level, query }) {
-      if (level === 'query' && query.sql.includes('from "catalog_events"'))
+      if (level === 'query')
         statements.push({
           sql: query.sql,
           parameters: [...query.parameters],
@@ -256,18 +257,28 @@ export async function verifyQueryCost(db: Kysely<Database>, url: string) {
     );
     const { context } = await catalog.discoveryContext(areaId);
     const base = { areaId, context: context.token };
+    const listing = { ...base, date: 'default' as const };
+    const cursor = (await catalog.discoveryEvents(listing)).nextCursor!;
+    const searchCursor = (await catalog.searchEvents(base)).nextCursor!;
     const requests: [string, () => Promise<unknown>][] = [
-      ['default', () => catalog.discoveryEvents({ ...base, date: 'default' })],
+      ['default', () => catalog.discoveryEvents(listing)],
+      ['next page', () => catalog.discoveryEvents({ ...listing, cursor })],
       ['today', () => catalog.discoveryEvents({ ...base, date: 'today' })],
       ['weekend', () => catalog.discoveryEvents({ ...base, date: 'weekend' })],
       ['search', () => catalog.searchEvents(base)],
+      [
+        'next search page',
+        () => catalog.searchEvents({ ...base, cursor: searchCursor }),
+      ],
+      ['time', () => catalog.searchEvents({ ...base, time: 'afternoon' })],
       ['text', () => catalog.searchEvents({ ...base, q: 'music' })],
       ['no match', () => catalog.searchEvents({ ...base, q: 'zzqqxx' })],
     ];
     for (const [name, request] of requests) {
       statements.length = 0;
       await request();
-      assert.ok(statements.length, name);
+      // Each statement, begin and commit included, is a trip to the database.
+      assert.equal(statements.length, 1, name);
       for (const statement of [...statements]) {
         const plan = await pool.query<{ 'QUERY PLAN': [{ Plan: PlanNode }] }>(
           `explain (analyze, format json) ${statement.sql}`,
