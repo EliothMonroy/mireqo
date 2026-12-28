@@ -5,8 +5,9 @@ Branch `task/test-purge` from `89ecffe`, worktree `.worktrees/test-purge`. No ap
 - **Tests:** 9 tests deleted and others trimmed, each with its reason below. Three tests check more than before: the reminder tap with a second foreign identifier, the first read of a preference that was never stored, and the links within the website.
 - **Node:** 24.24.0 in `mise.toml`, `.github/workflows/static.yml`, `scripts/doctor.test.mjs` and `build.md`. Everyone needs `mise install` once.
 - **CI:** Jest runs three files at a time on GitHub (`apps/mobile/jest.config.cjs`, `apps/mobile/package.json`, `build.md`).
+- **CI caches:** `.github/workflows/check.yml` keeps the Jest and Prettier caches between runs. Added after the review; the full check passed again.
 
-State of the last full check (`check --force`, passed): `2c1d340836e3b5b0e09e416c90482ce3f40acda0`, hash without Markdown as described in `implement_new_feature.md`.
+State of the last full check (`check --force`, passed): `2323f9dacaeecbfb2dfab5b81f2ad07cf0e7f067`, hash without Markdown as described in `implement_new_feature.md`.
 
 ## Count
 
@@ -56,3 +57,15 @@ The tester planted about 50 faults and found cuts that lost cover. These are bac
 - The website's text can be changed without a failing test, also to something false, such as a store link or a wider area. The same is true of its header links, theme color and footer image. The old tests were copies of the page.
 - `tabindex` may come back to the website.
 - The empty list of saved events before loading may be an ordinary object. After loading this is tested.
+
+## Time on GitHub
+
+The whole `check` job. Before: 108 successful runs since 2026-12-24, median 97 s; the last 25 had a median of 100 s and took 75 to 135 s.
+
+| Run on this pull request             | Job  | Mobile tests |
+| ------------------------------------ | ---- | ------------ |
+| Fewer tests, new Node, three workers | 88 s | 40 s         |
+| The same with caches, still empty    | 68 s | 30 s         |
+| The same with caches, filled         | 60 s | 23 s         |
+
+The speed of GitHub's computers differs by tens of seconds between runs, so one run is not exact. What is left with filled caches: about 13 s of setup, 9 s of lint, 6 s of types, 1 s of format and 28 s of tests.

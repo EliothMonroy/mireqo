@@ -9,4 +9,4 @@
 | T05 | Node 24.24.0 and three Jest workers on GitHub                  | Done   |
 | T06 | 10 full runs after, 20 with three workers, integration 3 times | Done   |
 | T07 | Independent test and review                                    | Done   |
-| T08 | Pull request, CI time measured on GitHub                       | Open   |
+| T08 | Pull request, CI time measured on GitHub                       | Done   |
