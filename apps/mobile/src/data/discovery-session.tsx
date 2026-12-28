@@ -34,15 +34,43 @@ export function useIsOffline() {
     onlineManager.isOnline(),
   );
 }
+// Longer than any request takes while the app is open.
+const awayFor = 30_000;
 function useSession() {
   const preference = useAreaPreference();
   const client = useQueryClient();
   const [date, setDate] = useState<DiscoveryDate>('default');
   const areas = useQuery({
     queryKey: ['areas'],
-    queryFn: ({ signal }) => getAreas(signal),
+    queryFn: async ({ signal }) => {
+      // An early context (see below) serves only the attempt it was asked with,
+      // and not when the app was away meanwhile: it can be hours old.
+      const dropEarlyContext = () =>
+        client.removeQueries({
+          queryKey: ['discovery-context'],
+          type: 'inactive',
+        });
+      dropEarlyContext();
+      const askedAt = Date.now();
+      const answer = await getAreas(signal);
+      if (Date.now() - askedAt > awayFor) dropEarlyContext();
+      return answer;
+    },
     staleTime: Infinity,
   });
+  // The stored area is most likely still offered, so its context is asked for
+  // while the areas load. Nothing shows this early request or its error: the
+  // query below takes over its answer once the areas confirm the area.
+  const expectedArea =
+    !preference.hydrating && areas.isPending ? preference.areaId : null;
+  useEffect(() => {
+    if (expectedArea === null) return;
+    void client.prefetchQuery({
+      queryKey: ['discovery-context', expectedArea],
+      queryFn: ({ signal }) => getDiscoveryContext(expectedArea, signal),
+      staleTime: Infinity,
+    });
+  }, [client, expectedArea]);
   const selectedArea = !preference.hydrating
     ? (areas.data?.items.find((area) => area.id === preference.areaId) ?? null)
     : null;
