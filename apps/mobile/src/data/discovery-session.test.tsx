@@ -1,4 +1,4 @@
-import { AppState } from 'react-native';
+import { AppState, type AppStateStatus } from 'react-native';
 import { act, renderHook, waitFor } from '@testing-library/react-native';
 import { QueryClientProvider } from '@tanstack/react-query';
 import type { PropsWithChildren } from 'react';
@@ -54,7 +54,11 @@ test('date survives area change, old area completion cannot cross identities, on
       : context(id, 'new'),
   );
   const view = await setup();
-  await waitFor(() => expect(getDiscoveryContext).toHaveBeenCalled());
+  await waitFor(() => expect(view.result.current.areas).toHaveLength(2));
+  expect(getDiscoveryContext).toHaveBeenCalledWith(
+    'coacalco',
+    expect.anything(),
+  );
   act(() => {
     view.result.current.setDate('tomorrow');
     view.result.current.selectArea('tultitlan');
@@ -118,16 +122,21 @@ test('a refresh during a renewal ends when that renewal does', async () => {
   expect(ended).toBe(true);
   expect(getDiscoveryContext).toHaveBeenCalledTimes(calls + 1);
 });
-test('unknown stored area prompts selection, and session starts with default date', async () => {
+test('unknown stored area prompts selection without an error, and session starts with default date', async () => {
+  jest
+    .mocked(getDiscoveryContext)
+    .mockRejectedValue(new CatalogError('NOT_FOUND', 'Unknown area'));
   const view = await setup('obsolete');
   await waitFor(() => expect(view.result.current.areas).toHaveLength(2));
   expect(view.result.current.selectedArea).toBeNull();
   expect(view.result.current.date).toBe('default');
-  expect(getDiscoveryContext).not.toHaveBeenCalled();
+  expect(view.result.current.contextError).toBeNull();
+  expect(view.result.current.contextLoading).toBe(false);
+  expect(getDiscoveryContext).toHaveBeenCalledTimes(1);
 });
 
-test('app foreground renews server time without changing the selected date', async () => {
-  let onState!: (state: 'active') => void;
+test('a return from the background renews server time without changing the selected date', async () => {
+  let onState!: (state: AppStateStatus) => void;
   jest
     .spyOn(AppState, 'addEventListener')
     .mockImplementation((_type, listener) => {
@@ -140,6 +149,7 @@ test('app foreground renews server time without changing the selected date', asy
   jest
     .mocked(getDiscoveryContext)
     .mockResolvedValueOnce(context('coacalco', 'foreground'));
+  act(() => onState('background'));
   act(() => onState('active'));
   await waitFor(() =>
     expect(view.result.current.context?.context.token).toBe('foreground'),

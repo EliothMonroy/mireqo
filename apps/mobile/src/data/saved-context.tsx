@@ -9,18 +9,36 @@ import { AppState } from 'react-native';
 import { temporalStatesHold, type EventSnapshot } from '../domain/saved-event';
 import type { SavedStore } from './saved-store';
 export const SavedContext = createContext<SavedStore | null>(null);
-export function useSaved() {
+function useSavedStore() {
   const store = useContext(SavedContext);
   if (!store) throw new Error('Saved provider missing');
+  return store;
+}
+/** Everything that is saved. It draws again for each change to any event. */
+export function useSaved() {
+  const store = useSavedStore();
   return {
     ...useSyncExternalStore(store.subscribe, store.getSnapshot),
     store,
   };
 }
+/** What the card of one event shows. It draws again only when that changes. */
+export function useSavedEvent(id: string) {
+  const store = useSavedStore();
+  const { subscribe, getSnapshot } = store;
+  return {
+    store,
+    saved: useSyncExternalStore(subscribe, () => !!getSnapshot().entries[id]),
+    ready: useSyncExternalStore(subscribe, () => getSnapshot().ready),
+    loadFailed: useSyncExternalStore(subscribe, () => {
+      const { ready, error } = getSnapshot();
+      return !ready && error !== null;
+    }),
+  };
+}
 /** What went wrong and its retry, once for a screen instead of on each card. */
 export function useSavedProblem() {
-  const store = useContext(SavedContext);
-  if (!store) throw new Error('Saved provider missing');
+  const store = useSavedStore();
   const error = useSyncExternalStore(
     store.subscribe,
     () => store.getSnapshot().error,

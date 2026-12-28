@@ -59,53 +59,44 @@ export function createDiscovery(
     async discoveryEvents(query) {
       requireDemoCatalog(enabled);
       if (!isValidDiscoveryFilters(query)) throw invalidContext();
-      return db
-        .transaction()
-        .setIsolationLevel('repeatable read')
-        .execute(async (trx) => {
-          const row = await areaRow(trx, query.areaId);
-          const context = readContext(signer, query.context, row, clock());
-          const filters = {
-            date: query.date,
-            category: query.category ?? null,
-            collection: query.collection ?? null,
-          };
-          const mode =
-            query.collection === 'today' || query.collection === 'weekend'
-              ? query.collection
-              : query.date;
-          const range = dateRange(context.localDate, mode);
-          let filtered = areaEvents(trx, row.id);
-          filtered = range
-            ? withinDates(filtered, range)
-            : upcoming(filtered, context);
-          const category =
-            query.category ??
-            (query.collection === 'music' ? 'music' : undefined);
-          if (category)
-            filtered = filtered.where(
-              sql<string>`summary->>'category'`,
-              '=',
-              categoryLabels[category],
-            );
-          if (query.collection === 'free')
-            filtered = filtered.where(
-              sql<string>`summary->'price'->>'kind'`,
-              '=',
-              'free',
-            );
-          const identity = JSON.stringify({
-            context: query.context,
-            filters,
-          });
-          return parseDiscoveryEventsResponse({
-            area: toArea(row),
-            ...(await eventPage(filtered, signer, identity, query)),
-            demo: demoProvenance(row),
-            context,
-            filters,
-          });
-        });
+      const { context, version } = readContext(signer, query, clock());
+      const filters = {
+        date: query.date,
+        category: query.category ?? null,
+        collection: query.collection ?? null,
+      };
+      const mode =
+        query.collection === 'today' || query.collection === 'weekend'
+          ? query.collection
+          : query.date;
+      const range = dateRange(context.localDate, mode);
+      let events = areaEvents(db, query.areaId);
+      events = range ? withinDates(events, range) : upcoming(events, context);
+      const category =
+        query.category ?? (query.collection === 'music' ? 'music' : undefined);
+      if (category)
+        events = events.where(
+          sql<string>`summary->>'category'`,
+          '=',
+          categoryLabels[category],
+        );
+      if (query.collection === 'free')
+        events = events.where(
+          sql<string>`summary->'price'->>'kind'`,
+          '=',
+          'free',
+        );
+      const identity = JSON.stringify({ context: query.context, filters });
+      return parseDiscoveryEventsResponse({
+        ...(await eventPage(db, signer, query, {
+          version,
+          identity,
+          events,
+          counted: false,
+        })),
+        context,
+        filters,
+      });
     },
   };
 }

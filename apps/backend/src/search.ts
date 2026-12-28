@@ -1,4 +1,4 @@
-import { sql, type Kysely } from 'kysely';
+import { sql, type Expression, type Kysely } from 'kysely';
 import {
   isValidSearchRequest,
   parseSearchEventsResponse,
@@ -8,13 +8,11 @@ import {
   type SearchEventsResponse,
 } from '@mireqo/contracts';
 import type { Database } from './db/database.ts';
-import { CatalogError, toArea } from './catalog-model.ts';
+import { CatalogError } from './catalog-model.ts';
 import { hoursOfDay, searchDateRange } from './discovery-date.ts';
 import {
   areaEvents,
-  areaRow,
   categoryLabels,
-  demoProvenance,
   eventPage,
   readContext,
   requireDemoCatalog,
@@ -39,7 +37,7 @@ function matchingText(events: EventFilter, q: string): EventFilter {
 function matching(
   events: EventFilter,
   { q, category, price, time }: SearchCriteria,
-  timezone: string,
+  timezone: Expression<string>,
 ): EventFilter {
   let filtered = q === null ? events : matchingText(events, q);
   if (category.length)
@@ -72,36 +70,30 @@ export function createSearch(
       if (!isValidSearchRequest(query))
         throw new CatalogError(400, 'INVALID_REQUEST', 'Invalid request');
       const criteria = searchCriteria(query);
-      // Total and items observe the same snapshot.
-      return db
-        .transaction()
-        .setIsolationLevel('repeatable read')
-        .execute(async (trx) => {
-          const row = await areaRow(trx, query.areaId);
-          const context = readContext(signer, query.context, row, clock());
-          const range = searchDateRange(context.localDate, criteria);
-          const events = areaEvents(trx, row.id);
-          const filtered = matching(
+      const { context, version } = readContext(signer, query, clock());
+      const range = searchDateRange(context.localDate, criteria);
+      const events = areaEvents(db, query.areaId);
+      // PostgreSQL runs this subquery once. A reference to the area's row instead
+      // would repeat the count for every event of the page.
+      const timezone = sql<string>`(select timezone from browse_areas where id = ${query.areaId})`;
+      const identity = JSON.stringify({
+        context: query.context,
+        query: criteria,
+      });
+      return parseSearchEventsResponse({
+        ...(await eventPage(db, signer, query, {
+          version,
+          identity,
+          events: matching(
             range ? withinDates(events, range) : upcoming(events, context),
             criteria,
-            row.timezone,
-          );
-          const { total } = await filtered
-            .select(sql<string>`count(*)`.as('total'))
-            .executeTakeFirstOrThrow();
-          const identity = JSON.stringify({
-            context: query.context,
-            query: criteria,
-          });
-          return parseSearchEventsResponse({
-            area: toArea(row),
-            ...(await eventPage(filtered, signer, identity, query)),
-            demo: demoProvenance(row),
-            context,
-            total: Number(total),
-            query: criteria,
-          });
-        });
+            timezone,
+          ),
+          counted: true,
+        })),
+        context,
+        query: criteria,
+      });
     },
   };
 }

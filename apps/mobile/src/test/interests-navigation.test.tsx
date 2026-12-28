@@ -126,6 +126,7 @@ test('returning to the app renews the section and an open list with the interest
     .mocked(getDiscoveryContext)
     .mockImplementation(async (areaId) => context(areaId, 'renewed'));
   await act(async () => {
+    listeners.forEach((listener) => listener('background'));
     listeners.forEach((listener) => listener('active'));
   });
   await waitFor(() =>

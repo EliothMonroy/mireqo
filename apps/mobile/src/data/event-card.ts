@@ -6,7 +6,7 @@ import {
   type EventSnapshot,
 } from '../domain/saved-event';
 import { useIsOffline } from './discovery-session';
-import { useSaved } from './saved-context';
+import { useSavedEvent } from './saved-context';
 
 /** The answer an event came with. */
 export type EventSource = Pick<
@@ -15,7 +15,7 @@ export type EventSource = Pick<
 >;
 
 export function useEventCard(event: EventSummary, source: EventSource) {
-  const saved = useSaved();
+  const { store, saved, ready, loadFailed } = useSavedEvent(event.id);
   const client = useQueryClient();
   const snapshot = summarySnapshot(
     event,
@@ -36,10 +36,10 @@ export function useEventCard(event: EventSummary, source: EventSource) {
     preview() {
       client.setQueryData(['event-preview', event.id], newest());
     },
-    saved: !!saved.entries[event.id],
-    saveReady: saved.ready,
-    onSave: () => saved.store.toggle(newest()),
-    saveFailed: !saved.ready && saved.error !== null,
+    saved,
+    saveReady: ready,
+    onSave: () => store.toggle(newest()),
+    saveFailed: loadFailed,
     offline: useIsOffline(),
   };
 }

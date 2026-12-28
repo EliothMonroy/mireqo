@@ -45,6 +45,8 @@ const detailsOn = (day: string, refreshedAt: string): EventSnapshot => ({
 async function card(
   list: EventSnapshot,
   known: { details?: EventSnapshot; preview?: EventSnapshot },
+  // Details that arrive when the card has already been drawn.
+  later?: EventSnapshot,
 ) {
   const rows = new Map<string, EventSnapshot | null>();
   const store = createSavedStore({
@@ -76,6 +78,7 @@ async function card(
       ),
     },
   );
+  if (later) client.setQueryData(['event-details', id], later);
   view.result.current.preview();
   const preview = client.getQueryData<EventSnapshot>(['event-preview', id]);
   await act(async () => {
@@ -118,4 +121,10 @@ test('a list that is older than the last opened one does not bring its date back
   const { preview, stored } = await card(on('01', eleven), { preview: known });
   expect(stored).toEqual(known);
   expect(preview).toEqual(known);
+});
+test('details that arrive after the card was drawn are used by its next tap', async () => {
+  const details = detailsOn('08', noon);
+  const { preview, stored } = await card(on('01', eleven), {}, details);
+  expect(stored).toEqual(details);
+  expect(preview).toEqual(details);
 });
