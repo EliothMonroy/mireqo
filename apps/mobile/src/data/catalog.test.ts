@@ -1,4 +1,4 @@
-import { getAreas, getEvents, request } from './catalog';
+import { getAreas, request } from './catalog';
 const originalFetch = globalThis.fetch;
 afterEach(() => {
   globalThis.fetch = originalFetch;
@@ -15,19 +15,12 @@ test('passes AbortSignal and rejects invalid remote responses instead of synthes
     { signal: expect.any(AbortSignal) },
   );
 });
-test('an outage is recoverable and cannot become a local fake event list', async () => {
-  globalThis.fetch = jest.fn(async () => ({
-    ok: false,
-    status: 503,
-  })) as unknown as typeof fetch;
-  await expect(getEvents('coacalco', null)).rejects.toThrow('could not reach');
-});
-test('cursor errors ask for a refresh', async () => {
+test('a refused request asks for a refresh', async () => {
   globalThis.fetch = jest.fn(async () => ({
     ok: false,
     status: 400,
   })) as unknown as typeof fetch;
-  await expect(getEvents('coacalco', 'stale')).rejects.toThrow('Refresh');
+  await expect(request('/v1/areas')).rejects.toThrow('Refresh');
 });
 
 test('native transport and response-body errors become friendly recoverable failures', async () => {

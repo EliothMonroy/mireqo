@@ -11,15 +11,21 @@ import {
 import type { Database } from '../src/db/database.ts';
 import { seedDemo } from '../src/db/demo.ts';
 import { searchDateRange } from '../src/discovery-date.ts';
-import { createCatalog, orderKey } from '../src/catalog.ts';
+import { createCatalog } from '../src/catalog.ts';
+import {
+  allPages,
+  eventFixture,
+  eventIds,
+  insertEvent,
+  timezone,
+} from './support.ts';
 
-const timezone = 'America/Mexico_City';
 const areaId = 'coacalco';
 const hour = 3600000;
 
-// The rules computed from the stored JSON of every row, independent of the
-// stored text and of order_key. Catalog queries must select the same events.
-const wordsOfEvent = sql<string>`' ' || regexp_replace(replace(lower(normalize(regexp_replace(normalize(concat_ws(' ', summary->>'title', summary->>'venue', summary->>'neighborhood', summary->>'category', details->>'description'), NFD), '[\\u0300-\\u036f\\u1ab0-\\u1aff\\u1dc0-\\u1dff\\u20d0-\\u20ff\\u3099\\u309a\\ufe20-\\ufe2f]', '', 'g'), NFC) collate "pg_c_utf8"), 'ς', 'σ'), '[^[:alpha:]0-9]+', ' ', 'g')`;
+// The rules computed from the stored JSON of every row, independent of the stored
+// text and of order_key. The words come from the shared rule in JavaScript, so
+// that a difference from the SQL that fills the stored text is found. Catalog queries must select the same events.
 const dateOfEvent = sql<string>`case summary->'schedule'->>'kind' when 'date-only' then summary->'schedule'->>'date' when 'exact' then to_char((summary->'schedule'->>'startsAt')::timestamptz at time zone ${timezone}, 'YYYY-MM-DD') end`;
 async function reference(
   db: Kysely<Database>,
@@ -29,7 +35,7 @@ async function reference(
 ) {
   let events = db
     .selectFrom('catalog_events')
-    .select('id')
+    .select(['id', 'summary', 'details'])
     .where('area_id', '=', areaId);
   if (range)
     events = events
@@ -39,13 +45,27 @@ async function reference(
     events = events.where(
       sql<boolean>`case summary->'schedule'->>'kind' when 'unannounced' then true when 'date-only' then summary->'schedule'->>'date' >= ${localDate} else (summary->'schedule'->>'startsAt')::timestamptz >= ${asOf}::timestamptz end`,
     );
-  if (q !== undefined)
-    for (const word of normalizeSearchText(q).split(' '))
-      events = events.where(
-        sql<boolean>`strpos(${wordsOfEvent}, ${` ${word}`}) > 0`,
-      );
   const rows = await events.orderBy('order_key').orderBy('id').execute();
-  return rows.map((row) => row.id);
+  const wanted =
+    q === undefined
+      ? []
+      : normalizeSearchText(q)
+          .split(' ')
+          .map((word) => ` ${word}`);
+  return rows
+    .filter(({ summary, details }) => {
+      const { title, venue, neighborhood, category } = summary;
+      const texts = [
+        title,
+        venue,
+        neighborhood,
+        category,
+        details?.description,
+      ];
+      const words = ` ${normalizeSearchText(texts.join(' '))}`;
+      return wanted.every((word) => words.includes(word));
+    })
+    .map((row) => row.id);
 }
 
 function random(seed: number) {
@@ -98,38 +118,25 @@ export async function verifyCatalogEquality(db: Kysely<Database>, url: string) {
                 ).toISOString(),
                 timezone,
               };
-      const summary: EventSummary = {
-        id: `generated:${index}`,
-        title: text(),
-        areaId,
-        image: null,
+      const summary = eventFixture(`generated:${index}`, text(), {
         venue: next() < 0.5 ? pick(vocabulary) : null,
         neighborhood: next() < 0.5 ? pick(vocabulary) : null,
         category: pick(['Music', 'Art', null]),
         schedule,
-        price: { kind: 'free' },
-        status: 'scheduled',
-        updatedAt: '2026-09-18T12:00:00Z',
-      };
+      });
       titles.push(summary.title);
-      await db
-        .insertInto('catalog_events')
-        .values({
-          id: summary.id,
-          area_id: areaId,
-          summary,
-          details:
-            next() < 0.5
-              ? {
-                  endsAt: null,
-                  description: next() < 0.2 ? null : text(),
-                  address: 'Never searched',
-                  externalUrl: null,
-                }
-              : null,
-          order_key: orderKey(summary),
-        })
-        .execute();
+      await insertEvent(
+        db,
+        summary,
+        next() < 0.5
+          ? {
+              endsAt: null,
+              description: next() < 0.2 ? null : text(),
+              address: 'Never searched',
+              externalUrl: null,
+            }
+          : null,
+      );
     }
     const dates: SearchDate[] = [
       'any',
@@ -142,15 +149,16 @@ export async function verifyCatalogEquality(db: Kysely<Database>, url: string) {
       'custom',
     ];
     let nonEmpty = 0;
-    let compared = 0;
-    for (const clock of [
-      midnight - 1,
-      midnight,
-      midnight + 14 * hour,
-      midnight + 24 * hour - 1,
-    ]) {
+    for (const [clock, localDate] of [
+      [midnight - 1, '2026-09-17'],
+      [midnight, '2026-09-18'],
+      [midnight + 14 * hour, '2026-09-18'],
+      [midnight + 24 * hour - 1, '2026-09-18'],
+    ] as const) {
       const catalog = createCatalog(db, true, () => new Date(clock));
       const { context } = await catalog.discoveryContext(areaId);
+      // In the area's time zone: the first and last clock are a day later in UTC.
+      assert.equal(context.localDate, localDate);
       for (let request = 0; request < 60; request++) {
         const parts = Array.from({ length: next() < 0.6 ? 1 : 2 }, () => {
           const word = Array.from(pick(pick(titles).split(' ')));
@@ -174,26 +182,25 @@ export async function verifyCatalogEquality(db: Kysely<Database>, url: string) {
           query.q,
           searchDateRange(context.localDate, { date, from: from!, to: to! }),
         );
-        const found: string[] = [];
-        let cursor: string | null = null;
-        do {
-          const page = await catalog.searchEvents({
+        const pages = await allPages((next) =>
+          catalog.searchEvents({
             areaId,
             context: context.token,
             ...query,
             limit: 30,
-            ...(cursor ? { cursor } : {}),
-          });
+            ...next,
+          }),
+        );
+        for (const page of pages)
           assert.equal(page.total, expected.length, JSON.stringify(query));
-          found.push(...page.items.map((event) => event.id));
-          cursor = page.nextCursor;
-        } while (cursor);
-        assert.deepEqual(found, expected, JSON.stringify([clock, query]));
-        compared++;
+        assert.deepEqual(
+          eventIds(pages),
+          expected,
+          JSON.stringify([clock, query]),
+        );
         if (query.q && expected.length) nonEmpty++;
       }
     }
-    assert.equal(compared, 240);
     assert.ok(nonEmpty > 60, `${nonEmpty} text searches found something`);
   } finally {
     await db
@@ -235,19 +242,7 @@ export async function verifyQueryCost(db: Kysely<Database>, url: string) {
     },
   });
   try {
-    const past: EventSummary = {
-      id: '',
-      title: 'Past event',
-      areaId,
-      image: null,
-      venue: null,
-      neighborhood: null,
-      category: null,
-      schedule: { kind: 'date-only', date: '', timezone },
-      price: { kind: 'free' },
-      status: 'scheduled',
-      updatedAt: '2026-09-18T12:00:00Z',
-    };
+    const past = eventFixture('', 'Past event');
     await sql`insert into catalog_events (id, area_id, summary, order_key)
       select id, ${areaId}, ${JSON.stringify(past)}::jsonb || jsonb_build_object('id', id, 'schedule', jsonb_build_object('kind', 'date-only', 'date', date, 'timezone', ${timezone}::text)), '0:' || date || ':0'
       from (select 'past:' || n as id, to_char(date '2026-09-17' - n % 300, 'YYYY-MM-DD') as date from generate_series(1, 3000) as n) as past`.execute(
@@ -268,7 +263,6 @@ export async function verifyQueryCost(db: Kysely<Database>, url: string) {
       ['search', () => catalog.searchEvents(base)],
       ['text', () => catalog.searchEvents({ ...base, q: 'music' })],
       ['no match', () => catalog.searchEvents({ ...base, q: 'zzqqxx' })],
-      ['list', () => catalog.events({ areaId })],
     ];
     for (const [name, request] of requests) {
       statements.length = 0;

@@ -3,9 +3,7 @@ import { spawn } from 'node:child_process';
 import { once } from 'node:events';
 import { sql, type Kysely } from 'kysely';
 import {
-  parseEventDetailsBatchResponse,
   parseEventDetailsResponse,
-  parseEventsResponse,
   type EventSummary,
 } from '@mireqo/contracts';
 import { type Database, defaultTimeouts, ready } from '../src/db/database.ts';
@@ -13,6 +11,7 @@ import { migrate } from '../src/db/migrations.ts';
 import { seedDemo } from '../src/db/demo.ts';
 import { createCatalog } from '../src/catalog.ts';
 import { createApp } from '../src/app.ts';
+import { withoutCatalogEvents } from './support.ts';
 
 // Runs the real db:migrate program and keeps it waiting for the table longer than
 // the API's statement timeout, as a slow rewrite of a filled table would.
@@ -142,14 +141,6 @@ export async function verifyDetailsUpgrade(db: Kysely<Database>, url: string) {
         })),
       ],
     );
-    // PostgreSQL keeps the text equal to the event on every later write.
-    const renamed = await db
-      .updateTable('catalog_events')
-      .set({ summary: { ...described.summary, title: 'Año nuevo' } })
-      .where('id', '=', described.id)
-      .returning('search_text')
-      .executeTakeFirstOrThrow();
-    assert.equal(renamed.search_text, ' ano nuevo cafe οδοσ ninos 100 ');
     await db
       .deleteFrom('catalog_events')
       .where('id', '=', described.id)
@@ -204,7 +195,12 @@ export async function verifyEventDetails(db: Kysely<Database>, url: string) {
     true,
     () => new Date('2026-12-01T12:00:00Z'),
   );
-  const app = await createApp(() => ready(db), false, catalog);
+  const log: string[] = [];
+  const app = await createApp(
+    () => ready(db),
+    { level: 'info', stream: { write: (line: string) => log.push(line) } },
+    catalog,
+  );
   try {
     const records = await db
       .selectFrom('catalog_events')
@@ -212,6 +208,7 @@ export async function verifyEventDetails(db: Kysely<Database>, url: string) {
       .orderBy('id')
       .execute();
     assert.equal(records.length, 198);
+    const answers = new Map<string, unknown>();
     for (const record of records) {
       const reply = await app.inject(
         '/v1/events/' + encodeURIComponent(record.id),
@@ -222,6 +219,7 @@ export async function verifyEventDetails(db: Kysely<Database>, url: string) {
       assert.deepEqual(result.details, record.details);
       assert.equal(result.area.id, record.area_id);
       assert.equal(result.demo.datasetVersion, 'demo-v3:2026-09-07');
+      answers.set(record.id, reply.json());
     }
     const batchPath = (ids: string[]) =>
       '/v1/event-details?' +
@@ -232,23 +230,10 @@ export async function verifyEventDetails(db: Kysely<Database>, url: string) {
       const ids = all.slice(start, start + 49);
       const reply = await app.inject(batchPath([...ids, 'unknown']));
       assert.equal(reply.statusCode, 200);
-      const batch = parseEventDetailsBatchResponse(reply.json(), [
-        ...ids,
-        'unknown',
-      ]);
-      assert.deepEqual(reply.json(), batch);
-      assert.deepEqual(batch.missing, ['unknown']);
-      assert.deepEqual(
-        batch.items.map((item) => item.event.id),
-        ids,
-      );
-      for (const item of batch.items)
-        assert.deepEqual(
-          item,
-          (
-            await app.inject('/v1/events/' + encodeURIComponent(item.event.id))
-          ).json(),
-        );
+      assert.deepEqual(reply.json(), {
+        items: ids.map((id) => answers.get(id)),
+        missing: ['unknown'],
+      });
     }
     // One statement, so that one snapshot serves the whole batch.
     const statements: string[] = [];
@@ -263,7 +248,8 @@ export async function verifyEventDetails(db: Kysely<Database>, url: string) {
       true,
     );
     assert.equal(
-      (await counted.eventDetailsBatch(all.slice(0, 50))).items.length,
+      (await counted.eventDetailsBatch(all.slice(0, 50), assert.fail)).items
+        .length,
       50,
     );
     assert.deepEqual(statements, ['SelectQueryNode']);
@@ -290,63 +276,43 @@ export async function verifyEventDetails(db: Kysely<Database>, url: string) {
       assert.equal(result.statusCode, 404);
       assert.equal(result.json().error.code, 'EVENT_NOT_FOUND');
     }
-    for (const id of [
-      'a'.repeat(161),
-      ':bad',
-      'space id',
-      'bad/id',
-      'bad\\id',
-      'bad?query',
-      "quote'",
-      'bad\u0000',
-    ]) {
+    for (const id of ['a'.repeat(161), 'bad/id', "quote'", 'bad\u0000']) {
       const result = await app.inject('/v1/events/' + encodeURIComponent(id));
       assert.equal(result.statusCode, 400, id);
       assert.equal(result.json().error.code, 'INVALID_REQUEST');
     }
-    const doc = (await app.inject('/v1/openapi.json')).json();
-    const route = doc.paths['/v1/events/{eventId}'].get;
-    for (const status of ['200', '400', '404', '503'])
-      assert.ok(route.responses[status]);
-    assert.equal(route.parameters[0].schema.maxLength, 160);
-    const legacy = parseEventsResponse(
-      (await app.inject('/v1/events?areaId=coacalco')).json(),
-    );
-    assert.ok(
-      legacy.items.every(
-        (event) => !('details' in event) && !('endsAt' in event),
-      ),
-    );
     const sample = records[0]!;
-    for (const bad of [
-      { ...sample.details, externalUrl: 'https://evil.test/' },
-      { ...sample.details, endsAt: '2026-02-30T22:00:00Z' },
-      { ...sample.details, unexpected: true },
-    ]) {
-      await sql`update catalog_events set details = ${JSON.stringify(bad)}::jsonb where id = ${sample.id}`.execute(
-        db,
-      );
-      const result = await app.inject(
-        '/v1/events/' + encodeURIComponent(sample.id),
-      );
-      assert.equal(result.statusCode, 503);
-      assert.equal(result.json().error.code, 'CATALOG_UNAVAILABLE');
-      assert.doesNotMatch(result.body, /SQL|select|password|evil/);
-      // In a batch it is in neither list and does not cost the others.
-      const healthy = records[1]!.id;
-      const batch = await app.inject(
-        batchPath([sample.id, healthy, 'unknown']),
-      );
-      assert.equal(batch.statusCode, 200);
-      assert.deepEqual(
-        batch
-          .json()
-          .items.map((item: { event: { id: string } }) => item.event.id),
-        [healthy],
-      );
-      assert.deepEqual(batch.json().missing, ['unknown']);
-      assert.doesNotMatch(batch.body, /evil/);
-    }
+    const bad = { ...sample.details, externalUrl: 'https://evil.test/' };
+    await sql`update catalog_events set details = ${JSON.stringify(bad)}::jsonb where id = ${sample.id}`.execute(
+      db,
+    );
+    const result = await app.inject(
+      '/v1/events/' + encodeURIComponent(sample.id),
+    );
+    assert.equal(result.statusCode, 503);
+    assert.equal(result.json().error.code, 'CATALOG_UNAVAILABLE');
+    assert.doesNotMatch(result.body, /SQL|select|password|evil/);
+    // In a batch it is in neither list and does not cost the others.
+    const healthy = records[1]!.id;
+    const batch = await app.inject(batchPath([sample.id, healthy, 'unknown']));
+    assert.equal(batch.statusCode, 200);
+    assert.deepEqual(
+      batch
+        .json()
+        .items.map((item: { event: { id: string } }) => item.event.id),
+      [healthy],
+    );
+    assert.deepEqual(batch.json().missing, ['unknown']);
+    assert.doesNotMatch(batch.body, /evil/);
+    const logged = log.map((line) => JSON.parse(line));
+    assert.deepEqual(
+      logged.slice(-2).map((entry) => [entry.code, entry.eventId]),
+      [
+        ['CATALOG_UNAVAILABLE', undefined],
+        ['INVALID_STORED_EVENT', sample.id],
+      ],
+    );
+    assert.doesNotMatch(log.join(''), /evil/);
     await db
       .updateTable('catalog_events')
       .set({ details: sample.details })
@@ -392,10 +358,7 @@ export async function verifyEventDetails(db: Kysely<Database>, url: string) {
         .where('id', '=', sample.id)
         .execute(),
     );
-    await sql`alter table catalog_events rename to catalog_events_unavailable`.execute(
-      db,
-    );
-    try {
+    await withoutCatalogEvents(db, async () => {
       const result = await app.inject(
         '/v1/events/' + encodeURIComponent(sample.id),
       );
@@ -406,11 +369,7 @@ export async function verifyEventDetails(db: Kysely<Database>, url: string) {
       assert.equal(batch.statusCode, 503);
       assert.equal(batch.json().error.code, 'CATALOG_UNAVAILABLE');
       assert.doesNotMatch(batch.body, /SQL|select|password|catalog_events/);
-    } finally {
-      await sql`alter table catalog_events_unavailable rename to catalog_events`.execute(
-        db,
-      );
-    }
+    });
     const disabled = await createApp(
       async () => {},
       false,

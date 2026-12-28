@@ -1,8 +1,4 @@
-import {
-  parseApiError,
-  parseAreasResponse,
-  parseEventsResponse,
-} from '@mireqo/contracts';
+import { parseApiError, parseAreasResponse } from '@mireqo/contracts';
 import { patientGet } from './patient-get';
 const apiUrl = process.env.EXPO_PUBLIC_API_URL || 'http://localhost:3000';
 export class CatalogError extends Error {
@@ -71,20 +67,4 @@ export async function request(
 }
 export async function getAreas(signal?: AbortSignal) {
   return parseAreasResponse(await request('/v1/areas', signal));
-}
-export async function getEvents(
-  areaId: string,
-  cursor: string | null,
-  signal?: AbortSignal,
-) {
-  const query = `areaId=${encodeURIComponent(areaId)}&limit=6${cursor ? `&cursor=${encodeURIComponent(cursor)}` : ''}`;
-  const result = parseEventsResponse(
-    await request(`/v1/events?${query}`, signal),
-  );
-  if (
-    result.area.id !== areaId ||
-    result.items.some((event) => event.areaId !== areaId)
-  )
-    throw new Error('Catalog area mismatch');
-  return result;
 }

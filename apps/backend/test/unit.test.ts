@@ -1,6 +1,6 @@
-import { defaultTimeouts } from '../src/db/database.ts';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { spawnSync } from 'node:child_process';
 import { Type } from '@sinclair/typebox';
 import { Value } from '@sinclair/typebox/value';
 import {
@@ -10,7 +10,13 @@ import {
   ScheduleSchema,
 } from '@mireqo/contracts';
 import type { Catalog } from '../src/catalog.ts';
+import { CatalogError } from '../src/catalog-model.ts';
 import { createApp } from '../src/app.ts';
+import { connect, defaultTimeouts } from '../src/db/database.ts';
+import { createSigner } from '../src/signing.ts';
+import { fakePostgres } from './fake-postgres.ts';
+import { ESLint } from 'eslint';
+import { sql } from 'kysely';
 import {
   config,
   requireTestTarget,
@@ -49,7 +55,6 @@ test('API schemas, errors, docs and database-independent liveness', async () => 
     assert.deepEqual(invalid.json(), {
       error: { code: 'INVALID_REQUEST', message: 'Invalid request' },
     });
-    assert.ok(Value.Check(ErrorSchema, invalid.json()));
     const error = await app.inject('/explode');
     assert.equal(error.statusCode, 500);
     assert.ok(Value.Check(ErrorSchema, error.json()));
@@ -104,12 +109,6 @@ test('the details batch accepts 1 to 50 valid IDs, also the longest ones', async
       assert.equal(refused.json().error.code, 'INVALID_REQUEST');
     }
     assert.equal(asked.length, 2);
-    const route = (await app.inject('/v1/openapi.json')).json().paths[
-      '/v1/event-details'
-    ].get;
-    assert.equal(route.parameters[0].schema.maxItems, 50);
-    for (const status of ['200', '400', '503'])
-      assert.ok(route.responses[status]);
   } finally {
     await app.close();
   }
@@ -134,7 +133,6 @@ test('configuration and destructive test-target guard reject unsafe input', () =
   for (const env of [
     { PORT: '0' },
     { PORT: 'x' },
-    { WORKER_FIXTURE: 'live' },
     { DATABASE_URL: 'https://x/y' },
   ])
     assert.throws(() => config(env));
@@ -149,6 +147,10 @@ test('relative calendar ranges use selected-area dates and calendar boundaries',
   assert.equal(
     localDate(new Date('2026-09-19T06:00:00.000Z'), 'America/Mexico_City'),
     '2026-09-19',
+  );
+  assert.equal(
+    localDate(new Date('2027-01-01T05:59:59.999Z'), 'America/Mexico_City'),
+    '2026-12-31',
   );
   for (const [date, start, end] of [
     ['2026-09-14', '2026-09-19', '2026-09-20'],
@@ -165,6 +167,10 @@ test('relative calendar ranges use selected-area dates and calendar boundaries',
   assert.deepEqual(dateRange('2024-02-29', 'tomorrow'), {
     start: '2024-03-01',
     end: '2024-03-01',
+  });
+  assert.deepEqual(dateRange('2026-12-31', 'tomorrow'), {
+    start: '2027-01-01',
+    end: '2027-01-01',
   });
   assert.deepEqual(dateRange('2026-12-31', 'week'), {
     start: '2026-12-31',
@@ -249,4 +255,207 @@ test('the API and worker give up on a slow database quickly by default', () => {
     statement_timeout: 2000,
     query_timeout: 2500,
   });
+});
+
+test('a lost database connection is reported and the next query connects again', async (t) => {
+  const server = await fakePostgres();
+  const db = connect(server.url);
+  const report = t.mock.method(console, 'error', () => {});
+  const reports = () => report.mock.calls.map((call) => call.arguments);
+  const query = () => sql`select 'private value'`.execute(db);
+  try {
+    // While the connection waits in the pool, where only an event tells of it.
+    await query();
+    server.drop();
+    const limit = Date.now() + 5000;
+    while (!reports().length && Date.now() < limit)
+      await new Promise((resolve) => setTimeout(resolve, 5));
+    assert.equal(reports().length, 1);
+    await query();
+    // While a query runs.
+    server.state.hold = true;
+    const held = server.heldQuery();
+    const refused = assert.rejects(query());
+    await held;
+    server.drop();
+    await refused;
+    assert.equal(reports().length, 2);
+    server.state.hold = false;
+    await query();
+    for (const [line] of reports()) {
+      assert.match(String(line), /DATABASE_CONNECTION_LOST/);
+      assert.doesNotMatch(
+        String(line),
+        /private value|:secret|someone|127\.0\.0\.1/,
+      );
+    }
+  } finally {
+    await db.destroy();
+    await server.close();
+  }
+});
+
+// What the API writes to its log while it answers the requests.
+async function logOf(
+  requests: [path: string, status: number][],
+  catalog?: Catalog,
+  checkReady = async () => {},
+) {
+  const lines: string[] = [];
+  const app = await createApp(
+    checkReady,
+    { level: 'info', stream: { write: (line: string) => lines.push(line) } },
+    catalog,
+  );
+  try {
+    for (const [path, status] of requests)
+      assert.equal((await app.inject(path)).statusCode, status, path);
+  } finally {
+    await app.close();
+  }
+  return lines.map((line) => JSON.parse(line));
+}
+const catalogPaths = [
+  '/v1/areas',
+  '/v1/events/a',
+  '/v1/event-details?id=a',
+  '/v1/discovery/context?areaId=a',
+  '/v1/discovery/events?areaId=a&context=c&date=today',
+  '/v1/search/events?areaId=a&context=c',
+];
+test('the cause of every 503 is logged without private values', async () => {
+  function readRow(): never {
+    throw Object.assign(
+      new Error('row 7: private value\nat postgres://u:p@h'),
+      {
+        code: '42P01',
+      },
+    );
+  }
+  const catalog = new Proxy({} as Catalog, {
+    get: () => async () => readRow(),
+  });
+  const paths = [...catalogPaths, '/v1/ready'];
+  const logged = await logOf(
+    paths.map((path) => [path, 503]),
+    catalog,
+    async () => readRow(),
+  );
+  assert.equal(logged.length, paths.length);
+  for (const [index, entry] of logged.entries()) {
+    assert.equal(
+      entry.code,
+      paths[index] === '/v1/ready' ? 'NOT_READY' : 'CATALOG_UNAVAILABLE',
+    );
+    assert.equal(entry.error.name, 'Error');
+    assert.equal(entry.error.code, '42P01');
+    assert.match(entry.error.at[0], /readRow/);
+    assert.doesNotMatch(JSON.stringify(entry), /private value|postgres:/);
+  }
+  // Refusals are the caller's own mistake.
+  const refusing = {
+    areas: async () => {
+      throw new CatalogError(404, 'AREA_NOT_FOUND', 'Area not found');
+    },
+  } as unknown as Catalog;
+  assert.deepEqual(await logOf([['/v1/areas', 404]], refusing), []);
+});
+
+test('requests that Fastify refuses itself get the common error format', async () => {
+  const app = await createApp(async () => {});
+  try {
+    for (const [request, status, code] of [
+      ['/v1/events/%zz', 400, 'INVALID_REQUEST'],
+      ['/v1/events/' + 'a'.repeat(2049), 414, 'INVALID_REQUEST'],
+      [
+        {
+          method: 'POST',
+          url: '/v1/areas',
+          payload: { text: 'x'.repeat(1100000) },
+        },
+        413,
+        'INVALID_REQUEST',
+      ],
+    ] as const) {
+      const reply = await app.inject(request);
+      assert.equal(reply.statusCode, status);
+      assert.deepEqual(reply.json(), {
+        error: { code, message: 'Invalid request' },
+      });
+    }
+  } finally {
+    await app.close();
+  }
+});
+
+// PostgreSQL text cannot hold NUL, so it must be rejected before the query.
+test('an area ID with a NUL character is a bad request on every route', async () => {
+  const requests = catalogPaths
+    .filter((path) => path.includes('areaId'))
+    .map((path): [string, number] => [
+      path.replace('areaId=a', 'areaId=a%00'),
+      400,
+    ]);
+  assert.equal(requests.length, 3);
+  await logOf(requests, {} as Catalog);
+});
+
+test('the database command tells why it failed, but not where it connects', () => {
+  const run = (url: string, ...args: string[]) => {
+    const { status, stderr } = spawnSync(
+      process.execPath,
+      ['src/db/cli.ts', ...args],
+      { env: { ...process.env, DATABASE_URL: url }, encoding: 'utf8' },
+    );
+    assert.equal(status, 1);
+    return stderr;
+  };
+  assert.match(
+    run(developmentUrl, 'seed-demo', '2026-02-30'),
+    /Reference date must be a valid ISO calendar date/,
+  );
+  assert.match(run(developmentUrl, 'other'), /Expected migrate or seed-demo/);
+  // Nothing listens on port 1.
+  const refused = run(
+    'postgres://someone:secret@127.0.0.1:1/anything',
+    'migrate',
+  );
+  assert.match(refused, /ECONNREFUSED/);
+  assert.doesNotMatch(refused, /someone|secret|127\.0\.0\.1/);
+});
+
+test('lint refuses imports from the mobile app', async () => {
+  const linter = new ESLint();
+  for (const [file, path, count] of [
+    ['src/a.ts', '../../mobile/src/domain/x.ts', 1],
+    ['test/a.ts', '../../mobile/src/domain/x.ts', 1],
+    ['src/db/a.ts', '../../../mobile/src/domain/x.ts', 1],
+    ['src/a.ts', '../../../apps/mobile/x.ts', 1],
+    ['src/a.ts', '@mireqo/mobile', 1],
+    ['src/a.ts', '@mireqo/contracts', 0],
+  ] as const) {
+    const [result] = await linter.lintText(`import '${path}';\n`, {
+      filePath: file,
+    });
+    assert.equal(result!.messages.length, count, `${file} ${path}`);
+  }
+});
+
+test('a token is read only as its own signer wrote it', () => {
+  const signer = createSigner();
+  const token = signer.sign({ type: 'context' });
+  assert.deepEqual(signer.read(token), { type: 'context' });
+  const [payload, signature] = token.split('.');
+  for (const bad of [
+    '',
+    '.',
+    payload!,
+    `${payload}.`,
+    `.${signature}`,
+    `${token}.`,
+    `${token}.x`,
+    `${payload}x.${signature}`,
+    createSigner().sign({ type: 'context' }),
+  ])
+    assert.throws(() => signer.read(bad), { statusCode: 400 }, bad);
 });

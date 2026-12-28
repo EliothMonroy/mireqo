@@ -7,7 +7,9 @@ import {
 } from '@mireqo/contracts';
 import type { Database } from './database.ts';
 import { isDemoTarget } from '../config.ts';
+import { categoryLabels } from '../browsing.ts';
 import { orderKey } from '../catalog.ts';
+import { addDays, localDate } from '../discovery-date.ts';
 export const demoAreas: Area[] = [
   {
     id: 'coacalco',
@@ -34,14 +36,6 @@ export const demoAreas: Area[] = [
     timezone: 'America/Mexico_City',
   },
 ];
-export function localReferenceDate(): string {
-  return new Intl.DateTimeFormat('en-CA', {
-    timeZone: 'America/Mexico_City',
-    year: 'numeric',
-    month: '2-digit',
-    day: '2-digit',
-  }).format(new Date());
-}
 const titles = [
   'Sounds in the garden',
   'A morning at the makers market',
@@ -54,10 +48,11 @@ const titles = [
   'Weekend sketch club',
   'Community gathering',
 ];
+const categories = ['music', 'market', 'art', 'outdoors'] as const;
 export async function seedDemo(
   db: Kysely<Database>,
   url: string,
-  referenceDate = localReferenceDate(),
+  referenceDate = localDate(new Date(), 'America/Mexico_City'),
   environment = process.env.NODE_ENV,
 ) {
   if (!isDemoTarget(url, environment))
@@ -85,12 +80,11 @@ export async function seedDemo(
         .onConflict((oc) => oc.column('id').doUpdateSet(row))
         .execute();
       for (let index = 0; index < 66; index++) {
-        const day = new Date(`${referenceDate}T00:00:00Z`);
-        day.setUTCDate(
-          day.getUTCDate() +
-            (index < 10 ? Math.floor(index / 2) : Math.floor((index - 10) / 4)),
+        const date = addDays(
+          referenceDate,
+          index < 10 ? Math.floor(index / 2) : Math.floor((index - 10) / 4),
         );
-        const date = day.toISOString().slice(0, 10);
+        const category = categories[(index < 10 ? index : index - 10) % 4]!;
         const id = `demo:${area.id}:${String(index + 1).padStart(2, '0')}`;
         const prices: EventSummary['price'][] = [
           { kind: 'free' },
@@ -116,14 +110,7 @@ export async function seedDemo(
                   }
                 : {
                     kind: 'artwork',
-                    key:
-                      (index < 10 ? index : index - 10) % 4 === 0
-                        ? 'music'
-                        : (index < 10 ? index : index - 10) % 4 === 1
-                          ? 'market'
-                          : (index < 10 ? index : index - 10) % 4 === 2
-                            ? 'art'
-                            : 'outdoors',
+                    key: category,
                   },
           venue: index === 9 ? null : 'Demo community space',
           neighborhood:
@@ -138,12 +125,7 @@ export async function seedDemo(
               : index === 8
                 ? null
                 : area.name,
-          category:
-            index === 9
-              ? null
-              : ['Music', 'Market', 'Art', 'Outdoors'][
-                  (index < 10 ? index : index - 10) % 4
-                ]!,
+          category: index === 9 ? null : categoryLabels[category],
           schedule:
             index === 9
               ? { kind: 'unannounced' }
@@ -175,8 +157,6 @@ export async function seedDemo(
             .select('event_id')
             .where('event_id', '=', id)
             .where('source', '=', 'demo:local')
-            .where('source_record_id', '=', id)
-            .where('is_demo', '=', true)
             .executeTakeFirst())
         )
           throw new Error('Demo identity collision');

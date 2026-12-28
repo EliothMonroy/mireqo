@@ -47,12 +47,4 @@ export async function migrate(db: Kysely<Database>, target?: string) {
     ? await migrator.migrateTo(target)
     : await migrator.migrateToLatest();
   if (result.error) throw result.error;
-  return result.results;
-}
-export async function seed(db: Kysely<Database>) {
-  await db
-    .insertInto('fixture_state')
-    .values({ source: 'fixture:seed', executions: 0 })
-    .onConflict((oc) => oc.column('source').doNothing())
-    .execute();
 }

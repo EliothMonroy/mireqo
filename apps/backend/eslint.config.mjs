@@ -8,7 +8,7 @@ export default [
       'no-constant-condition': 'error',
       'no-restricted-imports': [
         'error',
-        { patterns: ['@mireqo/mobile', '**/apps/mobile/**'] },
+        { patterns: ['@mireqo/mobile', '**/mobile/**'] },
       ],
     },
   },

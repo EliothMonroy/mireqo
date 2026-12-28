@@ -2,14 +2,10 @@ import {
   parseSearchEventsResponse,
   searchCriteria,
   type SearchCriteria,
-  type SearchEventsQuery,
+  type SearchRequest,
 } from '@mireqo/contracts';
 import { request } from './catalog';
 
-export type SearchRequest = Pick<
-  SearchEventsQuery,
-  'q' | 'date' | 'from' | 'to' | 'category' | 'price' | 'time'
->;
 export interface SearchScope {
   areaId: string;
   context: string;
