@@ -324,6 +324,53 @@ test('a lost database connection is reported and the next query connects again',
   }
 });
 
+test('an idle database connection is kept for a minute, then closed', async (t) => {
+  const server = await fakePostgres();
+  t.mock.timers.enable({ apis: ['setTimeout'] });
+  const db = connect(server.url);
+  try {
+    await sql`select 1`.execute(db);
+    t.mock.timers.tick(59_999);
+    await sql`select 1`.execute(db);
+    assert.equal(server.accepted(), 1);
+    t.mock.timers.tick(60_000);
+    await sql`select 1`.execute(db);
+    assert.equal(server.accepted(), 2);
+  } finally {
+    await db.destroy();
+    await server.close();
+  }
+});
+
+test('a connection that stops answering costs one request, a canceled query none', async (t) => {
+  const server = await fakePostgres();
+  t.mock.timers.enable({ apis: ['setTimeout'] });
+  const report = t.mock.method(console, 'error', () => {});
+  const db = connect(server.url);
+  const query = () => sql`select 1`.execute(db);
+  try {
+    server.state.cancel = true;
+    await assert.rejects(query(), { code: '57014' });
+    server.state.cancel = false;
+    await query();
+    assert.equal(server.accepted(), 1);
+    server.state.hold = true;
+    const held = server.heldQuery();
+    const refused = assert.rejects(query(), /timeout/);
+    await held;
+    t.mock.timers.tick(defaultTimeouts.query_timeout);
+    await refused;
+    t.mock.timers.reset();
+    server.state.hold = false;
+    await query();
+    assert.equal(server.accepted(), 2);
+    assert.equal(report.mock.callCount(), 0);
+  } finally {
+    await db.destroy();
+    await server.close();
+  }
+});
+
 // What the API writes to its log while it answers the requests.
 async function logOf(
   requests: [path: string, status: number][],

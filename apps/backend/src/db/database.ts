@@ -56,7 +56,15 @@ export const migrationTimeouts = {
   query_timeout: 605_000,
 };
 export function connect(url: string, timeouts = defaultTimeouts) {
-  const pool = new pg.Pool({ connectionString: url, max: 5, ...timeouts });
+  const pool = new pg.Pool({
+    connectionString: url,
+    max: 5,
+    // Opening a connection makes the first request after a pause slow. No longer
+    // and no `min`: when a network silently drops an idle connection, the next
+    // request that gets it fails.
+    idleTimeoutMillis: 60_000,
+    ...timeouts,
+  });
   // Without a listener, Node ends the process when a connection is lost. The pool
   // only listens to idle connections, so each one is also followed while in use.
   pool.on('connect', (client) =>
@@ -69,6 +77,12 @@ export function connect(url: string, timeouts = defaultTimeouts) {
       ),
     ),
   );
+  // After `query_timeout` the connection still waits for its answer, and the pool
+  // would hand it out again. Ending it here makes the pool drop it. A query that
+  // the server canceled has been answered, so that connection stays.
+  pool.on('release', (_error, client) => {
+    if ('_activeQuery' in client && client._activeQuery) void client.end();
+  });
   // Repeats what the connection itself has just reported.
   pool.on('error', () => {});
   return new Kysely<Database>({ dialect: new PostgresDialect({ pool }) });
