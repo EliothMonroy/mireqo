@@ -497,6 +497,20 @@ describe('unfavourable moments', () => {
     expect(cards()).toBeGreaterThan(1);
   });
 
+  test('requests that hang are sent again after a change of network in Control Center', async () => {
+    await start();
+    held = [];
+    await press('Tomorrow');
+    expect(cards()).toBe(0);
+    await app('inactive');
+    await network(false);
+    await network(true);
+    // The first connection is gone: what was asked over it is never answered.
+    held = null;
+    await app('active');
+    expect(cards()).toBeGreaterThan(1);
+  });
+
   test('a refresh that fails after the reconnect keeps its button', async () => {
     await openList();
     await network(false);
@@ -525,4 +539,47 @@ describe('unfavourable moments', () => {
     expect(screen.getByRole('button', { name: 'Try again' })).toBeTruthy();
     expect(rows()).toHaveLength(6);
   });
+});
+
+describe('leaving the app and coming back', () => {
+  test('an app that was only covered asks for nothing', async () => {
+    await openList();
+    requests = [];
+    for (let time = 0; time < 3; time++) {
+      await app('inactive');
+      await app('active');
+    }
+    expect(requests).toEqual([]);
+  });
+
+  test('an app that was started in the background renews when it is opened', async () => {
+    AppState.currentState = 'background';
+    await start();
+    requests = [];
+    await app('active');
+    expect(requests[0]).toContain('/v1/discovery/context');
+  });
+
+  test.each<[string, AppStateStatus[]]>([
+    ['iOS', ['inactive', 'background', 'active']],
+    [
+      'iOS, inactive on the way back',
+      ['inactive', 'background', 'inactive', 'active'],
+    ],
+    ['Android', ['background', 'active']],
+  ])(
+    'a return from the background renews everything once: %s',
+    async (_, states) => {
+      await openList();
+      requests = [];
+      for (const state of states) await app(state);
+      expect(requests[0]).toContain('/v1/discovery/context');
+      expect(requests.length).toBeGreaterThan(2);
+      expect(new Set(requests).size).toBe(requests.length);
+      requests = [];
+      await app('inactive');
+      await app('active');
+      expect(requests).toEqual([]);
+    },
+  );
 });

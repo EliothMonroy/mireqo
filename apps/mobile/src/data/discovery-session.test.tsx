@@ -1,4 +1,4 @@
-import { AppState } from 'react-native';
+import { AppState, type AppStateStatus } from 'react-native';
 import { act, renderHook, waitFor } from '@testing-library/react-native';
 import { QueryClientProvider } from '@tanstack/react-query';
 import type { PropsWithChildren } from 'react';
@@ -126,8 +126,8 @@ test('unknown stored area prompts selection, and session starts with default dat
   expect(getDiscoveryContext).not.toHaveBeenCalled();
 });
 
-test('app foreground renews server time without changing the selected date', async () => {
-  let onState!: (state: 'active') => void;
+test('a return from the background renews server time without changing the selected date', async () => {
+  let onState!: (state: AppStateStatus) => void;
   jest
     .spyOn(AppState, 'addEventListener')
     .mockImplementation((_type, listener) => {
@@ -140,6 +140,7 @@ test('app foreground renews server time without changing the selected date', asy
   jest
     .mocked(getDiscoveryContext)
     .mockResolvedValueOnce(context('coacalco', 'foreground'));
+  act(() => onState('background'));
   act(() => onState('active'));
   await waitFor(() =>
     expect(view.result.current.context?.context.token).toBe('foreground'),

@@ -58,8 +58,21 @@ function useSession() {
   const refresh = (): Promise<unknown> => refetch({ cancelRefetch: false });
   useEffect(() => {
     if (!selectedArea) return;
+    // iOS also reports `active` after something only covered the app, such as
+    // Control Center, and can report other states between background and active.
+    let wasAway = AppState.currentState === 'background';
     const listener = AppState.addEventListener('change', (state) => {
-      if (state === 'active') void refetch();
+      if (state === 'background') wasAway = true;
+      if (state !== 'active') return;
+      // A connection that returns while the app is covered sends nothing again
+      // (see AppProviders), so this renews what failed or still waits.
+      const unsettled = client.getQueryCache().findAll({
+        type: 'active',
+        predicate: ({ state: { status, fetchStatus } }) =>
+          status === 'error' || fetchStatus !== 'idle',
+      });
+      if (wasAway || unsettled.length > 0) void refetch();
+      wasAway = false;
     });
     // Current launch areas share Mexico City's fixed UTC-06 calendar. The API
     // remains the clock authority; local timers only request a new generation.
