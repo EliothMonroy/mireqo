@@ -189,6 +189,21 @@ const release = async () => {
   await act(async () => waiting.forEach((answerNow) => answerNow()));
   await settle();
 };
+// Lets only this request go on. For `held` set before the first request.
+const answerTo = async (part: string) => {
+  const index = requests.findIndex((url) => url.includes(part));
+  await act(async () => held![index]!());
+  await settle();
+};
+const contexts = () => requests.filter((url) => url.includes('/context'));
+// The browsing contexts that the sections on screen were asked for with.
+const generations = () => [
+  ...new Set(
+    requests
+      .filter((url) => url.startsWith('/v1/discovery/events'))
+      .map((url) => new URL(url, 'http://api').searchParams.get('context')),
+  ),
+];
 const failedSections = async () => {
   await start();
   await network(false);
@@ -219,7 +234,7 @@ describe('content that failed without a connection loads when it is back', () =>
     requests = [];
     await network(true);
     expect(errors()).toBe(0);
-    expect(cards()).toBeGreaterThan(0);
+    expect(cards()).toBe(5);
     // Areas, context and the sections, each once.
     expect(new Set(requests).size).toBe(requests.length);
   });
@@ -308,6 +323,148 @@ describe('content that failed without a connection loads when it is back', () =>
       expect(screen.queryAllByText(/^Retry refresh$/)).toHaveLength(0);
       expect(errors()).toBe(0);
       expect(rows()).toHaveLength(12);
+    },
+  );
+});
+
+describe('a launch asks for the context of the stored area with the areas', () => {
+  test('and for nothing twice', async () => {
+    held = [];
+    await start();
+    expect(requests).toEqual([
+      '/v1/areas',
+      '/v1/discovery/context?areaId=coacalco',
+    ]);
+    await release();
+    expect(cards()).toBe(5);
+    expect(errors()).toBe(0);
+    expect(requests).toHaveLength(7);
+    expect(new Set(requests).size).toBe(7);
+  });
+
+  test.each([
+    ['areas', 'context'],
+    ['context', 'areas'],
+  ])('whichever is answered first: %s', async (first, second) => {
+    held = [];
+    await start();
+    await answerTo(first);
+    expect(cards()).toBe(0);
+    await answerTo(second);
+    await release();
+    expect(cards()).toBe(5);
+    expect(requests).toHaveLength(7);
+  });
+
+  test('but not without a stored area', async () => {
+    mockPhone.rows.delete('selected-area');
+    await start();
+    expect(requests).toEqual(['/v1/areas']);
+  });
+
+  test.each([
+    ['Try loading areas again', () => press('Try loading areas again')],
+    [
+      'a return from the background',
+      async () => {
+        await app('background');
+        await app('active');
+      },
+    ],
+  ])(
+    'and for a new one after the areas failed: %s',
+    async (_, askAgain: () => Promise<void>) => {
+      answers = [['/v1/areas', 503, {}]];
+      held = [];
+      await start();
+      await answerTo('/context');
+      await release();
+      expect(contexts()).toHaveLength(1);
+      expect(errors()).toBe(1);
+      expect(cards()).toBe(0);
+      answers = [];
+      requests = [];
+      await askAgain();
+      expect(errors()).toBe(0);
+      expect(cards()).toBe(5);
+      expect(requests).toHaveLength(7);
+      expect(generations()).toEqual(['generation-2']);
+    },
+  );
+
+  test.each([
+    ['29 seconds away keep it', 29, 1],
+    ['31 seconds away bring a new one', 31, 2],
+    ['8 hours away bring a new one', 8 * 3600, 2],
+  ])('and when the areas arrive late, %s', async (_, seconds, asked) => {
+    held = [];
+    await start();
+    await answerTo('/context');
+    await app('background');
+    const later = Date.now() + seconds * 1000;
+    jest.spyOn(Date, 'now').mockImplementation(() => later);
+    await app('active');
+    await release();
+    expect(cards()).toBe(5);
+    expect(contexts()).toHaveLength(asked);
+    expect(generations()).toEqual([`generation-${asked}`]);
+  });
+
+  test('and for a new one when the areas fail just as the app comes back', async () => {
+    held = [];
+    answers = [['/v1/areas', 503, {}]];
+    await start();
+    await answerTo('/context');
+    await app('background');
+    const later = Date.now() + 8 * 3_600_000;
+    jest.spyOn(Date, 'now').mockImplementation(() => later);
+    await act(async () => {
+      held![0]!();
+      held = null;
+      // The failure is known, but not on screen yet.
+      for (let turn = 0; turn < 30; turn++) await Promise.resolve();
+      answers = [];
+      AppState.currentState = 'active';
+      [...appState].forEach((listener) => listener('active'));
+    });
+    await settle();
+    expect(errors()).toBe(0);
+    expect(cards()).toBe(5);
+    expect(generations()).toEqual(['generation-2']);
+  });
+
+  test('and again when only the early one failed', async () => {
+    held = [];
+    answers = [['/context', 503, {}]];
+    await start();
+    await answerTo('/context');
+    expect(errors()).toBe(0);
+    answers = [];
+    await release();
+    expect(errors()).toBe(0);
+    expect(cards()).toBe(5);
+    expect(contexts()).toHaveLength(2);
+  });
+
+  test.each([
+    ['areas', 'context'],
+    ['context', 'areas'],
+  ])(
+    'an area that is no longer offered leads to the choice, without an error: %s first',
+    async (first, second) => {
+      mockPhone.rows.set('selected-area', 'obsolete');
+      answers = [['/context?areaId=obsolete', 404, {}]];
+      held = [];
+      await start();
+      await answerTo(first);
+      expect(errors()).toBe(0);
+      await answerTo(second);
+      await release();
+      expect(errors()).toBe(0);
+      expect(contexts()).toHaveLength(1);
+      await press(/^Choose coacalco/);
+      expect(errors()).toBe(0);
+      expect(cards()).toBe(5);
     },
   );
 });
