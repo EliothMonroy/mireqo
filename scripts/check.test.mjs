@@ -1,9 +1,16 @@
 import assert from 'node:assert/strict';
-import { execFileSync } from 'node:child_process';
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { execFileSync, spawnSync } from 'node:child_process';
+import {
+  mkdirSync,
+  mkdtempSync,
+  rmSync,
+  symlinkSync,
+  writeFileSync,
+} from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import test from 'node:test';
+import { fileURLToPath } from 'node:url';
 import { runCheck, steps } from './check.mjs';
 
 const every = steps.map((step) => step.name);
@@ -85,11 +92,11 @@ test('a failure stops the check, is returned and is never reused', (t) => {
   });
 });
 
-test('a forced failure removes the earlier pass of the same files', (t) => {
+test('--force runs every step, and a failure removes the earlier pass', (t) => {
   const { check } = repository(t);
   check();
   const result = (name) => (name === 'test' ? 1 : 0);
-  assert.equal(check({ force: true, result }).status, 1);
+  assert.deepEqual(check({ force: true, result }), { ran: every, status: 1 });
   assert.deepEqual(check().ran, ['build', 'test']);
 });
 
@@ -103,8 +110,15 @@ test('files edited while a step runs are not recorded as passing', (t) => {
   assert.deepEqual(check().ran, every);
 });
 
-test('--force runs every step', (t) => {
-  const { check } = repository(t);
-  check();
-  assert.deepEqual(check({ force: true }).ran, every);
+test('starting it through a symbolic link does not look like a pass', (t) => {
+  const { root } = repository(t);
+  const link = path.join(root, 'link');
+  symlinkSync(fileURLToPath(new URL('.', import.meta.url)), link);
+  const { status, stderr } = spawnSync(
+    process.execPath,
+    [path.join(link, 'check.mjs'), '--bogus'],
+    { encoding: 'utf8' },
+  );
+  assert.match(stderr, /Unknown option: --bogus/);
+  assert.equal(status, 1);
 });

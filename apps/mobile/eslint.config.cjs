@@ -64,16 +64,7 @@ const boundaryRule = {
 module.exports = defineConfig([
   expo,
   {
-    ignores: [
-      'android/**',
-      'ios/**',
-      'vendor/**',
-      '.bundle/**',
-      '.worktrees/**',
-      '.expo/**',
-      'coverage/**',
-      'dist/**',
-    ],
+    ignores: ['android/**', 'ios/**', '.expo/**', 'dist/**'],
   },
   {
     files: ['src/**/*.{ts,tsx}'],

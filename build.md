@@ -6,14 +6,15 @@ Mireqo uses local Expo development builds for Android and iOS. The workspace pro
 
 Install [mise 2026.9.1](https://mise.jdx.dev/getting-started.html) once at user level and put its executable on PATH. No system-wide Node, pnpm, Expo CLI, Ruby gems, or JDK installation is required. Mise stores runtimes in its managed user directory; package and gem dependencies live in the checkout. Do not use global project-tool installations or commands that implicitly download unpinned tools.
 
-| Tool                                                         | Version authority                                        |
-| ------------------------------------------------------------ | -------------------------------------------------------- |
-| Node 24.20.0, Ruby 3.4.8, Temurin JDK 17.0.18+8              | `mise.toml`                                              |
-| pnpm 12.3.4                                                  | `package.json` `packageManager`, read by mise            |
-| Expo, React Native and React                                 | `apps/mobile/package.json` and root `pnpm-lock.yaml`     |
-| TypeScript 6.0.3, ESLint, Prettier, Jest and Testing Library | `apps/mobile/package.json` and root `pnpm-lock.yaml`     |
-| CocoaPods 1.16.2 and its dependencies                        | `Gemfile` and `Gemfile.lock`                             |
-| Bundler 2.6.9                                                | Bundled with the pinned Ruby; recorded in `Gemfile.lock` |
+| Tool                                               | Version authority                                        |
+| -------------------------------------------------- | -------------------------------------------------------- |
+| Node 24.20.0, Ruby 3.4.8, Temurin JDK 17.0.18+8    | `mise.toml`                                              |
+| pnpm 12.3.4                                        | `package.json` `packageManager`, read by mise            |
+| Expo, React Native and React                       | `apps/mobile/package.json` and root `pnpm-lock.yaml`     |
+| TypeScript 6.0.3, ESLint, Jest and Testing Library | `apps/mobile/package.json` and root `pnpm-lock.yaml`     |
+| Prettier                                           | Root `package.json` and `pnpm-lock.yaml`                 |
+| CocoaPods 1.16.2 and its dependencies              | `Gemfile` and `Gemfile.lock`                             |
+| Bundler 2.6.9                                      | Bundled with the pinned Ruby; recorded in `Gemfile.lock` |
 
 From the repository root:
 
@@ -80,7 +81,7 @@ With `--no-bundler`, start Metro separately. For an Android emulator, `adb rever
 
 ### Reusing native builds
 
-`apps/mobile/build-cache.cjs` is an Expo build cache provider. After a Debug build for a simulator or an Android device, `pnpm ios` and `pnpm android` keep a copy in `~/Library/Caches/mireqo-native-builds` (`~/.cache/mireqo-native-builds` outside macOS). Later runs in any worktree with the same native inputs install that copy instead of compiling. The key is Expo's fingerprint of `app.json`, the app icons and autolinking (Android's one-color icon is added here, because Expo leaves it out), every installed package version, and the Xcode version for iOS or the device architecture for Android. The app's own JavaScript is not part of it because Metro serves it. The two most recently used builds are kept for each platform.
+`apps/mobile/build-cache.cjs` is an Expo build cache provider. After a Debug build for a simulator or an Android device, `pnpm ios` and `pnpm android` keep a copy in `~/Library/Caches/mireqo-native-builds` (`~/.cache/mireqo-native-builds` outside macOS). Later runs in any worktree with the same native inputs install that copy instead of compiling. The key is Expo's fingerprint of `app.json`, the app icons and autolinking (Android's one-color icon and notification icon are added here, because Expo leaves them out), every installed package version, and the Xcode version for iOS or the device architecture for Android. The app's own JavaScript is not part of it because Metro serves it. The two most recently used builds are kept for each platform.
 
 - `--no-build-cache` ignores the copy and compiles. Use it after editing generated native files by hand.
 - Release builds and `--scheme` builds always compile.
@@ -135,7 +136,7 @@ Package versions are pinned in the manifests. TypeBox must stay inside the peer 
 
 ### Product website
 
-`apps/website` is a static introduction page. Preview it with `mise exec -- pnpm run website` and open `http://127.0.0.1:4173/`. Website tests read the delivered HTML, CSS, and copied assets and do not require the API, database, or a native app. GitHub Pages publishes only `apps/website/public` through `.github/workflows/static.yml` after those page tests pass. Do not treat local `pnpm run website` as a production deploy.
+`apps/website` is a static introduction page. Preview it with `mise exec -- pnpm run website` and open `http://127.0.0.1:4173/`. Website tests read the delivered HTML, CSS, and copied assets, start the preview server once on a free port, and do not require the API, database, or a native app. GitHub Pages publishes only `apps/website/public` through `.github/workflows/static.yml` after those page tests pass. Do not treat local `pnpm run website` as a production deploy.
 
 ### Local services
 
