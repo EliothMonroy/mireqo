@@ -65,7 +65,7 @@ Run commands through `mise exec --`, for example `mise exec -- pnpm run check`.
 | `pnpm run check`                  | Build, lint, typecheck, format check, then tests; stops on failure; skips steps that already passed        |
 | `pnpm run website`                | Serve the static product page from `apps/website/public` on 127.0.0.1:4173                                 |
 
-GitHub Actions runs the full `check` on every pull request and push to `main` through `.github/workflows/check.yml`, installing only Node and pnpm from the repository pins with the mise release above; database integration tests and native builds are not part of that job. Only there, the mobile tests run in three parallel workers; everywhere else they run one file at a time, set by `maxWorkers` in `apps/mobile/jest.config.cjs`.
+GitHub Actions runs the full `check` on every pull request and push to `main` through `.github/workflows/check.yml`, installing only Node and pnpm from the repository pins with the mise release above; database integration tests and native builds are not part of that job. Only there, the mobile tests run in three parallel workers; everywhere else they run one file at a time, set by `maxWorkers` in `apps/mobile/jest.config.cjs`. The job keeps the Jest and Prettier caches between runs; a change of `pnpm-lock.yaml` or `mise.toml` starts them anew.
 
 `check` needs no simulator, device or database. Passing it does not prove native compilation or launch. Doctor never installs, repairs, regenerates, or changes shell configuration. It checks basic executable/SDK prerequisites, not Xcode Platform Support registration, every native build failure, or device availability. An iOS basic-prerequisite pass still requires the manual Platform Support check above.
 

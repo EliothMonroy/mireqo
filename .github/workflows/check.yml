@@ -33,5 +33,15 @@ jobs:
           version: 2026.9.1
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
+      # Files already translated for Jest and already formatted. Both tools compare
+      # content, and the key covers their versions, so an old entry is never used.
+      - name: Keep the Jest and Prettier caches
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            apps/mobile/node_modules/.cache/jest
+            node_modules/.cache/prettier
+          key: check-${{ runner.os }}-${{ hashFiles('pnpm-lock.yaml', 'mise.toml') }}-${{ github.run_id }}
+          restore-keys: check-${{ runner.os }}-${{ hashFiles('pnpm-lock.yaml', 'mise.toml') }}-
       - name: Check
         run: pnpm run check
