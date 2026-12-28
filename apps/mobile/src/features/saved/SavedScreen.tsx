@@ -1,4 +1,4 @@
-import { useMemo, useState, useRef } from 'react';
+import { memo, useMemo, useState, useRef } from 'react';
 import { useRouter } from 'expo-router';
 import {
   ScrollView,
@@ -10,12 +10,14 @@ import {
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useSaved, useEventClock } from '../../data/saved-context';
 import { refreshSavedEvents } from '../../data/saved-refresh';
+import type { SavedStore } from '../../data/saved-store';
 import { useReminders } from '../../data/reminders-context';
 import { useIsOffline } from '../../data/discovery-session';
 import {
   sortSnapshots,
   sortPastSnapshots,
   temporalStateAt,
+  type EventSnapshot,
 } from '../../domain/saved-event';
 import { formatSchedule, formatPrice } from '../../domain/event-format';
 import { useTheme } from '../../ui/theme';
@@ -226,29 +228,19 @@ export function SavedScreen({ visible = true }: { visible?: boolean }) {
               </Text>
             )}
             {group.items.map((snapshot) => (
-              <View key={snapshot.event.id}>
-                <EventCard
-                  event={snapshot.event}
-                  schedule={formatSchedule(snapshot.event.schedule)}
-                  price={formatPrice(snapshot.event.price)}
-                  saved
-                  saveReady={saved.ready}
-                  onSave={() => saved.store.toggle(snapshot)}
-                  onOpen={() =>
-                    router.push({
-                      pathname: '/event',
-                      params: { id: snapshot.event.id },
-                    })
-                  }
-                />
-                <Text style={{ color: theme.muted, marginBottom: 16 }}>
-                  {snapshot.area.name} ·{' '}
-                  {snapshot.details ? 'Last-known details' : 'Summary only'}
-                  {past
-                    ? ` · ${stateOf(snapshot) === 'ended' ? 'Ended' : 'Date passed'}`
-                    : ''}
-                </Text>
-              </View>
+              <SavedRow
+                key={snapshot.event.id}
+                snapshot={snapshot}
+                note={
+                  past
+                    ? stateOf(snapshot) === 'ended'
+                      ? 'Ended'
+                      : 'Date passed'
+                    : null
+                }
+                ready={saved.ready}
+                store={saved.store}
+              />
             ))}
           </View>
         ))}
@@ -263,3 +255,42 @@ export function SavedScreen({ visible = true }: { visible?: boolean }) {
     </SafeAreaView>
   );
 }
+
+// Drawn again only when its own event changes; its taps use that same snapshot.
+const SavedRow = memo(function SavedRow({
+  snapshot,
+  note,
+  ready,
+  store,
+}: {
+  snapshot: EventSnapshot;
+  note: string | null;
+  ready: boolean;
+  store: SavedStore;
+}) {
+  const theme = useTheme();
+  const router = useRouter();
+  return (
+    <View>
+      <EventCard
+        event={snapshot.event}
+        schedule={formatSchedule(snapshot.event.schedule)}
+        price={formatPrice(snapshot.event.price)}
+        saved
+        saveReady={ready}
+        onSave={() => store.toggle(snapshot)}
+        onOpen={() =>
+          router.push({
+            pathname: '/event',
+            params: { id: snapshot.event.id },
+          })
+        }
+      />
+      <Text style={{ color: theme.muted, marginBottom: 16 }}>
+        {snapshot.area.name} ·{' '}
+        {snapshot.details ? 'Last-known details' : 'Summary only'}
+        {note ? ` · ${note}` : ''}
+      </Text>
+    </View>
+  );
+});

@@ -32,6 +32,7 @@ import {
   EventListNotices,
 } from '../../ui/ListStates';
 import { screenStyles as styles } from '../../ui/screen-styles';
+import { nearListEnd } from '../../ui/nearListEnd';
 import { useHeaderInView } from '../../ui/useHeaderInView';
 import { usePullRefresh } from '../../ui/usePullRefresh';
 import { Card } from './DiscoveryParts';
@@ -97,7 +98,11 @@ export function EventListScreen({
       style={[styles.screen, { backgroundColor: theme.background }]}
     >
       <FlatList
-        onScroll={headerView.onScroll}
+        onScroll={(event) => {
+          headerView.onScroll(event);
+          if (nearListEnd(event))
+            result.loadAhead(event.nativeEvent.contentSize);
+        }}
         data={result.items}
         keyExtractor={(event) => event.id}
         contentContainerStyle={styles.content}
@@ -211,9 +216,7 @@ export function EventListScreen({
             stale={result.stale}
             hasNextPage={result.hasNextPage}
             hasItems={result.items.length > 0}
-            onLoadMore={() => {
-              if (!result.isFetching) void result.fetchNextPage();
-            }}
+            onLoadMore={result.loadMore}
             onRefresh={() => {
               void refresh();
             }}

@@ -1,5 +1,7 @@
+import { useRef } from 'react';
 import { searchCriteria, type SearchEventsResponse } from '@mireqo/contracts';
 import {
+  onlineManager,
   useInfiniteQuery,
   useQueryClient,
   type InfiniteData,
@@ -20,6 +22,8 @@ import {
 const PAGE = 6;
 // The most events the API returns for one request.
 const MAX_LIMIT = 30;
+// Every card is taller than its image; a changed footer is not.
+const MIN_CARD_HEIGHT = 200;
 
 // The first `count` events as one page, in as many requests as the API needs.
 export async function getFirstSearchEvents(
@@ -122,8 +126,47 @@ export function useSearchList(
     },
   });
   const data = useRetainedData(query.data, searchIdentity(areaId, search));
+  function loadMore() {
+    // A tap and a scroll in the same frame must not ask for the page twice.
+    if (!query.isFetching) void query.fetchNextPage({ cancelRefetch: false });
+  }
+  // For a reader who comes near the end. It uses the current state, because a
+  // scroll can arrive before the screen shows the latest one. After a failure
+  // only the reader asks again, and a list being renewed is about to change.
+  // `content` is the size of the list that the scroll was measured against.
+  const asked = useRef({ key: '', count: 0, width: 0, height: 0 });
+  function loadAhead(content: { width: number; height: number }) {
+    const state = client.getQueryState<InfiniteData<SearchEventsResponse>>(
+      searchKey(scope),
+    );
+    if (
+      enabled &&
+      state?.status === 'success' &&
+      state.fetchStatus === 'idle' &&
+      state.data?.pages.at(-1)?.nextCursor &&
+      onlineManager.isOnline() &&
+      !client.isFetching({ queryKey: ['discovery-context', areaId] })
+    ) {
+      const last = asked.current;
+      const key = JSON.stringify(searchKey(scope));
+      const count = state.data.pages.flatMap((page) => page.items).length;
+      // The page asked for has arrived, but its rows are not laid out yet: the
+      // scroll still has the old end. Any other size, taller or shorter, is new.
+      if (
+        last.key === key &&
+        count > last.count &&
+        content.width === last.width &&
+        Math.abs(content.height - last.height) < MIN_CARD_HEIGHT
+      )
+        return;
+      asked.current = { key, count, ...content };
+      loadMore();
+    }
+  }
   return {
     ...query,
+    loadMore,
+    loadAhead,
     data,
     first: data?.pages[0],
     items: data?.pages.flatMap((page) => page.items) ?? [],

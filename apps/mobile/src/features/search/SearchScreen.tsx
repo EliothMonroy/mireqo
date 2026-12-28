@@ -52,6 +52,7 @@ import {
 } from '../../ui/ListStates';
 import { screenStyles } from '../../ui/screen-styles';
 import { useTheme } from '../../ui/theme';
+import { nearListEnd } from '../../ui/nearListEnd';
 import { useHeaderInView } from '../../ui/useHeaderInView';
 import { usePullRefresh } from '../../ui/usePullRefresh';
 import { SearchStart, Suggestions } from './SearchParts';
@@ -332,7 +333,11 @@ export function SearchScreen({
     >
       <FlatList
         ref={list}
-        onScroll={headerView.onScroll}
+        onScroll={(event) => {
+          headerView.onScroll(event);
+          if (nearListEnd(event))
+            result.loadAhead(event.nativeEvent.contentSize);
+        }}
         data={items}
         keyExtractor={(event) => event.id}
         contentContainerStyle={screenStyles.content}
@@ -358,17 +363,6 @@ export function SearchScreen({
             colors={[theme.accent]}
           />
         }
-        onEndReachedThreshold={0.5}
-        onEndReached={() => {
-          if (
-            active &&
-            result.hasNextPage &&
-            !result.isFetching &&
-            !result.isError &&
-            !result.stale
-          )
-            void result.fetchNextPage();
-        }}
         ListEmptyComponent={
           !active ? null : first?.total === 0 && !result.isError ? (
             <View style={styles.empty}>
@@ -421,9 +415,7 @@ export function SearchScreen({
               stale={result.stale}
               hasNextPage={result.hasNextPage}
               hasItems={items.length > 0}
-              onLoadMore={() => {
-                if (!result.isFetching) void result.fetchNextPage();
-              }}
+              onLoadMore={result.loadMore}
               onRefresh={refresh}
             />
           ) : null
