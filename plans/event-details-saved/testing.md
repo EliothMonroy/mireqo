@@ -1,5 +1,7 @@
 # Independent testing — current passing handoff
 
+The screenshots, the checksum list and the `-current.md` files named in this record were removed on 2026-12-28. They are in Git at `6771e47`.
+
 Testing passed for the clarified Event Details and Saved Events scope (AC01–AC11). This is a verification verdict; independent reviewer assessment and delivery remain separate.
 
 ## Tested identity
@@ -31,7 +33,7 @@ The real SQL suite covers empty/repeated migrations and upgrade through migratio
 
 ## Acceptance evidence
 
-The table distinguishes independent host/source checks from supplied native evidence. Native interactions below were executed during implementation by the coordinator/iOS helper, then independently assessed by this tester; they are not represented as tester-executed journeys.
+The table distinguishes independent host/source checks from supplied native evidence. Native interactions below were executed during implementation by the coordinator/iOS helper, then independently assessed by this tester; they are not represented as tester-executed journeys. The tester could not repeat them on Android: the computer-control tool did not start within about nine minutes.
 
 | Requirement                                            | Evidence and assessment                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                             |
 | ------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -53,17 +55,17 @@ Native runtime: Android17/API37.1 emulator5554 with existing `com.mireqo.app` de
 
 Representative current passing screenshots independently inspected by tester:
 
-- [Android offline cold details](evidence/android-cold-offline-details.png): usable saved description context, saved control, retry and retained last-known timestamp.
-- [Android dark enlarged details](evidence/android-dark-large-details.png): readable title, date, action labels and wrapping address at font scale1.3.
-- [iOS API-unavailable saved details](ios-api-unavailable-saved-detail.png): retained content and saved control during transport failure.
-- [iOS dark long cancelled title](ios-long-title-cancelled.png): content remains scrollable, explicit Cancelled text and independent Save.
+- Android offline cold details (`evidence/android-cold-offline-details.png`): usable saved description context, saved control, retry and retained last-known timestamp.
+- Android dark enlarged details (`evidence/android-dark-large-details.png`): readable title, date, action labels and wrapping address at font scale1.3.
+- iOS API-unavailable saved details (`ios-api-unavailable-saved-detail.png`): retained content and saved control during transport failure.
+- iOS dark long cancelled title (`ios-long-title-cancelled.png`): content remains scrollable, explicit Cancelled text and independent Save.
 
-Additional passing native artifacts: [Android share](evidence/android-share-sheet.png), [Android recovery](evidence/android-recovered-details.png), [iOS Safari demo](ios-external-demo.png), [iOS date/tab continuity](ios-date-back-tabs-retained.png), [iOS undated group](ios-saved-undated-group.png), [iOS Past](ios-saved-past-ended.png), [iOS missing-image fallback](ios-missing-details-fallback-clean.png), [iOS refresh recovery](ios-refresh-restored.png). These are supplied implementation evidence. Full share payload is visible in Android evidence and verified in host tests; native iOS sheet confirms identifying title.
+Additional passing native artifacts: Android share (`evidence/android-share-sheet.png`), Android recovery (`evidence/android-recovered-details.png`), iOS Safari demo (`ios-external-demo.png`), iOS date/tab continuity (`ios-date-back-tabs-retained.png`), iOS undated group (`ios-saved-undated-group.png`), iOS Past (`ios-saved-past-ended.png`), iOS missing-image fallback (`ios-missing-details-fallback-clean.png`), iOS refresh recovery (`ios-refresh-restored.png`). These are supplied implementation evidence. Full share payload is visible in Android evidence and verified in host tests; native iOS sheet confirms identifying title.
 
 The native evidence precedes the final pure same-event snapshot selector, description line-limit condition and corresponding regression additions. Unchanged native navigation/storage/linking behavior remains covered; the affected content/freshness decision and description visibility are independently reverified by deterministic screen/domain tests on the final source. No new native journey is claimed for these platform-neutral presentation conditions. iOS outage was API unavailability with host networking connected; Android additionally demonstrates radio-off. Android Chrome first-run prevents an assertion about rendered example-page content; successful handoff is established and iOS verifies destination content. These limits do not remove any approved feature requirement.
 
 ## Reviewer handoff
 
-Use only plan.md, decisions.md, implementation-current.md, this current testing.md, workspace-current.md, source-manifest.json and application source/tests, plus the passing screenshots explicitly listed here. All required current verification passes. This document contains the current outcomes needed for review; historical investigation files are not review input.
+The reviewer used plan.md, decisions.md, this record, `implementation-current.md`, `workspace-current.md`, `source-manifest.json`, the source and tests, and the screenshots listed here. All required current verification passes. This document contains the current outcomes needed for review; historical investigation files are not review input.
 
-Preserve original areas, appearance and app data. Retained test saves: Android demo:coacalco:01; iOS demo:tultitlan:01/:10/:11. API/Metro ownership and worktree inventory are in workspace-current.md. Reviewer owns final feature verdict, changelog, commit/push/PR and safe cleanup after success.
+Preserve original areas, appearance and app data. Retained test saves: Android demo:coacalco:01; iOS demo:tultitlan:01/:10/:11. Reviewer owns final feature verdict, changelog, commit/push/PR and safe cleanup after success.

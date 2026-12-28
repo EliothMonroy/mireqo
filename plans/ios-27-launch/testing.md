@@ -47,6 +47,4 @@ Independent host checks on the uncommitted changes over `19c0bbe`. No simulator,
 
 ### Evidence
 
-![iOS list with filters](evidence/ios-list-with-filters.jpg)
-![iOS dark appearance](evidence/ios-dark.jpg)
-![Android list with filters](evidence/android-list-with-filters.jpg)
+The 3 screenshots (iOS list with filters; iOS dark appearance; Android list with filters) were removed on 2026-12-28. They are in Git at `6771e47`, in `plans/ios-27-launch/evidence/`.

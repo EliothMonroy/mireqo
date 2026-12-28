@@ -1,5 +1,7 @@
 # Foundation implementation
 
+The screenshots named in this record were removed on 2026-12-28. They are in Git at `6771e47`.
+
 ## Ownership
 
 Owner: `foundation_implementer`. Base: `main` at `e48d952`. Branch: `codex/project-foundation`. Authoritative worktree and feature records: `/Users/eliothmonroy/Documents/Github/mireqo/.worktrees/project-foundation`. Planning records transferred via baseline checkout. No delegated worktrees, commits, or pushes by implementer.
@@ -20,9 +22,9 @@ Owner: `foundation_implementer`. Base: `main` at `e48d952`. Branch: `codex/proje
 - `pnpm run doctor`: JavaScript, Android and iOS prerequisite groups READY (host readiness only).
 - `pnpm run check`: lint, strict typecheck, formatting, seven tooling tests and one accessible component test passed (`/tmp/mireqo-check.log`).
 - CocoaPods installation succeeded under repo-local bundle (`/tmp/mireqo-pods.log`).
-- Android compile/install/launch passed: `pnpm run android --no-bundler`, Medium_Phone arm64 emulator, Android17/API37. Gradle BUILD SUCCESSFUL (455 tasks,4m54s). Metro localhost8081 via adb reverse; actual launch verified from screenshots [light evidence](evidence/android-light.png) and [dark/large-text evidence](evidence/android-dark-large.png). Dark appearance and font_scale2.0 remained readable without clipped content. Restored original font_scale1.0/night no. Metro log: `/tmp/mireqo-metro.log`.
+- Android compile/install/launch passed: `pnpm run android --no-bundler`, Medium_Phone arm64 emulator, Android17/API37. Gradle BUILD SUCCESSFUL (455 tasks,4m54s). Metro localhost8081 via adb reverse; actual launch verified from screenshots light evidence (`evidence/android-light.png`) and dark/large-text evidence (`evidence/android-dark-large.png`). Dark appearance and font_scale2.0 remained readable without clipped content. Restored original font_scale1.0/night no. Metro log: `/tmp/mireqo-metro.log`.
 - Explicit native regeneration succeeded. Expo57 prebuild cleans by default; use `--no-clean --no-install` to preserve existing native files. Corrected build guide after inspecting installed CLI help. Regenerated Android rebuild passed (455 tasks,28s; `/tmp/mireqo-android-regenerated.log`); pods restored for regenerated iOS.
-- iOS compile/install succeeded on iPhone17Pro/iOS26.5, UUID `C588ADDD-FC8A-48E8-BA7D-B14D9093962D`: Build Succeeded,0errors,2upstream script dependency warnings (`/tmp/mireqo-ios-build.log`). Actual app loaded against default Metro listener, with accessible heading and status text confirmed through Simulator AX. Light appearance at default `large` and dark appearance at `accessibility-medium` verified with all text fully visible/readable, matching D07. Evidence: [iOS light](evidence/ios-light.png), [iOS dark/increased text](evidence/ios-dark-large.png). Restored original light/large settings.
+- iOS compile/install succeeded on iPhone17Pro/iOS26.5, UUID `C588ADDD-FC8A-48E8-BA7D-B14D9093962D`: Build Succeeded,0errors,2upstream script dependency warnings (`/tmp/mireqo-ios-build.log`). Actual app loaded against default Metro listener, with accessible heading and status text confirmed through Simulator AX. Light appearance at default `large` and dark appearance at `accessibility-medium` verified with all text fully visible/readable, matching D07. Evidence: iOS light (`evidence/ios-light.png`), iOS dark/increased text (`evidence/ios-dark-large.png`). Restored original light/large settings.
 - Default `pnpm run dev` listener is required for this tested setup. `--localhost` bound onlyIPv6 while Expo returned an IPv4 bundle URL; default listener serves both native clients. Current Metro log `/tmp/mireqo-metro-final.log`, session57438.
 
 ## Sources

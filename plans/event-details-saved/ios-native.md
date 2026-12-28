@@ -1,5 +1,7 @@
 # iOS implementation-stage native verification
 
+The screenshots, the test logs and the checksum list named in this record were removed on 2026-12-28. They are in Git at `6771e47`.
+
 Status: representative native journeys and recovery refresh passed. This bounded implementation helper record is not the independent tester or reviewer verdict.
 
 ## Runtime and source
@@ -35,7 +37,7 @@ The iOS outage is explicitly a real API-unavailable cold start, not a physical d
 
 ## Reproducible test artifacts and harness limits
 
-Successful XCTest bundles/logs in `/tmp/mireqo-details-ios`: `continue1`, `missing1`, `ended2`, `long1`, `unavailable1` (`.xcresult` and `.log`). Curated outcome lines are durable in `ios-native-test-results.txt`; screenshots named above are durable beside this record. Test source variants are `Core-first.swift`, `Continue-passed.swift`, `Cases-narrow-passed.swift`, `Unavailable.swift`; project `MireqoCheck.xcodeproj`. Temporary results are implementation evidence and should not be misrepresented as independent testing.
+Successful XCTest bundles/logs in `/tmp/mireqo-details-ios`: `continue1`, `missing1`, `ended2`, `long1`, `unavailable1` (`.xcresult` and `.log`). They passed in 191.9, 7.5, 3.5, 9.1 and 25.9 seconds, and `recovery1` in 133.2 seconds, one test each. `ios-native-test-results.txt` held these lines. Test source variants are `Core-first.swift`, `Continue-passed.swift`, `Cases-narrow-passed.swift`, `Unavailable.swift`; project `MireqoCheck.xcodeproj`. Temporary results are implementation evidence and should not be misrepresented as independent testing.
 
 `core1` passed save/unsave assertions but failed when its initial share-sheet harness did not wait for/dismiss the asynchronous system sheet. Corrected `continue1` passed. `cases1` failed before fixture assertions because `XCUIApplication.open(URL)` could not obtain accessibility; `ended1` waited behind an OS Open-in-Mireqo confirmation. Explicitly handled confirmation plus simctl URL navigation produced `missing1` / `ended2` / `long1` passes. No app source changed for these corrections. XCTest sometimes waited60 seconds after returning from Safari for an animations-idle notification, then continued successfully.
 

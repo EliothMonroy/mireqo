@@ -1,5 +1,7 @@
 # iOS native verification — Discover collections
 
+The screenshots and the checksum list named in this record were removed on 2026-12-28. They are in Git at `6771e47`.
+
 Implementation verification on 2026-09-18. This record is not independent tester approval.
 
 ## Device and source

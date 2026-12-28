@@ -1,5 +1,7 @@
 # Backend foundation independent testing
 
+The screenshots, the checksum list and `reviewer-current.md` named in this record were removed on 2026-12-28. They are in Git at `6771e47`.
+
 Testing passed on 2026-09-07 for AC1–AC10 and tasks BF03–BF08. This is an independent tester result; final feature assessment and delivery belong to the reviewer. No application code was changed by the tester, and no commits or pushes were made.
 
 ## Tested state
@@ -7,7 +9,7 @@ Testing passed on 2026-09-07 for AC1–AC10 and tasks BF03–BF08. This is an in
 - Authoritative branch/worktree: `codex/backend-foundation`, `/Users/eliothmonroy/Documents/Github/mireqo/.worktrees/backend-foundation`.
 - Base: `main`, `acbb0babd6efd18910bfe36492a92f1ffa7b236d`.
 - Implementation includes uncommitted and untracked files; testing inspected that full working state.
-- [Code fingerprint](evidence/tested-code.sha256): 49 present, Git tracked or unignored files, excluding Markdown and `plans/`. Manifest SHA-256: `2608c44b523815ade2c9de97b308db9422386ca21dac741697236a39a825ba04`. Run `shasum -a 256 -c plans/backend-foundation/evidence/tested-code.sha256` from the worktree to verify correspondence. Deleted old root mobile files were separately inspected through Git status and compared to their moved counterparts.
+- Code fingerprint (`evidence/tested-code.sha256`): 49 present, Git tracked or unignored files, excluding Markdown and `plans/`. Manifest SHA-256: `2608c44b523815ade2c9de97b308db9422386ca21dac741697236a39a825ba04`. All 49 entries match commit `37c8077`, which holds the tested code. Deleted old root mobile files were separately inspected through Git status and compared to their moved counterparts.
 - Lockfile SHA-256: `8a61ab41b610496abc9ab3ff043cda193ce6ff4ac61c840ad93ad6cad21e910a`.
 - Tester strengthened backend tests to check persisted ordered run outcomes, unique attempt IDs, timestamp values, schema-valid HTTP health/errors and sanitized readiness. Full checks and integration were rerun afterward.
 
@@ -38,7 +40,7 @@ Independent tester inspected the implementer's successful native build logs and 
 - iOS: iPhone 17 Pro, iOS 26.5, simulator `C588ADDD-FC8A-48E8-BA7D-B14D9093962D`, Xcode 26.6. Installed `Mireqo` and `Mireqo.debug.dylib` match DerivedData build output byte-for-byte; SHA-256 respectively `8d11ac5c4e02923343df365bbf319f2d7e48a955228e3a41ae6abea03270f0ee` and `61b6dd027a698e6d8eef1eb10b42c0897385018e366e1d881eca367530e9d4dc`.
 - Compared moved app.json, route/layout, FoundationScreen and theme byte-for-byte to base revision; unchanged.
 - Verified live Metro process 29793 working directory is this worktree's `apps/mobile`. Independently force-stopped/reopened Android and terminated/reopened iOS using the local development-client URL; Android reverse tcp:8081 enabled.
-- Inspected newly captured [Android](evidence/tester-android-launch.png) and [iOS](evidence/tester-ios-launch.png) screenshots: both display Mireqo and the unchanged foundation text with no clipping or error UI. Expo development overlay remains visible. This verifies unchanged light appearance; the feature plan explicitly scopes relocation verification to unchanged screen assertion plus actual launch, without adding exhaustive appearance/accessibility testing.
+- Inspected newly captured Android (`evidence/tester-android-launch.png`) and iOS (`evidence/tester-ios-launch.png`) screenshots: both display Mireqo and the unchanged foundation text with no clipping or error UI. Expo development overlay remains visible. This verifies unchanged light appearance; the feature plan explicitly scopes relocation verification to unchanged screen assertion plus actual launch, without adding exhaustive appearance/accessibility testing.
 - Requested Metro shared-contract entry bundles independently for both platforms: HTTP 200, Android 955439 bytes / iOS 955431 bytes, each containing the runtime validation implementation. This verifies package resolution without altering launch code.
 - Native correspondence/launch log: `/tmp/mireqo-tester-native.log`.
 
@@ -46,6 +48,6 @@ Independent tester inspected the implementer's successful native build logs and 
 
 No unverified behavior remains within the foundation acceptance criteria. Fixture tests do not establish live-provider, catalog/search/pagination, release, production deployment, physical-device signing or event completeness behavior; those are outside this feature.
 
-Reviewer input is [reviewer-current.md](reviewer-current.md), this current passing testing record, code fingerprint and launch images, along with current repository specs/guidance. Reviewers should assess source directly, including untracked files. Implementation ownership remains separate from final review.
+Reviewer input was `reviewer-current.md`, this current passing testing record, code fingerprint and launch images, along with current repository specs/guidance. Reviewers should assess source directly, including untracked files. Implementation ownership remains separate from final review.
 
 Resources retained: authoritative feature worktree/branch; helper `codex/backend-mobile` at sibling `.worktrees/backend-mobile`; root approved documentation and original plans preserved; Compose `mireqo-db-1` / `mireqo-test-db-1`, persistent development volume, test tmpfs, Colima `mireqo`; Metro 29793 on 8081 and active simulators; ignored native outputs, root gem bundle, `/tmp/mireqo-tester-*` logs and pulled APK, tester fresh copy above, implementer fresh copy `/var/folders/qw/18v8y7cn4wg9tjl1txnqs3cr0000gn/T/mireqo-backend-fresh-ongq1g8c`, `/tmp/mireqo-backend-*` logs and helper patch. Smoke API/worker processes exited. Colima is the approved shared host runtime. Reviewer cleanup must preserve open PR source, user edits and active resources until safe.

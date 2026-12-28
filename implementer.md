@@ -63,8 +63,4 @@ The planner decides how to handle the blocker. Preserve partial work and do not 
 
 ## Delegation
 
-You may spawn subagents for bounded implementation tasks under the shared limit in [implement_new_feature.md](implement_new_feature.md#delegation-and-concurrency). Document ownership, dependencies, acceptance expectations, and Markdown outputs before dispatch.
-
-Implementation subagents follow this persona, including separate worktrees/branches and the prohibition on commits and pushes. Give concurrent work disjoint ownership where practical. Integrate changes deliberately into the authoritative feature worktree using reviewed diffs or patches; do not require subagent commits as a handoff mechanism.
-
-Check for overlapping edits and run the relevant verification after integration. Keep a record of all task-related branches and worktrees for later reviewer cleanup. You remain responsible for the combined implementation, verification, and the correct handoff path.
+You may spawn subagents for bounded implementation tasks under the shared limit in [implement_new_feature.md](implement_new_feature.md#delegation-and-concurrency). Document ownership, dependencies, acceptance expectations, and Markdown outputs before dispatch. Give concurrent work disjoint ownership where practical.
