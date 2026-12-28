@@ -57,14 +57,16 @@ function target(platform, runOptions) {
   return runOptions.allArch ? 'all architectures' : androidArchitecture();
 }
 
-// Expo's fingerprint leaves out Android's one-color icon layer.
-function monochromeIcon(projectRoot, platform) {
+// Expo's fingerprint leaves out Android's one-color icon layer and the icon of
+// notifications.
+function androidIcons(projectRoot, platform) {
   if (platform !== 'android') return [];
   const config = fs.readFileSync(path.join(projectRoot, 'app.json'), 'utf8');
-  const file = JSON.parse(config).expo.android?.adaptiveIcon?.monochromeImage;
-  return file
-    ? [{ type: 'file', filePath: file, reasons: ['mireqo-icon'] }]
-    : [];
+  const { android, plugins = [] } = JSON.parse(config).expo;
+  const notifications = plugins.find(([name]) => name === 'expo-notifications');
+  return [android?.adaptiveIcon?.monochromeImage, notifications?.[1]?.icon]
+    .filter(Boolean)
+    .map((filePath) => ({ type: 'file', filePath, reasons: ['mireqo-icon'] }));
 }
 
 async function calculateFingerprintHash({ projectRoot, platform, runOptions }) {
@@ -101,20 +103,18 @@ async function calculateFingerprintHash({ projectRoot, platform, runOptions }) {
         ),
         reasons: ['mireqo-packages'],
       },
-      ...monochromeIcon(projectRoot, platform),
+      ...androidIcons(projectRoot, platform),
     ],
   });
   return hash;
 }
 
 const entries = (directory, platform) =>
-  fs.existsSync(directory)
-    ? fs
-        .readdirSync(directory)
-        .filter((name) => name.startsWith(`${platform}-`))
-        .map((name) => path.join(directory, name))
-        .sort((a, b) => fs.statSync(b).mtimeMs - fs.statSync(a).mtimeMs)
-    : [];
+  fs
+    .readdirSync(directory)
+    .filter((name) => name.startsWith(`${platform}-`))
+    .map((name) => path.join(directory, name))
+    .sort((a, b) => fs.statSync(b).mtimeMs - fs.statSync(a).mtimeMs);
 
 // The generated native project, so that later changes to it are noticed.
 function projectState(directory) {
@@ -166,9 +166,9 @@ async function resolveBuildCache(
   return path.join(entry, build);
 }
 
-async function uploadBuildCache(
+function shareBuild(
   { projectRoot, platform, fingerprintHash, buildPath },
-  { directory = defaultDirectory() } = {},
+  directory,
 ) {
   // Share only the build of a native project that was generated for this
   // fingerprint and is unchanged since. Expo does not regenerate an older one.
@@ -197,6 +197,19 @@ async function uploadBuildCache(
   for (const old of entries(directory, platform).slice(KEEP))
     fs.rmSync(old, { recursive: true, force: true });
   return path.join(entry, path.basename(buildPath));
+}
+
+async function uploadBuildCache(
+  build,
+  { directory = defaultDirectory() } = {},
+) {
+  try {
+    return shareBuild(build, directory);
+  } catch (error) {
+    // The app already runs; an error here would end Expo and Metro with it.
+    console.warn(`› This build was not kept for reuse: ${error.message}`);
+    return null;
+  }
 }
 
 module.exports = {

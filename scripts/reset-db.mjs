@@ -17,5 +17,6 @@ for (const args of [
   ['volume', 'rm', 'mireqo_development'],
 ]) {
   const result = spawnSync('docker', args, { stdio: 'inherit' });
+  if (result.error) console.error(result.error.message);
   if (result.status !== 0) process.exit(result.status ?? 1);
 }

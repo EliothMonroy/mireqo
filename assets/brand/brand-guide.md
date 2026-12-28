@@ -2,7 +2,7 @@
 
 Approved direction: option 2, Open City. Prepared 2026-09-19.
 
-The mark is a compact lowercase “m” formed by two welcoming archways. The left arch is deliberately taller. This package turns the selected concept into clean, scalable vector geometry and matching raster exports. The canonical brand resources live in the repository-root `assets/brand/` directory for reuse by the app and website. Filenames in this guide are relative to this directory. App screenshots live separately in [`../screenshots/`](../screenshots/).
+The mark is a compact lowercase “m” formed by two welcoming archways. The left arch is deliberately taller. This package turns the selected concept into clean, scalable vector geometry and matching raster exports. The canonical brand resources live in the repository-root `assets/brand/` directory for reuse by the app and website. Filenames in this guide are relative to this directory.
 
 ## Primary files
 
@@ -49,7 +49,7 @@ If including `site.webmanifest`, keep its icon filenames alongside the manifest 
 
 ## App integration handoff
 
-`apps/mobile/app.json` uses these files directly, without copies: `mireqo-app-icon.png` as the default icon and the iOS light icon, `mireqo-app-icon-dark.png` as the iOS dark icon, and the two Android adaptive layers over `#93442C`. Keep the adaptive foreground's padding intact and use the separate solid background color. Its complete visible silhouette lies within Android's central 66/108 diameter safe circle.
+`apps/mobile/app.json` uses these files directly, without copies: `mireqo-app-icon.png` as the default icon and the iOS light icon, `mireqo-app-icon-dark.png` as the iOS dark icon, and the two Android adaptive layers over `#93442C`. Keep the adaptive foreground's padding intact and use the separate solid background color. Its complete visible silhouette lies within Android's central 66/108 diameter safe circle: measured on the 1024px canvas, it reaches 304.13px from the center, and the circle 312.88px. `apps/mobile/assets/notification-icon.png` is the symbol of `mireqo-android-adaptive-monochrome.svg` in white, cropped to 96 × 96.
 
 Splash files are reusable artwork, not an installed plugin. If splash branding is implemented later, use the light symbol over `#F7F3EB` and the dark variant over `#1E211E`; preserve the supplied transparent canvas. Validate the final splash in an appropriate preview/production build, as development clients can display their own launch screen.
 
@@ -64,5 +64,3 @@ Verified platform references, 2026-09-19:
 - [Expo app icons and splash screens](https://docs.expo.dev/develop/user-interface/splash-screen-and-app-icon/): PNG configuration, square opaque iOS icon, Android foreground/monochrome layers, and splash verification context.
 - [Android adaptive icon guidance](https://developer.android.com/develop/ui/compose/system/icon_design_adaptive): foreground/background layers and central safe area.
 - [Web manifest icon metadata](https://developer.mozilla.org/en-US/docs/Web/Progressive_web_apps/Manifest/Reference/icons): icon sizes, MIME types, and maskable purpose.
-
-`brand-assets.json` inventories the delivered brand files with sizes and hashes. `brand-validation.md` records the checks performed. This is an asset package, not an App Store submission or a deployed website.

@@ -71,8 +71,8 @@ export function inspectHost({
     ),
     result(
       platform === 'darwin' &&
-        run('bundle', ['exec', 'pod', '--version']) === '1.16.2',
-      'CocoaPods 1.16.2: install the repository Gemfile bundle',
+        Boolean(run('bundle', ['exec', 'pod', '--version'])),
+      'CocoaPods: install the repository Gemfile bundle',
     ),
   ];
   return { javascript, android, ios };
@@ -124,9 +124,8 @@ export function doctor(scope = 'all') {
   return required.every((c) => c.ok);
 }
 
-if (
-  process.argv[1] &&
-  path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)
-) {
+// A Node older than the pinned one has no import.meta.main. Without the fallback
+// this would do nothing there and exit with 0.
+if (import.meta.main ?? process.argv[1] === fileURLToPath(import.meta.url)) {
   process.exitCode = doctor(process.argv[2]) ? 0 : 1;
 }

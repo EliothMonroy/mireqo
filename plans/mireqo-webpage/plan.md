@@ -27,7 +27,7 @@ Excluded: deployment/hosting, service worker, install prompt, analytics, account
 - pnpm workspace already includes `apps/*` (`pnpm-workspace.yaml`), so `apps/website` joins the workspace when it has a `package.json`. Name it `@mireqo/website` to match `@mireqo/mobile` and `@mireqo/backend`.
 - Root `pnpm run check` runs recursive `lint`/`typecheck`/`test` with `--if-present`, plus format check. A website `test` script is picked up automatically. Do not add a website `build` that would change the contracts/backend-only root `build`.
 - `architecture.md` workspace tree currently omits a website. Update it to list `apps/website` as a static product introduction with no API coupling. `build.md` currently documents only mobile/backend commands; add preview and website test notes.
-- Required source assets exist: `assets/brand/mireqo-logo.svg`, `mireqo-mark.svg`, `favicon.svg`, `favicon.ico`, `apple-touch-icon.png`, optional `site.webmanifest` plus `web-icon-192.png`, `web-icon-512.png`, `web-maskable-512.png`; screenshots `assets/screenshots/{discover,event-details,saved}.png` at 1206×2622.
+- Required source assets exist: `assets/brand/mireqo-logo.svg`, `mireqo-mark.svg`, `favicon.svg`, `favicon.ico`, `apple-touch-icon.png`, optional `site.webmanifest` plus `web-icon-192.png`, `web-icon-512.png`, `web-maskable-512.png`; screenshots `assets/screenshots/{discover,event-details,saved}.png` at 1206×2622. `assets/screenshots/` was removed on 2026-12-28, because its three files were equal to those in `apps/website/public/screenshots/`.
 - No existing webpage, HTML package, or web framework is present. Do not reuse React Native components.
 
 ## Proposed changes

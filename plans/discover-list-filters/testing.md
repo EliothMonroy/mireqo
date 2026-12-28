@@ -100,9 +100,4 @@ Not caused by this change. A development build made with Xcode 27.3 stopped at l
 
 ### Evidence
 
-![iOS category list with a Discover date](evidence/ios-category-with-date.jpg)
-![iOS filter sheet without Category](evidence/ios-filter-sheet.jpg)
-![iOS dark appearance at the largest text](evidence/ios-dark-largest-text.jpg)
-![Android combined filters](evidence/android-combined-filters.jpg)
-![Android empty list](evidence/android-empty.jpg)
-![Android dark appearance](evidence/android-dark.jpg)
+The 6 screenshots (iOS category list with a Discover date; iOS filter sheet without Category; iOS dark appearance at the largest text; Android combined filters; Android empty list; Android dark appearance) were removed on 2026-12-28. They are in Git at `6771e47`, in `plans/discover-list-filters/evidence/`.

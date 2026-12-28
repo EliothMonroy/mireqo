@@ -1,5 +1,7 @@
 # Independent review — Event Details and Saved Events
 
+The screenshots, the checksum list, `helper-archive/` and the historical and `-current.md` files named in this record were removed on 2026-12-28. They are in Git at `6771e47`.
+
 Date: 2026-09-18.
 
 ## Feature verdict: Successful
