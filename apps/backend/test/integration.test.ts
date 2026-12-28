@@ -12,8 +12,8 @@ import {
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
-import { sql } from 'kysely';
-import { connect, ready } from '../src/db/database.ts';
+import { sql, type Kysely } from 'kysely';
+import { connect, ready, type Database } from '../src/db/database.ts';
 import { connectForTest } from './connect.ts';
 import { migrate } from '../src/db/migrations.ts';
 import { requireTestTarget, testUrl, developmentUrl } from '../src/config.ts';
@@ -39,6 +39,42 @@ function fixtureJob(fail = false, source = 'fixture:worker'): Job {
     },
   };
 }
+// Each change is undone, so the tables stay as they were.
+async function verifyReadiness(db: Kysely<Database>) {
+  const readyAfter = async (change: string) => {
+    const trx = await db.startTransaction().execute();
+    try {
+      await sql.raw(change).execute(trx);
+      await ready(trx);
+    } finally {
+      await trx.rollback().execute();
+    }
+  };
+  const needed = {
+    import_runs: ['id'],
+    browse_areas: ['id'],
+    catalog_events: ['id', 'details', 'search_text'],
+    catalog_source_records: ['event_id'],
+  };
+  await readyAfter(`truncate ${Object.keys(needed).join()}`);
+  // The codes are: undefined table, undefined column, undefined function.
+  for (const [table, columns] of Object.entries(needed)) {
+    await assert.rejects(readyAfter(`drop table ${table} cascade`), {
+      code: '42P01',
+    });
+    // Renamed, because dropping `details` would take `search_text` with it.
+    for (const column of columns)
+      await assert.rejects(
+        readyAfter(`alter table ${table} rename column ${column} to gone`),
+        { code: '42703' },
+        `${table}.${column}`,
+      );
+  }
+  await assert.rejects(readyAfter('drop extension postgis cascade'), {
+    code: '42883',
+  });
+  await ready(db);
+}
 test('real PostGIS, migrations, isolation, imports and process-loss recovery', async () => {
   const url = requireTestTarget(process.env.TEST_DATABASE_URL ?? testUrl);
   const db = connectForTest(url);
@@ -62,6 +98,7 @@ test('real PostGIS, migrations, isolation, imports and process-loss recovery', a
     await migrate(db, '002_fixture_state');
     await assert.rejects(() => ready(db));
     await verifyDetailsUpgrade(db, url);
+    await verifyReadiness(db);
     assert.ok(
       await db
         .selectFrom('import_runs')
