@@ -22,7 +22,8 @@ env:
 jobs:
   static:
     name: ${{ matrix.checks }}
-    runs-on: ubuntu-latest
+    # Faster than ubuntu-latest, which is x64, for the same checks.
+    runs-on: ubuntu-26.04-arm
     timeout-minutes: 10
     strategy:
       fail-fast: false
@@ -82,7 +83,7 @@ jobs:
 
   mobile:
     name: mobile ${{ matrix.shard }}
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-26.04-arm
     timeout-minutes: 10
     strategy:
       fail-fast: false
