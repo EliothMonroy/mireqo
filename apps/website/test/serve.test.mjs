@@ -4,7 +4,7 @@ import { once } from 'node:events';
 import test from 'node:test';
 import { fileURLToPath } from 'node:url';
 
-test('the preview answers malformed addresses and keeps running', async (t) => {
+test('the preview answers malformed addresses, keeps running and names the type of WebP images', async (t) => {
   const server = spawn(
     process.execPath,
     [fileURLToPath(new URL('../serve.mjs', import.meta.url))],
@@ -22,4 +22,6 @@ test('the preview answers malformed addresses and keeps running', async (t) => {
   assert.equal(await status('/..%2fserve.mjs'), 403);
   assert.equal(await status('/missing.png'), 404);
   assert.equal(await status('/'), 200);
+  const image = await fetch(`${origin}/screenshots/discover-preview.webp`);
+  assert.equal(image.headers.get('Content-Type'), 'image/webp');
 });
