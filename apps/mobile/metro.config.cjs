@@ -1,5 +1,6 @@
 /* global __dirname */
 const { getDefaultConfig } = require('expo/metro-config');
+const { autolinking } = require('./package.json').expo;
 const config = getDefaultConfig(__dirname);
 // TypeBox 0.33's ESM Object export shadows Metro's generated Object.defineProperty
 // shim. Its published CommonJS entry avoids that collision without changing the
@@ -20,6 +21,16 @@ config.resolver.resolveRequest = (context, moduleName, platform) => {
   if (/^react-native-worklets($|\/)/.test(moduleName)) {
     throw new Error(
       `${moduleName} is left out of Mireqo on purpose, but ${context.originModulePath} needs it. To use Reanimated or Worklets, remove the react-native-worklets block in apps/mobile/metro.config.cjs (see "Worklets" in architecture.md).`,
+    );
+  }
+  // The native code of these packages is not built into the app (see "Unused native
+  // modules" in architecture.md), so their JavaScript would fail when it runs.
+  const unlinked = autolinking[platform]?.exclude.find(
+    (name) => moduleName === name || moduleName.startsWith(`${name}/`),
+  );
+  if (unlinked) {
+    throw new Error(
+      `The native code of ${unlinked} is left out of Mireqo's ${platform} app, but ${context.originModulePath} needs it. To use it, remove it from expo.autolinking.${platform}.exclude in apps/mobile/package.json and build the native app again (see "Unused native modules" in architecture.md).`,
     );
   }
   if (

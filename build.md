@@ -232,4 +232,10 @@ The mobile app now includes Discover and Saved tabs and `/event?id=...`. Saved u
 
 `expo-notifications` is a native dependency and `app.json` sets its Android icon and color, so both development builds have to be made again once. iOS needs no push capability: `apps/mobile/without-push.cjs` removes it, and no Firebase file is used. A native folder generated before this change must be regenerated clean (`expo prebuild --platform <ios|android> --no-install`). Jest replaces the native module in `apps/mobile/jest.setup.cjs`.
 
+### Native modules left out
+
+`expo.autolinking` in `apps/mobile/package.json` leaves unused native modules out of the app (see [architecture.md](architecture.md#unused-native-modules)). A development build made before a change to that list keeps working as long as the list only grew; after removing a package from it, make the build again. A native folder generated before the change must be regenerated clean (`expo prebuild --platform <ios|android> --no-install`), then `pod install` for iOS.
+
+After upgrading Expo, React Native or a native dependency, check that the packages on the list are still unused. CI neither bundles nor builds the app, so make both bundles (`mise exec -- pnpm --filter @mireqo/mobile exec expo export --platform ios --platform android`) and both native builds, and open the main screens.
+
 Archived helper handoff documents are excluded from formatting so historical evidence remains unchanged; all current source and feature records remain checked.

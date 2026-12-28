@@ -3,6 +3,25 @@
   "version": "0.1.0",
   "private": true,
   "main": "expo-router/entry",
+  "expo": {
+    "autolinking": {
+      "android": {
+        "exclude": [
+          "react-native-gesture-handler",
+          "react-native-reanimated",
+          "react-native-worklets"
+        ]
+      },
+      "ios": {
+        "exclude": [
+          "@expo/ui",
+          "react-native-gesture-handler",
+          "react-native-reanimated",
+          "react-native-worklets"
+        ]
+      }
+    }
+  },
   "scripts": {
     "dev": "expo start --dev-client",
     "android": "node ../../scripts/native.mjs android",
