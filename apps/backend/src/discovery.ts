@@ -3,7 +3,6 @@ import {
   isValidDiscoveryFilters,
   parseDiscoveryContextResponse,
   parseDiscoveryEventsResponse,
-  type DiscoveryContext,
   type DiscoveryContextResponse,
   type DiscoveryEventsQuery,
   type DiscoveryEventsResponse,
@@ -40,22 +39,20 @@ export function createDiscovery(
       requireDemoCatalog(enabled);
       const row = await areaRow(db, areaId);
       const now = clock();
-      const context: DiscoveryContext = {
-        token: '',
+      const instant = {
         asOf: now.toISOString(),
         localDate: localDate(now, row.timezone),
-        expiresAt: new Date(now.getTime() + 86400000).toISOString(),
       };
-      context.token = signer.sign({
+      const token = signer.sign({
         type: 'context',
         areaId,
         version: row.dataset_version,
-        ...context,
-        token: undefined,
+        ...instant,
+        expiresAt: new Date(now.getTime() + 86400000).toISOString(),
       });
       return parseDiscoveryContextResponse({
         area: toArea(row),
-        context,
+        context: { token, ...instant },
         demo: demoProvenance(row),
       });
     },
@@ -100,7 +97,6 @@ export function createDiscovery(
           const identity = JSON.stringify({
             context: query.context,
             filters,
-            order: 'local-date-id-v1',
           });
           return parseDiscoveryEventsResponse({
             area: toArea(row),

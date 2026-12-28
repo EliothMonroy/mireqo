@@ -92,7 +92,6 @@ export function createSearch(
           const identity = JSON.stringify({
             context: query.context,
             query: criteria,
-            order: 'local-date-id-v1',
           });
           return parseSearchEventsResponse({
             area: toArea(row),

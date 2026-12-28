@@ -7,6 +7,7 @@ import {
   type GeneratedAlways,
 } from 'kysely';
 import pg from 'pg';
+import { describeError } from '../error-log.ts';
 export interface Database {
   browse_areas: {
     id: string;
@@ -55,19 +56,25 @@ export const migrationTimeouts = {
   query_timeout: 605_000,
 };
 export function connect(url: string, timeouts = defaultTimeouts) {
-  return new Kysely<Database>({
-    dialect: new PostgresDialect({
-      pool: new pg.Pool({
-        connectionString: url,
-        max: 5,
-        ...timeouts,
-      }),
-    }),
-  });
+  const pool = new pg.Pool({ connectionString: url, max: 5, ...timeouts });
+  // Without a listener, Node ends the process when a connection is lost. The pool
+  // only listens to idle connections, so each one is also followed while in use.
+  pool.on('connect', (client) =>
+    client.on('error', (error) =>
+      console.error(
+        JSON.stringify({
+          code: 'DATABASE_CONNECTION_LOST',
+          error: describeError(error),
+        }),
+      ),
+    ),
+  );
+  // Repeats what the connection itself has just reported.
+  pool.on('error', () => {});
+  return new Kysely<Database>({ dialect: new PostgresDialect({ pool }) });
 }
 export async function ready(db: Kysely<Database>) {
   await db.selectFrom('import_runs').select('id').limit(1).execute();
-  await db.selectFrom('fixture_state').select('source').limit(1).execute();
   await db.selectFrom('browse_areas').select('id').limit(1).execute();
   await db
     .selectFrom('catalog_events')

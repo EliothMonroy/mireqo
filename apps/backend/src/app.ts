@@ -1,5 +1,12 @@
-import { CatalogError, type Catalog } from './catalog.ts';
-import Fastify, { type FastifyError } from 'fastify';
+import type { Catalog } from './catalog.ts';
+import { CatalogError } from './catalog-model.ts';
+import { describeError } from './error-log.ts';
+import Fastify, {
+  type FastifyError,
+  type FastifyReply,
+  type FastifyRequest,
+  type FastifyServerOptions,
+} from 'fastify';
 import swagger from '@fastify/swagger';
 import type { TypeBoxTypeProvider } from '@fastify/type-provider-typebox';
 import {
@@ -14,14 +21,32 @@ import {
   SearchEventsQuerySchema,
   SearchEventsResponseSchema,
   AreasResponseSchema,
-  EventsResponseSchema,
-  EventsQuerySchema,
   HealthSchema,
   ErrorSchema,
 } from '@mireqo/contracts';
+function refuse(
+  error: FastifyError,
+  request: FastifyRequest,
+  reply: FastifyReply,
+) {
+  const status = error.validation ? 400 : (error.statusCode ?? 500);
+  if (status >= 400 && status < 500) {
+    request.log.warn({ code: 'INVALID_REQUEST' }, 'Request failed');
+    return reply.code(status).send({
+      error: { code: 'INVALID_REQUEST', message: 'Invalid request' },
+    });
+  }
+  request.log.error(
+    { code: 'INTERNAL_ERROR', error: describeError(error) },
+    'Request failed',
+  );
+  return reply.code(500).send({
+    error: { code: 'INTERNAL_ERROR', message: 'Internal server error' },
+  });
+}
 export async function createApp(
   checkReady: () => Promise<void>,
-  logging = false,
+  logging: FastifyServerOptions['logger'] = false,
   catalog?: Catalog,
 ) {
   const app = Fastify({
@@ -29,23 +54,13 @@ export async function createApp(
     routerOptions: { maxParamLength: 2048 },
     ajv: { customOptions: { removeAdditional: false } },
     disableRequestLogging: true,
+    // For a path that Fastify refuses before it looks for a route.
+    frameworkErrors: refuse,
   }).withTypeProvider<TypeBoxTypeProvider>();
   await app.register(swagger, {
     openapi: { info: { title: 'Mireqo API', version: '1.0.0' } },
   });
-  app.setErrorHandler<FastifyError>((error, request, reply) => {
-    const validation = error.validation || error.statusCode === 400;
-    request.log.warn(
-      { code: validation ? 'INVALID_REQUEST' : 'INTERNAL_ERROR' },
-      'Request failed',
-    );
-    reply.code(validation ? 400 : 500).send({
-      error: {
-        code: validation ? 'INVALID_REQUEST' : 'INTERNAL_ERROR',
-        message: validation ? 'Invalid request' : 'Internal server error',
-      },
-    });
-  });
+  app.setErrorHandler<FastifyError>(refuse);
   app.setNotFoundHandler((_request, reply) =>
     reply
       .code(404)
@@ -59,25 +74,48 @@ export async function createApp(
   app.get(
     '/v1/ready',
     { schema: { response: { 200: HealthSchema, 503: ErrorSchema } } },
-    async (_request, reply) => {
+    async (request, reply) => {
       try {
         await checkReady();
         return { status: 'ok' as const };
-      } catch {
+      } catch (error) {
+        request.log.error(
+          { code: 'NOT_READY', error: describeError(error) },
+          'Database is not ready',
+        );
         return reply.code(503).send({
           error: { code: 'NOT_READY', message: 'Database is not ready' },
         });
       }
     },
   );
-  const failure = (error: unknown) =>
-    error instanceof CatalogError
-      ? error
-      : new CatalogError(
-          503,
-          'CATALOG_UNAVAILABLE',
-          'Catalog is temporarily unavailable',
+  // Runs one catalog call. Any failure but a refusal of the request is a 503.
+  async function answer<Result>(
+    reply: Pick<FastifyReply, 'log' | 'code'>,
+    run: (from: Catalog) => Promise<Result>,
+  ): Promise<Result> {
+    try {
+      if (!catalog) throw new Error('No catalog');
+      return await run(catalog);
+    } catch (error) {
+      const problem =
+        error instanceof CatalogError
+          ? error
+          : new CatalogError(
+              503,
+              'CATALOG_UNAVAILABLE',
+              'Catalog is temporarily unavailable',
+            );
+      if (problem.statusCode === 503)
+        reply.log.error(
+          { code: problem.code, error: describeError(error) },
+          'Catalog request failed',
         );
+      return reply.code(problem.statusCode).send({
+        error: { code: problem.code, message: problem.message },
+      }) as never;
+    }
+  }
   app.get(
     '/v1/areas',
     {
@@ -89,43 +127,7 @@ export async function createApp(
         },
       },
     },
-    async (_request, reply) => {
-      try {
-        if (!catalog) throw new Error();
-        return await catalog.areas();
-      } catch (error) {
-        const problem = failure(error);
-        return reply
-          .code(503)
-          .send({ error: { code: problem.code, message: problem.message } });
-      }
-    },
-  );
-  app.get(
-    '/v1/events',
-    {
-      schema: {
-        querystring: EventsQuerySchema,
-        response: {
-          200: EventsResponseSchema,
-          400: ErrorSchema,
-          404: ErrorSchema,
-          503: ErrorSchema,
-          500: ErrorSchema,
-        },
-      },
-    },
-    async (request, reply) => {
-      try {
-        if (!catalog) throw new Error();
-        return await catalog.events(request.query);
-      } catch (error) {
-        const problem = failure(error);
-        return reply
-          .code(problem.statusCode as 400 | 404 | 503)
-          .send({ error: { code: problem.code, message: problem.message } });
-      }
-    },
+    (_request, reply) => answer(reply, (catalog) => catalog.areas()),
   );
   app.get(
     '/v1/events/:eventId',
@@ -140,17 +142,8 @@ export async function createApp(
         },
       },
     },
-    async (request, reply) => {
-      try {
-        if (!catalog) throw new Error();
-        return await catalog.eventDetails(request.params.eventId);
-      } catch (error) {
-        const problem = failure(error);
-        return reply
-          .code(problem.statusCode as 400 | 404 | 503)
-          .send({ error: { code: problem.code, message: problem.message } });
-      }
-    },
+    (request, reply) =>
+      answer(reply, (catalog) => catalog.eventDetails(request.params.eventId)),
   );
   // Not under /v1/events/, where any name is a valid event ID.
   app.get(
@@ -165,17 +158,19 @@ export async function createApp(
         },
       },
     },
-    async (request, reply) => {
-      try {
-        if (!catalog) throw new Error();
-        return await catalog.eventDetailsBatch(request.query.id);
-      } catch (error) {
-        const problem = failure(error);
-        return reply
-          .code(problem.statusCode as 400 | 503)
-          .send({ error: { code: problem.code, message: problem.message } });
-      }
-    },
+    (request, reply) =>
+      answer(reply, (catalog) =>
+        catalog.eventDetailsBatch(request.query.id, (eventId, error) =>
+          request.log.error(
+            {
+              code: 'INVALID_STORED_EVENT',
+              eventId,
+              error: describeError(error),
+            },
+            'Event left out of a batch',
+          ),
+        ),
+      ),
   );
   app.get(
     '/v1/discovery/context',
@@ -190,17 +185,10 @@ export async function createApp(
         },
       },
     },
-    async (request, reply) => {
-      try {
-        if (!catalog) throw new Error();
-        return await catalog.discoveryContext(request.query.areaId);
-      } catch (error) {
-        const problem = failure(error);
-        return reply
-          .code(problem.statusCode as 400 | 404 | 503)
-          .send({ error: { code: problem.code, message: problem.message } });
-      }
-    },
+    (request, reply) =>
+      answer(reply, (catalog) =>
+        catalog.discoveryContext(request.query.areaId),
+      ),
   );
   app.get(
     '/v1/discovery/events',
@@ -215,17 +203,8 @@ export async function createApp(
         },
       },
     },
-    async (request, reply) => {
-      try {
-        if (!catalog) throw new Error();
-        return await catalog.discoveryEvents(request.query);
-      } catch (error) {
-        const problem = failure(error);
-        return reply
-          .code(problem.statusCode as 400 | 404 | 503)
-          .send({ error: { code: problem.code, message: problem.message } });
-      }
-    },
+    (request, reply) =>
+      answer(reply, (catalog) => catalog.discoveryEvents(request.query)),
   );
   app.get(
     '/v1/search/events',
@@ -240,17 +219,8 @@ export async function createApp(
         },
       },
     },
-    async (request, reply) => {
-      try {
-        if (!catalog) throw new Error();
-        return await catalog.searchEvents(request.query);
-      } catch (error) {
-        const problem = failure(error);
-        return reply
-          .code(problem.statusCode as 400 | 404 | 503)
-          .send({ error: { code: problem.code, message: problem.message } });
-      }
-    },
+    (request, reply) =>
+      answer(reply, (catalog) => catalog.searchEvents(request.query)),
   );
   app.get('/v1/openapi.json', { schema: { hide: true } }, async () =>
     app.swagger(),

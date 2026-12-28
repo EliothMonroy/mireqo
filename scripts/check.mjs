@@ -20,18 +20,7 @@ const isDocument = (file) => file.endsWith('.md');
 export const steps = [
   { name: 'build' },
   { name: 'lint', reads: (file) => !isDocument(file) },
-  {
-    name: 'typecheck',
-    reads: (file) => !isDocument(file),
-    // The build step already type-checks these two with the same options.
-    command: [
-      '-r',
-      '--filter=!@mireqo/contracts',
-      '--filter=!@mireqo/backend',
-      '--if-present',
-      'typecheck',
-    ],
-  },
+  { name: 'typecheck', reads: (file) => !isDocument(file) },
   { name: 'format:check', reads: () => true },
   { name: 'test', reads: (file) => !isDocument(file) },
 ];
@@ -77,7 +66,7 @@ export function runCheck({ root, force = false, run, log = console.log }) {
       );
       continue;
     }
-    const status = run(step.name, step.command);
+    const status = run(step.name);
     if (status !== 0) {
       // With --force, the same files may have an older pass that no longer holds.
       if (record) rmSync(record, { force: true });
@@ -102,8 +91,8 @@ if (import.meta.main ?? process.argv[1] === fileURLToPath(import.meta.url)) {
     runCheck({
       root,
       force: process.argv.includes('--force'),
-      run: (name, command = ['run', name]) => {
-        const result = spawnSync('pnpm', command, {
+      run: (name) => {
+        const result = spawnSync('pnpm', ['run', name], {
           cwd: root,
           stdio: 'inherit',
         });
