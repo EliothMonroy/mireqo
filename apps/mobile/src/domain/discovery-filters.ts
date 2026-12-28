@@ -44,9 +44,9 @@ export const collections: { id: DiscoveryCollection; label: string }[] = [
   { id: 'music', label: 'Music' },
 ];
 export function scopeTitle(
-  scope: Pick<DiscoveryScope, 'category' | 'collection' | 'date' | 'interests'>,
-  // A list's date filter can change after it was opened.
-  anyDate = scope.date === 'default',
+  scope: Pick<DiscoveryScope, 'category' | 'collection' | 'interests'>,
+  // Not in the scope: a list's date filter can change after it was opened.
+  anyDate: boolean,
 ): string {
   return (
     (scope.interests && 'Recommended For You') ||
@@ -69,24 +69,20 @@ export function parseDiscoveryRoute(
     typeof context !== 'string' ||
     !context ||
     context.length > 2048 ||
-    typeof date !== 'string' ||
     !dates.some((item) => item.id === date)
   )
     return null;
   if (
     category !== undefined &&
-    (typeof category !== 'string' ||
-      !categories.some((item) => item.id === category))
+    !categories.some((item) => item.id === category)
   )
     return null;
   if (
     collection !== undefined &&
-    (typeof collection !== 'string' ||
-      !collections.some((item) => item.id === collection))
+    !collections.some((item) => item.id === collection)
   )
     return null;
   if (category && collection) return null;
-  // One comma-separated param.
   let chosen: DiscoveryCategory[] | undefined;
   if (interests !== undefined) {
     if (typeof interests !== 'string' || category || collection) return null;

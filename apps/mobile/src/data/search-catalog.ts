@@ -2,14 +2,10 @@ import {
   parseSearchEventsResponse,
   searchCriteria,
   type SearchCriteria,
-  type SearchEventsQuery,
 } from '@mireqo/contracts';
 import { request } from './catalog';
 
-export type SearchRequest = Pick<
-  SearchEventsQuery,
-  'q' | 'date' | 'from' | 'to' | 'category' | 'price' | 'time'
->;
+export type SearchRequest = Parameters<typeof searchCriteria>[0];
 export interface SearchScope {
   areaId: string;
   context: string;
@@ -32,20 +28,13 @@ export async function getSearchEvents(
   limit: number,
   signal?: AbortSignal,
 ) {
-  const { q, date, from, to, category = [], price, time } = scope.search;
+  const { category = [], ...conditions } = scope.search;
   const params = new URLSearchParams({
     areaId: scope.areaId,
     context: scope.context,
     limit: String(limit),
   });
-  for (const [key, value] of Object.entries({
-    q,
-    date,
-    from,
-    to,
-    price,
-    time,
-  }))
+  for (const [key, value] of Object.entries(conditions))
     if (value !== undefined) params.append(key, value);
   for (const id of category) params.append('category', id);
   if (cursor) params.set('cursor', cursor);

@@ -10,16 +10,8 @@ export const appearances = [
 export type AppearanceChoice = (typeof appearances)[number]['id'];
 
 // Stored as a list of one, to share the loading and writing of stored lists.
-export function parseAppearance(value: string | null): AppearanceChoice[] {
-  let stored: unknown;
-  try {
-    stored = JSON.parse(value ?? '[]');
-  } catch {
-    return [];
-  }
-  const known = appearances.find(
-    ({ id }) => Array.isArray(stored) && stored[0] === id,
-  );
+export function parseAppearance([stored]: unknown[]): AppearanceChoice[] {
+  const known = appearances.find(({ id }) => id === stored);
   return known ? [known.id] : [];
 }
 

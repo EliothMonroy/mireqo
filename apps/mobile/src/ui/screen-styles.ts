@@ -21,5 +21,12 @@ export const screenStyles = StyleSheet.create({
     gap: 8,
   },
   gap: { gap: 12 },
+  // The smallest size of something to tap.
+  touchTarget: {
+    minWidth: 48,
+    minHeight: 48,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
   footer: { gap: 12, marginTop: 24 },
 });

@@ -1,5 +1,4 @@
 import {
-  freshness,
   newestEventSnapshot,
   parseSnapshot,
   type EventSnapshot,
@@ -46,11 +45,7 @@ export function createSavedStore(storage: SavedStorage) {
       Date.parse(capturedAt),
       Date.parse(refreshedAt ?? capturedAt),
     );
-    const best = newestEventSnapshot(
-      event.id,
-      [snapshot, known.get(event.id)],
-      now,
-    )!;
+    const best = newestEventSnapshot([snapshot, known.get(event.id)], now)!;
     known.set(event.id, best);
     return best;
   };
@@ -134,13 +129,11 @@ export function createSavedStore(storage: SavedStorage) {
               // It must not hide the others. A later version may read it.
               unreadable.push(row.id);
             }
-          confirmed.clear();
           Object.entries(entries).forEach(([id, s]) => confirmed.set(id, s));
           publish({ ready: true, entries, unreadable, error: null });
         } catch {
           publish({
             ...state,
-            ready: false,
             error: 'Saved events could not be restored. Retry loading.',
           });
         } finally {
@@ -168,7 +161,6 @@ export function createSavedStore(storage: SavedStorage) {
     },
     /** Adds details to events that are still saved and unchanged since `revision`. */
     enrichAll(details: { snapshot: EventSnapshot; revision: number }[]) {
-      const now = Date.now();
       for (const { snapshot, revision } of details) {
         const { id } = snapshot.event;
         // A save that could not be stored waits for its retry, which then
@@ -183,16 +175,11 @@ export function createSavedStore(storage: SavedStorage) {
       const changes = details
         .filter(({ snapshot, revision }) => {
           const { id } = snapshot.event;
-          const current = state.entries[id];
           return (
-            current &&
+            state.entries[id] &&
             store.revision(id) === revision &&
             // A removal that could not be stored still waits for its retry.
-            failed.get(id) !== null &&
-            snapshot.details &&
-            (!current.details ||
-              Date.parse(snapshot.refreshedAt!) >
-                freshness(current.refreshedAt, now))
+            failed.get(id) !== null
           );
         })
         .map(({ snapshot }) => {

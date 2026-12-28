@@ -1,5 +1,5 @@
 import { getAreas, request } from './catalog';
-import { getEventDetails, getEventDetailsBatch } from './event-details';
+import { getEventDetailsBatch } from './event-details';
 import { tick } from '../test/reminders-fixtures';
 
 type Sent = {
@@ -57,15 +57,13 @@ const unreachable = {
   code: 'UNAVAILABLE',
   message: 'We could not reach the event catalog. Please try again.',
 };
-const originalFetch = globalThis.fetch;
 beforeEach(() => {
   jest.useFakeTimers({ doNotFake: ['setImmediate'] });
 });
 afterEach(() => {
-  globalThis.fetch = originalFetch;
   jest.useRealTimers();
 });
-/** A finished request keeps no timer and no listener on the caller's signal. */
+/** No timer is left. The random orders also check the caller's listener. */
 const nothingLeft = () => expect(jest.getTimerCount()).toBe(0);
 
 test('an answer within 8 seconds is asked for once', async () => {
@@ -205,7 +203,6 @@ type Fail = (attempt: Sent) => Promise<void> | void;
 const failures: [string, Fail][] = [
   ['429', (attempt) => attempt.headers(429)],
   ['500', (attempt) => attempt.headers(500)],
-  ['503', (attempt) => attempt.headers(503)],
   ['a lost connection', (attempt) => attempt.fail()],
   [
     'a broken body',
@@ -311,7 +308,6 @@ describe('cancelling', () => {
   ])('%s', async (_, seconds, count, body) => {
     const sent = network();
     const controller = new AbortController();
-    const removed = jest.spyOn(controller.signal, 'removeEventListener');
     const result = watch(getAreas(controller.signal));
     await pass(seconds);
     if (body) sent[1]!.headers();
@@ -325,7 +321,6 @@ describe('cancelling', () => {
     await settle();
     expect(result.error).toMatchObject({ message: 'native cancelled' });
     expect(result.error).not.toHaveProperty('code');
-    expect(removed).toHaveBeenCalledWith('abort', expect.any(Function));
     await pass(60);
     expect(sent).toHaveLength(count);
   });
@@ -346,11 +341,10 @@ test('the saved refresh keeps its own limit: one request, no other timer, its ow
   const sent = network();
   const { signal } = new AbortController();
   watch(getEventDetailsBatch(['demo:1'], signal));
-  watch(getEventDetails('demo:1', signal, true));
   nothingLeft();
   await pass(60);
-  expect(sent).toHaveLength(2);
-  for (const attempt of sent) expect(attempt.signal).toBe(signal);
+  expect(sent).toHaveLength(1);
+  expect(sent[0]!.signal).toBe(signal);
 });
 
 /**

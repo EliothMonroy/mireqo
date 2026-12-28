@@ -3,19 +3,6 @@ import { listFilters, listRequest } from './list-filters';
 
 const any = { date: 'any', category: [], price: 'any', time: 'any' };
 
-test.each([
-  ['Happening Today', 'today', 'date', { date: 'today' }],
-  ['This Weekend', 'weekend', 'date', { date: 'weekend' }],
-  ['Free Events', 'free', 'price', { price: 'free' }],
-  ['Music', 'music', 'category', { category: ['music'] }],
-] as const)(
-  '%s fixes what its title names and starts without filters',
-  (_, collection, section, fixed) => {
-    const list = listFilters({ date: 'default', collection });
-    expect(list).toEqual({ section, fixed, initial: defaultFilters });
-    expect(listRequest(list.fixed, list.initial)).toEqual({ ...any, ...fixed });
-  },
-);
 test('a category is fixed, and a Discover date arrives as a filter', () => {
   const art = listFilters({ date: 'default', category: 'art' });
   expect(art).toEqual({

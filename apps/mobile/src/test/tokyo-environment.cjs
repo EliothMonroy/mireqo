@@ -1,7 +1,6 @@
 // A phone set to a zone far from the events'. It has to be set from outside the
 // test sandbox, whose own `process.env` does not reach the clock.
-const Environment = require('@react-native/jest-preset/jest/react-native-env');
-const Base = Environment.default ?? Environment;
+const Base = require('@react-native/jest-preset/jest/react-native-env');
 
 module.exports = class extends Base {
   async setup() {

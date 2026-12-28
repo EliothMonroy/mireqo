@@ -5,9 +5,7 @@ import {
   type SearchFilters,
 } from './search-filters';
 
-export type FixedFilters = Partial<
-  Pick<SearchFilters, 'date' | 'category' | 'price'>
->;
+type FixedFilters = Partial<Pick<SearchFilters, 'date' | 'category' | 'price'>>;
 
 // What a Discover event list is named after stays fixed in it. Everything else,
 // including a date chosen on Discover, starts as a removable filter.
@@ -39,7 +37,6 @@ export function listFilters({
         : { ...defaultFilters, date },
   };
 }
-// The API parameters for a list's fixed condition and applied filters.
 export function listRequest(fixed: FixedFilters, filters: SearchFilters) {
   return searchRequest(null, { ...filters, ...fixed });
 }

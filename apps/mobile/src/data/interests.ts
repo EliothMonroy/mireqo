@@ -3,20 +3,10 @@ import { inCatalogOrder } from '../domain/discovery-filters';
 import { createPreferenceList } from './preference-list';
 import type { PreferenceStorage } from './preference-sqlite';
 
-export function parseInterests(value: string | null): DiscoveryCategory[] {
-  let stored: unknown;
-  try {
-    stored = JSON.parse(value ?? '[]');
-  } catch {
-    return [];
-  }
-  return Array.isArray(stored) ? inCatalogOrder(stored) : [];
-}
-
 export function createInterests(storage: PreferenceStorage) {
   const list = createPreferenceList(storage, {
     key: 'interests',
-    parse: parseInterests,
+    parse: inCatalogOrder,
     saveError:
       'Your interests could not be saved for next time. They still apply now.',
     restoreError:

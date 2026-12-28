@@ -2,10 +2,7 @@ import {
   categoryNames,
   inCatalogOrder,
   parseDiscoveryRoute,
-  scopeTitle,
 } from './discovery-filters';
-import { listFilters, listRequest } from './list-filters';
-import { defaultFilters } from './search-filters';
 
 const route = { areaId: 'coacalco', context: 'token', date: 'today' };
 
@@ -32,20 +29,4 @@ test.each([
   { interests: 'music', collection: 'free' },
 ])('a route with %p is rejected', (params) => {
   expect(parseDiscoveryRoute({ ...route, ...params })).toBeNull();
-});
-test('interests name the list, stay fixed in it and combine with the date', () => {
-  const scope = { date: 'today' as const, interests: ['music' as const] };
-  expect(scopeTitle(scope)).toBe('Recommended For You');
-  const list = listFilters(scope);
-  expect(list).toEqual({
-    section: 'category',
-    fixed: { category: ['music'] },
-    initial: { ...defaultFilters, date: 'today' },
-  });
-  expect(listRequest(list.fixed, defaultFilters)).toEqual({
-    date: 'any',
-    category: ['music'],
-    price: 'any',
-    time: 'any',
-  });
 });

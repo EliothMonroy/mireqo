@@ -4,10 +4,15 @@ export const AreaPreferenceContext = createContext<AreaPreference | null>(null);
 export function useAreaPreference() {
   const store = useContext(AreaPreferenceContext);
   if (!store) throw new Error('Area preferences provider is missing');
-  const state = useSyncExternalStore(
+  const { items, hydrating, error } = useSyncExternalStore(
     store.subscribe,
     store.getSnapshot,
-    store.getSnapshot,
   );
-  return { ...state, selectArea: store.select, retryPersistence: store.retry };
+  return {
+    areaId: items[0] ?? null,
+    hydrating,
+    error,
+    selectArea: store.select,
+    retry: store.retry,
+  };
 }

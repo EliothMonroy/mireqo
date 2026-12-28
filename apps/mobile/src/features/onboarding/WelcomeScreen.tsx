@@ -1,6 +1,7 @@
 import { Image, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Action } from '../../ui/Action';
+import { ScreenTitle } from '../../ui/Headings';
 import { screenStyles as styles } from '../../ui/screen-styles';
 import { useTheme } from '../../ui/theme';
 
@@ -16,13 +17,7 @@ export function WelcomeScreen({ onStart }: { onStart: () => void }) {
           source={require('../../../assets/catalog/market.jpg')}
           style={local.picture}
         />
-        <Text
-          accessibilityRole="header"
-          maxFontSizeMultiplier={1.6}
-          style={[styles.title, { color: theme.text }]}
-        >
-          Discover something to do
-        </Text>
+        <ScreenTitle title="Discover something to do" />
         <Text
           maxFontSizeMultiplier={2.5}
           style={[local.copy, { color: theme.muted }]}

@@ -2,6 +2,7 @@ import Constants from 'expo-constants';
 import { ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Action } from '../../ui/Action';
+import { Heading, ScreenTitle } from '../../ui/Headings';
 import { screenStyles as styles } from '../../ui/screen-styles';
 import { useTheme } from '../../ui/theme';
 
@@ -22,13 +23,7 @@ export function AboutScreen({ onDone }: { onDone: () => void }) {
       style={[styles.screen, { backgroundColor: theme.background }]}
     >
       <ScrollView contentContainerStyle={[styles.content, styles.gap]}>
-        <Text
-          accessibilityRole="header"
-          maxFontSizeMultiplier={1.6}
-          style={[styles.title, { color: theme.text }]}
-        >
-          About Mireqo
-        </Text>
+        <ScreenTitle title="About Mireqo" />
         <Text style={copy}>
           Mireqo helps you find events in the area you choose.
         </Text>
@@ -36,13 +31,11 @@ export function AboutScreen({ onDone }: { onDone: () => void }) {
           You’ll be browsing demonstration events, created to explore the
           experience. These are not real event listings.
         </Text>
-        <Text
-          accessibilityRole="header"
+        <Heading
+          title="Privacy"
           maxFontSizeMultiplier={1.6}
-          style={[styles.heading, local.heading, { color: theme.text }]}
-        >
-          Privacy
-        </Text>
+          style={local.heading}
+        />
         {privacy.map((paragraph) => (
           <Text key={paragraph} style={copy}>
             {paragraph}

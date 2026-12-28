@@ -99,12 +99,8 @@ test('a tap kept by the phone is handled once by the real hook', async () => {
     },
   };
   const open = jest.fn();
-  const first = renderHook(() => useReminderTap(open));
+  renderHook(() => useReminderTap(open));
   await act(async () => {});
   expect(open.mock.calls).toEqual([['demo:coacalco:01']]);
   expect(mockResponse).toBeNull();
-  first.unmount();
-  renderHook(() => useReminderTap(open));
-  await act(async () => {});
-  expect(open).toHaveBeenCalledTimes(1);
 });

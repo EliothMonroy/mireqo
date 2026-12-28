@@ -13,22 +13,14 @@ export function SettingsExperience() {
     (data.hydrating || data.areasLoading
       ? 'Loading…'
       : // A stored area may exist, so do not say that none is chosen.
-        data.areasError || data.persistenceError
+        data.areasError || data.areaProblem
         ? 'Could not be loaded'
         : 'Choose an area');
   return (
     <>
       <SettingsScreen
         location={location}
-        locationProblem={
-          data.persistenceError
-            ? {
-                message: data.persistenceError,
-                label: 'Retry local preferences',
-                onPress: data.retryPersistence,
-              }
-            : null
-        }
+        locationProblem={data.areaProblem}
         onChooseArea={() => setChoosingArea(true)}
         onChooseInterests={() => router.push('/interests')}
         onOpenAbout={() => router.push('/about')}

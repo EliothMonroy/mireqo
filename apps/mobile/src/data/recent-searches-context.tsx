@@ -5,11 +5,7 @@ export function useRecentSearches() {
   const store = useContext(RecentSearchesContext);
   if (!store) throw new Error('Recent searches provider is missing');
   return {
-    ...useSyncExternalStore(
-      store.subscribe,
-      store.getSnapshot,
-      store.getSnapshot,
-    ),
+    ...useSyncExternalStore(store.subscribe, store.getSnapshot),
     store,
   };
 }

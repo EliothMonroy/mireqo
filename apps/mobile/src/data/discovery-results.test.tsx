@@ -1,5 +1,5 @@
 import { act, renderHook, waitFor } from '@testing-library/react-native';
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { QueryClientProvider } from '@tanstack/react-query';
 import type { PropsWithChildren } from 'react';
 import { useDiscoveryPreview, useDiscoveryRefresh } from './discovery-results';
 import { CatalogError } from './catalog';
@@ -9,20 +9,15 @@ import {
   type DiscoveryScope,
 } from './discovery-catalog';
 import { page, context } from '../test/discovery-fixtures';
-jest.mock('./discovery-catalog', () => ({
-  ...jest.requireActual('./discovery-catalog'),
-  getDiscoveryEvents: jest.fn(),
-  getDiscoveryContext: jest.fn(),
-}));
+import { testClient } from '../test/stores';
+jest.mock('./discovery-catalog');
 const scope: DiscoveryScope = {
   areaId: 'coacalco',
   context: 'generation',
   date: 'default',
 };
 function setup() {
-  const client = new QueryClient({
-    defaultOptions: { queries: { retry: false, gcTime: Infinity } },
-  });
+  const client = testClient();
   const wrapper = ({ children }: PropsWithChildren) => (
     <QueryClientProvider client={client}>{children}</QueryClientProvider>
   );
@@ -31,7 +26,7 @@ function setup() {
 beforeEach(() => jest.clearAllMocks());
 test('a failed new-generation section retains old content and identifies its stale snapshot', async () => {
   jest.mocked(getDiscoveryEvents).mockImplementation(async (s) => page(s));
-  const { client, wrapper } = setup();
+  const { wrapper } = setup();
   const view = renderHook(
     (props: DiscoveryScope) => useDiscoveryPreview(props),
     { wrapper, initialProps: scope },
@@ -55,14 +50,12 @@ test('a failed new-generation section retains old content and identifies its sta
     expect(view.result.current.data?.context.token).toBe('fresh'),
   );
   expect(view.result.current.stale).toBe(false);
-  view.unmount();
-  client.clear();
 });
 test('changing filter while a request is pending never borrows old filter content', async () => {
   jest
     .mocked(getDiscoveryEvents)
     .mockImplementation(async (s) => page(s, 'old-filter'));
-  const { client, wrapper } = setup();
+  const { wrapper } = setup();
   const view = renderHook(
     (props: DiscoveryScope) => useDiscoveryPreview(props),
     { wrapper, initialProps: scope },
@@ -74,8 +67,6 @@ test('changing filter while a request is pending never borrows old filter conten
   view.rerender({ ...scope, date: 'tomorrow' });
   expect(view.result.current.data).toBeUndefined();
   expect(view.result.current.isPending).toBe(true);
-  view.unmount();
-  client.clear();
 });
 
 test('child refresh renews the shared parent generation, and a failure retains the prior context', async () => {
@@ -101,8 +92,6 @@ test('child refresh renews the shared parent generation, and a failure retains t
   expect(client.getQueryData(['discovery-context', 'coacalco'])).toMatchObject({
     context: { token: 'renewed' },
   });
-  view.unmount();
-  client.clear();
 });
 
 test('a refresh that made way for another one reports no failure', async () => {
@@ -119,6 +108,20 @@ test('a refresh that made way for another one reports no failure', async () => {
     await refresh;
   });
   expect(view.result.current.error).toBeNull();
-  view.unmount();
-  client.clear();
+});
+
+test('choosing the same area again keeps its context until the new one loads', () => {
+  const { client, wrapper } = setup();
+  client.setQueryData(['discovery-context', 'coacalco'], context());
+  const view = renderHook((areaId: string) => useDiscoveryRefresh(areaId), {
+    wrapper,
+    initialProps: 'coacalco',
+  });
+  act(() =>
+    client.removeQueries({ queryKey: ['discovery-context', 'coacalco'] }),
+  );
+  view.rerender('coacalco');
+  expect(view.result.current.context?.token).toBe('generation');
+  view.rerender('tultitlan');
+  expect(view.result.current.context).toBeUndefined();
 });

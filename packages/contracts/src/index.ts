@@ -14,15 +14,9 @@ export const ErrorSchema = Type.Object(
   { additionalProperties: false },
 );
 export type Health = Static<typeof HealthSchema>;
-export type ApiError = Static<typeof ErrorSchema>;
 export function parseHealth(value: unknown): Health {
   if (!Value.Check(HealthSchema, value))
     throw new Error('Invalid health response');
-  return value;
-}
-export function parseApiError(value: unknown): ApiError {
-  if (!Value.Check(ErrorSchema, value))
-    throw new Error('Invalid error response');
   return value;
 }
 export * from './catalog.ts';

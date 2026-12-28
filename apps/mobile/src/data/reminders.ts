@@ -24,14 +24,7 @@ export interface ReminderScheduler {
   openSettings(): Promise<void>;
 }
 
-export function parseReminderChoice(value: string | null): ReminderChoice[] {
-  let stored: unknown;
-  try {
-    stored = JSON.parse(value ?? '[]');
-  } catch {
-    return [];
-  }
-  const first: unknown = Array.isArray(stored) ? stored[0] : undefined;
+export function parseReminderChoice([first]: unknown[]): ReminderChoice[] {
   return first === 'off' || isReminderTime(first) ? [first] : [];
 }
 
@@ -170,7 +163,7 @@ export function createReminders(
     if (!ids.length) return;
     refreshedAt = clock();
     // Silent: a failure leaves the last-known information.
-    void refreshSavedEvents(saved, ids).catch(() => {});
+    void refreshSavedEvents(saved, ids);
   }
   function changed() {
     void sync();
@@ -218,8 +211,7 @@ export function createReminders(
         publish();
       }
     },
-    // Saves or loads the choice again after a failure.
-    retry: list.retry,
+    problem: list.problem,
     retryScheduling,
     async openSettings() {
       settingsFailed = false;

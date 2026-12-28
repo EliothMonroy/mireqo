@@ -1,4 +1,4 @@
-import type { ComponentProps } from 'react';
+import type { ComponentProps, ReactNode } from 'react';
 import {
   Platform,
   Pressable,
@@ -7,6 +7,7 @@ import {
   Switch,
   Text,
   View,
+  type PressableProps,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { appearances } from '../../data/appearance';
@@ -15,19 +16,21 @@ import { useInterests } from '../../data/interests-context';
 import { useReminders } from '../../data/reminders-context';
 import { categoryNames } from '../../domain/discovery-filters';
 import { reminderTimes } from '../../domain/reminders';
+import { Choice, rowStyles } from '../../ui/Choice';
+import { Heading, ScreenTitle } from '../../ui/Headings';
 import { Notice } from '../../ui/ListStates';
 import { screenStyles as styles } from '../../ui/screen-styles';
 import { useTheme } from '../../ui/theme';
 
 export function SettingsScreen({
   location,
-  locationProblem = null,
+  locationProblem,
   onChooseArea,
   onChooseInterests,
   onOpenAbout,
 }: {
   location: string;
-  locationProblem?: ComponentProps<typeof Notice> | null;
+  locationProblem: ComponentProps<typeof Notice> | null;
   onChooseArea: () => void;
   onChooseInterests: () => void;
   onOpenAbout: () => void;
@@ -55,15 +58,9 @@ export function SettingsScreen({
       style={[styles.screen, { backgroundColor: theme.background }]}
     >
       <ScrollView contentContainerStyle={styles.content}>
-        <Text
-          accessibilityRole="header"
-          maxFontSizeMultiplier={1.6}
-          style={[styles.title, { color: theme.text }]}
-        >
-          Settings
-        </Text>
+        <ScreenTitle title="Settings" />
         <View style={styles.section}>
-          <Heading title="Discovery" />
+          <Heading title="Discovery" maxFontSizeMultiplier={1.6} />
           <Row title="Location" value={location} onPress={onChooseArea} />
           {locationProblem && <Notice {...locationProblem} />}
           <Row
@@ -74,7 +71,7 @@ export function SettingsScreen({
           {interests.problem && <Notice {...interests.problem} />}
         </View>
         <View style={styles.section}>
-          <Heading title="Appearance" />
+          <Heading title="Appearance" maxFontSizeMultiplier={1.6} />
           {appearance.problem && <Notice {...appearance.problem} />}
           <View
             accessibilityRole="radiogroup"
@@ -84,6 +81,7 @@ export function SettingsScreen({
             {appearances.map(({ id, label }) => (
               <Choice
                 key={id}
+                role="radio"
                 label={label}
                 checked={appearance.choice === id}
                 onPress={() => appearance.choose(id)}
@@ -92,7 +90,7 @@ export function SettingsScreen({
           </View>
         </View>
         <View style={styles.section}>
-          <Heading title="Notifications" />
+          <Heading title="Notifications" maxFontSizeMultiplier={1.6} />
           {reminders.problem && <Notice {...reminders.problem} />}
           <SwitchRow
             title="Event reminders"
@@ -143,6 +141,7 @@ export function SettingsScreen({
               {reminderTimes.map(({ id, label }) => (
                 <Choice
                   key={id}
+                  role="radio"
                   label={label}
                   checked={reminders.choice === id}
                   onPress={() => reminders.choose(id)}
@@ -152,74 +151,18 @@ export function SettingsScreen({
           )}
         </View>
         <View style={styles.section}>
-          <Heading title="About" />
+          <Heading title="About" maxFontSizeMultiplier={1.6} />
           <Row title="About Mireqo" onPress={onOpenAbout} />
         </View>
       </ScrollView>
     </SafeAreaView>
   );
 }
-function Heading({ title }: { title: string }) {
-  const theme = useTheme();
-  return (
-    <Text
-      accessibilityRole="header"
-      maxFontSizeMultiplier={1.6}
-      style={[styles.heading, { color: theme.text }]}
-    >
-      {title}
-    </Text>
-  );
-}
-// One of a set in which exactly one is chosen.
-function Choice({
-  label,
-  checked,
-  onPress,
-}: {
-  label: string;
-  checked: boolean;
-  onPress: () => void;
-}) {
-  const theme = useTheme();
-  const color = checked ? theme.background : theme.text;
-  return (
-    <Pressable
-      accessibilityRole="radio"
-      accessibilityLabel={label}
-      accessibilityState={{ checked }}
-      onPress={onPress}
-      style={[
-        local.row,
-        {
-          backgroundColor: checked ? theme.accent : theme.surface,
-          borderColor: checked ? theme.accent : theme.border,
-        },
-      ]}
-    >
-      <View style={local.text}>
-        <Text maxFontSizeMultiplier={2.5} style={[local.label, { color }]}>
-          {label}
-        </Text>
-      </View>
-      <View style={local.mark}>
-        {checked && (
-          <Text maxFontSizeMultiplier={2.5} style={[local.label, { color }]}>
-            ✓
-          </Text>
-        )}
-      </View>
-    </Pressable>
-  );
-}
-// A row that turns something on or off.
 function SwitchRow({
-  title,
   label,
-  value,
   checked,
   disabled,
-  onPress,
+  ...row
 }: {
   title: string;
   label: string;
@@ -230,35 +173,13 @@ function SwitchRow({
 }) {
   const theme = useTheme();
   return (
-    <Pressable
+    <Row
+      {...row}
       accessibilityRole="switch"
       accessibilityLabel={label}
       accessibilityState={{ checked, disabled }}
       disabled={disabled}
-      onPress={onPress}
-      style={({ pressed }) => [
-        local.row,
-        {
-          backgroundColor: theme.surface,
-          borderColor: theme.border,
-          opacity: pressed ? 0.7 : 1,
-        },
-      ]}
     >
-      <View style={local.text}>
-        <Text
-          maxFontSizeMultiplier={2.5}
-          style={[local.label, { color: theme.text }]}
-        >
-          {title}
-        </Text>
-        <Text
-          maxFontSizeMultiplier={2.5}
-          style={[styles.copy, { color: theme.muted }]}
-        >
-          {value}
-        </Text>
-      </View>
       {/* Shows the state; the whole row is what a person taps or hears. */}
       <View
         pointerEvents="none"
@@ -281,27 +202,28 @@ function SwitchRow({
               })}
         />
       </View>
-    </Pressable>
+    </Row>
   );
 }
-// A row that opens something.
+// By default a button that opens something, with an arrow at its end.
 function Row({
   title,
   value,
-  onPress,
-}: {
+  children,
+  ...control
+}: Omit<PressableProps, 'style' | 'children'> & {
   title: string;
   value?: string;
-  onPress: () => void;
+  children?: ReactNode;
 }) {
   const theme = useTheme();
   return (
     <Pressable
       accessibilityRole="button"
       accessibilityLabel={value ? `${title}, ${value}` : title}
-      onPress={onPress}
+      {...control}
       style={({ pressed }) => [
-        local.row,
+        rowStyles.row,
         {
           backgroundColor: theme.surface,
           borderColor: theme.border,
@@ -312,7 +234,7 @@ function Row({
       <View style={local.text}>
         <Text
           maxFontSizeMultiplier={2.5}
-          style={[local.label, { color: theme.text }]}
+          style={[rowStyles.label, { color: theme.text }]}
         >
           {title}
         </Text>
@@ -325,27 +247,15 @@ function Row({
           </Text>
         )}
       </View>
-      <Text
-        maxFontSizeMultiplier={2.5}
-        style={[local.label, { color: theme.accent }]}
-      >
-        →
-      </Text>
+      {children ?? (
+        <Text
+          maxFontSizeMultiplier={2.5}
+          style={[rowStyles.label, { color: theme.accent }]}
+        >
+          →
+        </Text>
+      )}
     </Pressable>
   );
 }
-const local = StyleSheet.create({
-  row: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 12,
-    minHeight: 56,
-    paddingHorizontal: 20,
-    paddingVertical: 14,
-    borderRadius: 16,
-    borderWidth: 1,
-  },
-  text: { flex: 1, gap: 4 },
-  label: { fontSize: 18, fontWeight: '600' },
-  mark: { minWidth: 24, alignItems: 'flex-end' },
-});
+const local = StyleSheet.create({ text: { flex: 1, gap: 4 } });

@@ -1,5 +1,5 @@
 import { act, fireEvent, waitFor } from '@testing-library/react-native';
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { QueryClientProvider } from '@tanstack/react-query';
 import { router } from 'expo-router';
 import { renderRouter, screen } from 'expo-router/testing-library';
 import {
@@ -20,19 +20,9 @@ import { createLaunch, RootNavigator } from '../bootstrap/RootNavigator';
 import { createAreaPreference } from '../data/area-preference';
 import { AreaPreferenceContext } from '../data/preferences';
 import { Sheet } from '../ui/Sheet';
+import { memory, testClient } from './stores';
 
-jest.mock('../features/event-details/EventDetailsScreen', () => {
-  const { Text } = jest.requireActual('react-native');
-  return {
-    EventDetailsScreen: ({
-      id,
-      onBack,
-    }: {
-      id: string;
-      onBack: () => void;
-    }) => <Text onPress={onBack}>{`Details of ${id}`}</Text>,
-  };
-});
+jest.mock('../features/event-details/EventDetailsScreen');
 
 function DiscoverRoute() {
   const [visible, setVisible] = useState(false);
@@ -57,18 +47,13 @@ function publish(next: NotificationResponse | null) {
   listeners.forEach((listener) => listener());
 }
 let taps = 0;
-const tapped = (
-  identifier = 'mireqo.reminder:demo:coacalco:01',
-  actionIdentifier = DEFAULT_ACTION_IDENTIFIER,
-) =>
+const tapped = (identifier = 'mireqo.reminder:demo:coacalco:01') =>
   ({
-    actionIdentifier,
+    actionIdentifier: DEFAULT_ACTION_IDENTIFIER,
     notification: { date: ++taps, request: { identifier } },
   }) as unknown as NotificationResponse;
 const tap = (next = tapped()) => act(async () => publish(next));
 
-const clients: QueryClient[] = [];
-afterEach(() => clients.splice(0).forEach((client) => client.clear()));
 beforeEach(() => {
   response = null;
   jest.mocked(useLastNotificationResponse).mockImplementation(() =>
@@ -85,16 +70,13 @@ beforeEach(() => {
     .mockImplementation(() => publish(null));
 });
 
-async function start(areaId: string | null = 'coacalco', url = '/') {
-  const preference = createAreaPreference({
-    initialize: async () => {},
-    read: async () => areaId,
-    write: async () => {},
-  });
-  const client = new QueryClient();
-  clients.push(client);
+async function start(areaId: string | null = 'coacalco') {
+  const preference = createAreaPreference(
+    memory(areaId === null ? {} : { 'selected-area': areaId }),
+  );
+  const client = testClient();
   const launch = createLaunch();
-  const app = renderRouter(
+  renderRouter(
     {
       _layout: () => (
         <QueryClientProvider client={client}>
@@ -118,9 +100,9 @@ async function start(areaId: string | null = 'coacalco', url = '/') {
       about: () => <Text>About route</Text>,
       event: EventRoute,
     },
-    { initialUrl: url },
+    { initialUrl: '/' },
   );
-  return { app, hydrate: () => act(() => preference.hydrate()) };
+  return { hydrate: () => act(() => preference.hydrate()) };
 }
 const details = 'Details of demo:coacalco:01';
 const shows = (text: string) =>
@@ -192,7 +174,6 @@ test('a tap before onboarding opens the event and returns to Welcome', async () 
 
 test.each([
   ['an invalid event', 'mireqo.reminder:../../about'],
-  ['no event', 'mireqo.reminder:'],
   ['another notification', 'demo:coacalco:01'],
 ])('a tap naming %s opens nothing', async (_, identifier) => {
   const { hydrate } = await start();

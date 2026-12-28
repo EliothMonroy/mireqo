@@ -11,3 +11,9 @@ export function reuse<T>(build: (key: string) => T): (key: string) => T {
     return value;
   };
 }
+
+/** One formatter for each time zone. Call this once, outside any function. */
+export const zonedFormat = (options: Intl.DateTimeFormatOptions) =>
+  reuse(
+    (timeZone) => new Intl.DateTimeFormat('en-US', { ...options, timeZone }),
+  );

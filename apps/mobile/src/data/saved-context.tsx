@@ -13,11 +13,7 @@ export function useSaved() {
   const store = useContext(SavedContext);
   if (!store) throw new Error('Saved provider missing');
   return {
-    ...useSyncExternalStore(
-      store.subscribe,
-      store.getSnapshot,
-      store.getSnapshot,
-    ),
+    ...useSyncExternalStore(store.subscribe, store.getSnapshot),
     store,
   };
 }

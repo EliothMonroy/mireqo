@@ -1,6 +1,6 @@
 import { AppState } from 'react-native';
 import { act, renderHook, waitFor } from '@testing-library/react-native';
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { QueryClientProvider } from '@tanstack/react-query';
 import type { PropsWithChildren } from 'react';
 import type { DiscoveryContextResponse } from '@mireqo/contracts';
 import { createAreaPreference } from './area-preference';
@@ -13,22 +13,17 @@ import {
 import { CatalogError, getAreas } from './catalog';
 import { getDiscoveryContext } from './discovery-catalog';
 import { areas, context } from '../test/discovery-fixtures';
-jest.mock('./catalog', () => ({
-  ...jest.requireActual('./catalog'),
-  getAreas: jest.fn(),
-}));
-jest.mock('./discovery-catalog', () => ({ getDiscoveryContext: jest.fn() }));
+import { memory, testClient } from '../test/stores';
+jest.mock('./catalog');
+jest.mock('./discovery-catalog');
 async function setup(initial = 'coacalco') {
   const write = jest.fn(async () => {});
   const store = createAreaPreference({
-    initialize: async () => {},
-    read: async () => initial,
+    ...memory({ 'selected-area': initial }),
     write,
   });
   await store.hydrate();
-  const client = new QueryClient({
-    defaultOptions: { queries: { retry: false, gcTime: Infinity } },
-  });
+  const client = testClient();
   const wrapper = ({ children }: PropsWithChildren) => (
     <QueryClientProvider client={client}>
       <AreaPreferenceContext.Provider value={store}>
@@ -36,12 +31,12 @@ async function setup(initial = 'coacalco') {
       </AreaPreferenceContext.Provider>
     </QueryClientProvider>
   );
-  return {
-    ...renderHook(() => useDiscoverySession(), { wrapper }),
-    client,
-    write,
-  };
+  return { ...renderHook(() => useDiscoverySession(), { wrapper }), write };
 }
+afterEach(() => {
+  jest.useRealTimers();
+  jest.restoreAllMocks();
+});
 beforeEach(() => {
   jest.clearAllMocks();
   jest.mocked(getAreas).mockResolvedValue({ items: areas });
@@ -70,12 +65,10 @@ test('date survives area change, old area completion cannot cross identities, on
   await act(async () => resolveOld(context()));
   expect(view.result.current.context?.context.token).toBe('new');
   expect(view.result.current.date).toBe('tomorrow');
-  expect(view.write).toHaveBeenCalledWith('tultitlan');
+  expect(view.write).toHaveBeenCalledWith('selected-area', 'tultitlan');
   expect(view.write).toHaveBeenCalledTimes(1);
   act(() => view.result.current.setDate('default'));
   expect(view.result.current.selectedArea?.id).toBe('tultitlan');
-  view.unmount();
-  view.client.clear();
 });
 test('failed clock refresh preserves previous context with explicit error and retry replaces it', async () => {
   const view = await setup();
@@ -99,8 +92,6 @@ test('failed clock refresh preserves previous context with explicit error and re
   await waitFor(() =>
     expect(view.result.current.context?.context.token).toBe('fresh'),
   );
-  view.unmount();
-  view.client.clear();
 });
 test('a refresh during a renewal ends when that renewal does', async () => {
   const view = await setup();
@@ -126,8 +117,6 @@ test('a refresh during a renewal ends when that renewal does', async () => {
   await act(async () => resolve(context('coacalco', 'fresh')));
   expect(ended).toBe(true);
   expect(getDiscoveryContext).toHaveBeenCalledTimes(calls + 1);
-  view.unmount();
-  view.client.clear();
 });
 test('unknown stored area prompts selection, and session starts with default date', async () => {
   const view = await setup('obsolete');
@@ -135,13 +124,11 @@ test('unknown stored area prompts selection, and session starts with default dat
   expect(view.result.current.selectedArea).toBeNull();
   expect(view.result.current.date).toBe('default');
   expect(getDiscoveryContext).not.toHaveBeenCalled();
-  view.unmount();
-  view.client.clear();
 });
 
 test('app foreground renews server time without changing the selected date', async () => {
   let onState!: (state: 'active') => void;
-  const spy = jest
+  jest
     .spyOn(AppState, 'addEventListener')
     .mockImplementation((_type, listener) => {
       onState = listener;
@@ -158,13 +145,10 @@ test('app foreground renews server time without changing the selected date', asy
     expect(view.result.current.context?.context.token).toBe('foreground'),
   );
   expect(view.result.current.date).toBe('week');
-  view.unmount();
-  view.client.clear();
-  spy.mockRestore();
 });
 
 test('selected-area midnight renews relative dates without clearing the date choice', async () => {
-  const subscription = jest
+  jest
     .spyOn(AppState, 'addEventListener')
     .mockReturnValue({ remove: jest.fn() });
   jest.useFakeTimers({ now: new Date('2026-09-19T05:59:50.000Z') });
@@ -173,39 +157,32 @@ test('selected-area midnight renews relative dates without clearing the date cho
     context: { ...context().context, asOf: '2026-09-19T05:59:50.000Z' },
   }));
   const view = await setup();
-  try {
-    await waitFor(() => expect(view.result.current.context).toBeDefined());
-    act(() => view.result.current.setDate('weekend'));
-    const requestsBefore = jest.mocked(getDiscoveryContext).mock.calls.length;
-    jest.mocked(getDiscoveryContext).mockResolvedValueOnce({
-      ...context('coacalco', 'next-local-day'),
-      context: {
-        ...context().context,
-        token: 'next-local-day',
-        asOf: '2026-09-19T06:00:05.000Z',
-        localDate: '2026-09-19',
-        expiresAt: '2026-09-20T06:00:05.000Z',
-      },
-    });
-    await act(async () => {
-      await jest.advanceTimersByTimeAsync(15_000);
-    });
-    await waitFor(() =>
-      expect(view.result.current.context?.context.token).toBe('next-local-day'),
-    );
-    expect(getDiscoveryContext).toHaveBeenCalledTimes(requestsBefore + 1);
-    expect(view.result.current.date).toBe('weekend');
-    expect(view.result.current.context?.context.localDate).toBe('2026-09-19');
-    await act(async () => {
-      await jest.advanceTimersByTimeAsync(15_000);
-    });
-    expect(getDiscoveryContext).toHaveBeenCalledTimes(requestsBefore + 1);
-  } finally {
-    view.unmount();
-    view.client.clear();
-    jest.useRealTimers();
-    subscription.mockRestore();
-  }
+  await waitFor(() => expect(view.result.current.context).toBeDefined());
+  act(() => view.result.current.setDate('weekend'));
+  const requestsBefore = jest.mocked(getDiscoveryContext).mock.calls.length;
+  jest.mocked(getDiscoveryContext).mockResolvedValueOnce({
+    ...context('coacalco', 'next-local-day'),
+    context: {
+      ...context().context,
+      token: 'next-local-day',
+      asOf: '2026-09-19T06:00:05.000Z',
+      localDate: '2026-09-19',
+      expiresAt: '2026-09-20T06:00:05.000Z',
+    },
+  });
+  await act(async () => {
+    await jest.advanceTimersByTimeAsync(15_000);
+  });
+  await waitFor(() =>
+    expect(view.result.current.context?.context.token).toBe('next-local-day'),
+  );
+  expect(getDiscoveryContext).toHaveBeenCalledTimes(requestsBefore + 1);
+  expect(view.result.current.date).toBe('weekend');
+  expect(view.result.current.context?.context.localDate).toBe('2026-09-19');
+  await act(async () => {
+    await jest.advanceTimersByTimeAsync(15_000);
+  });
+  expect(getDiscoveryContext).toHaveBeenCalledTimes(requestsBefore + 1);
 });
 
 test.each([
@@ -214,7 +191,7 @@ test.each([
 ])(
   'a phone clock %s the API asks once, after midnight there',
   async (_, offset) => {
-    const subscription = jest
+    jest
       .spyOn(AppState, 'addEventListener')
       .mockReturnValue({ remove: jest.fn() });
     const midnight = Date.parse('2026-09-19T06:00:00.000Z');
@@ -229,25 +206,18 @@ test.each([
       };
     });
     const view = await setup();
-    try {
-      await waitFor(() => expect(view.result.current.context).toBeDefined());
-      const day = () => view.result.current.context!.context.localDate;
-      expect(day()).toBe('2026-09-18');
-      await act(async () => {
-        await jest.advanceTimersByTimeAsync(5 * 60_000);
-      });
-      expect(day()).toBe('2026-09-19');
-      expect(getDiscoveryContext).toHaveBeenCalledTimes(2);
-    } finally {
-      view.unmount();
-      view.client.clear();
-      jest.useRealTimers();
-      subscription.mockRestore();
-    }
+    await waitFor(() => expect(view.result.current.context).toBeDefined());
+    const day = () => view.result.current.context!.context.localDate;
+    expect(day()).toBe('2026-09-18');
+    await act(async () => {
+      await jest.advanceTimersByTimeAsync(5 * 60_000);
+    });
+    expect(day()).toBe('2026-09-19');
+    expect(getDiscoveryContext).toHaveBeenCalledTimes(2);
   },
 );
 test('a renewal that fails at midnight is not repeated without end', async () => {
-  const subscription = jest
+  jest
     .spyOn(AppState, 'addEventListener')
     .mockReturnValue({ remove: jest.fn() });
   jest.useFakeTimers({ now: new Date('2026-09-19T05:59:50.000Z') });
@@ -256,22 +226,15 @@ test('a renewal that fails at midnight is not repeated without end', async () =>
     context: { ...context().context, asOf: '2026-09-19T05:59:50.000Z' },
   });
   const view = await setup();
-  try {
-    await waitFor(() => expect(view.result.current.context).toBeDefined());
-    jest
-      .mocked(getDiscoveryContext)
-      .mockRejectedValue(new CatalogError('UNAVAILABLE', 'API unavailable'));
-    await act(async () => {
-      await jest.advanceTimersByTimeAsync(10 * 60_000);
-    });
-    expect(view.result.current.contextError).toBe('API unavailable');
-    expect(getDiscoveryContext).toHaveBeenCalledTimes(2);
-  } finally {
-    view.unmount();
-    view.client.clear();
-    jest.useRealTimers();
-    subscription.mockRestore();
-  }
+  await waitFor(() => expect(view.result.current.context).toBeDefined());
+  jest
+    .mocked(getDiscoveryContext)
+    .mockRejectedValue(new CatalogError('UNAVAILABLE', 'API unavailable'));
+  await act(async () => {
+    await jest.advanceTimersByTimeAsync(10 * 60_000);
+  });
+  expect(view.result.current.contextError).toBe('API unavailable');
+  expect(getDiscoveryContext).toHaveBeenCalledTimes(2);
 });
 test('only messages written for people are shown', () => {
   expect(discoveryError(new CatalogError('UNAVAILABLE', 'Try later.'))).toBe(

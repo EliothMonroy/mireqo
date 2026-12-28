@@ -1,5 +1,7 @@
 import type { EventSummary } from '@mireqo/contracts';
-import { reuse } from './formatters';
+import { addDays } from './calendar';
+import { timeFormat } from './event-format';
+import { zonedFormat } from './formatters';
 import { localDay, type EventSnapshot } from './saved-event';
 
 export const reminderTimes = [
@@ -23,42 +25,26 @@ export interface ScheduledReminder {
 // Marks the notifications that are Mireqo's reminders; nothing else is touched.
 export const reminderPrefix = 'mireqo.reminder:';
 // iOS keeps a limited number of scheduled notifications for each app.
-export const reminderLimit = 50;
+const reminderLimit = 50;
 // A moment this close has passed by the time the phone is asked for it.
 export const reminderLead = 2000;
 
 const hour = 3_600_000;
 const dayLength = 24 * hour;
 
-const clockFormat = reuse(
-  (timeZone) =>
-    new Intl.DateTimeFormat('en-US', {
-      timeZone,
-      year: 'numeric',
-      month: '2-digit',
-      day: '2-digit',
-      hour: '2-digit',
-      minute: '2-digit',
-      hourCycle: 'h23',
-    }),
-);
-const dayFormat = reuse(
-  (timeZone) =>
-    new Intl.DateTimeFormat('en-US', {
-      weekday: 'long',
-      month: 'short',
-      day: 'numeric',
-      timeZone,
-    }),
-);
-const timeFormat = reuse(
-  (timeZone) =>
-    new Intl.DateTimeFormat('en-US', {
-      hour: 'numeric',
-      minute: '2-digit',
-      timeZone,
-    }),
-);
+const clockFormat = zonedFormat({
+  year: 'numeric',
+  month: '2-digit',
+  day: '2-digit',
+  hour: '2-digit',
+  minute: '2-digit',
+  hourCycle: 'h23',
+});
+const dayFormat = zonedFormat({
+  weekday: 'long',
+  month: 'short',
+  day: 'numeric',
+});
 
 // The instant at which the clocks in `timezone` show 9:00 AM on `date`.
 function morningOf(date: string, timezone: string): number {
@@ -82,11 +68,6 @@ function morningOf(date: string, timezone: string): number {
   return instant;
 }
 
-const dayBefore = (date: string) =>
-  new Date(Date.parse(`${date}T12:00:00Z`) - dayLength)
-    .toISOString()
-    .slice(0, 10);
-
 /** When to remind of a schedule; null when it has no announced date. */
 export function reminderAt(
   schedule: EventSummary['schedule'],
@@ -95,7 +76,7 @@ export function reminderAt(
   if (schedule.kind === 'unannounced') return null;
   if (schedule.kind === 'date-only')
     return morningOf(
-      time === '1-day' ? dayBefore(schedule.date) : schedule.date,
+      time === '1-day' ? addDays(schedule.date, -1) : schedule.date,
       schedule.timezone,
     );
   const start = Date.parse(schedule.startsAt);

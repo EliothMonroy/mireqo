@@ -8,17 +8,19 @@ import {
   View,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import type { DiscoveryCategory } from '@mireqo/contracts';
+import type { Area, DiscoveryCategory } from '@mireqo/contracts';
 import type { DiscoverySession } from '../../data/discovery-session';
 import type { DiscoveryScope } from '../../data/discovery-catalog';
 import {
   categories,
   categoryNames,
   collections,
+  scopeTitle,
   type DiscoveryScope as ScreenScope,
 } from '../../domain/discovery-filters';
 import { formatReferenceDate } from '../../domain/event-format';
 import { Action } from '../../ui/Action';
+import { Heading, ScreenTitle } from '../../ui/Headings';
 import { useTheme } from '../../ui/theme';
 import {
   BottomNotice,
@@ -38,7 +40,7 @@ export function DiscoverScreen({
   onChangeArea,
   onOpen,
 }: {
-  data: DiscoverySession;
+  data: DiscoverySession & { selectedArea: Area };
   interests: DiscoveryCategory[];
   interestsProblem?: ComponentProps<typeof Notice> | null;
   savedProblem?: ComponentProps<typeof Notice> | null;
@@ -47,60 +49,42 @@ export function DiscoverScreen({
   onOpen: (scope: ScreenScope) => void;
 }) {
   const theme = useTheme();
-  const context = data.context;
+  const { context, selectedArea } = data;
   const pull = usePullRefresh(data.refresh);
-  const scope: DiscoveryScope | null =
-    data.selectedArea && context
-      ? {
-          areaId: data.selectedArea.id,
-          context: context.context.token,
-          date: data.date,
-        }
-      : null;
+  const scope: DiscoveryScope | null = context
+    ? {
+        areaId: selectedArea.id,
+        context: context.context.token,
+        date: data.date,
+      }
+    : null;
   return (
     <SafeAreaView
       style={[styles.screen, { backgroundColor: theme.background }]}
     >
       <ScrollView
-        key={`${data.selectedArea?.id}:${data.date}`}
+        key={`${selectedArea.id}:${data.date}`}
         contentContainerStyle={styles.content}
-        refreshControl={
-          <RefreshControl
-            refreshing={pull.refreshing}
-            onRefresh={pull.onRefresh}
-            tintColor={theme.accent}
-            colors={[theme.accent]}
-          />
-        }
+        refreshControl={<RefreshControl {...pull} />}
       >
         <Text style={[local.brand, { color: theme.accent }]}>MIREQO</Text>
-        <Text
-          accessibilityRole="header"
-          maxFontSizeMultiplier={1.6}
-          style={[styles.title, { color: theme.text }]}
-        >
-          Discover
-        </Text>
+        <ScreenTitle title="Discover" />
         <Text style={[styles.copy, { color: theme.muted, marginVertical: 8 }]}>
           A little closer to what’s on.
         </Text>
         <Pressable
           accessibilityRole="button"
-          accessibilityLabel={`Change area, currently ${data.selectedArea?.name}`}
+          accessibilityLabel={`Change area, currently ${selectedArea.name}`}
           onPress={onChangeArea}
           style={[local.location, { backgroundColor: theme.accentSoft }]}
         >
           <Text style={[local.locationText, { color: theme.text }]}>
-            {data.selectedArea?.name} ⌄
+            {selectedArea.name} ⌄
           </Text>
         </Pressable>
         <DateChoices value={data.date} onChange={data.setDate} />
-        {data.persistenceError && (
-          <Notice
-            message={data.persistenceError}
-            label="Retry saving area"
-            onPress={data.retryPersistence}
-          />
+        {data.areaProblem && (
+          <Notice {...data.areaProblem} label="Retry saving area" />
         )}
         {data.isOffline && (
           <Notice message="You’re offline. Previously loaded events remain available in this session." />
@@ -123,19 +107,13 @@ export function DiscoverScreen({
               : ''}
           </Text>
         </View>
-        <Text
-          accessibilityRole="header"
-          style={[styles.heading, { color: theme.text, marginTop: 24 }]}
-        >
-          Find your kind of day
-        </Text>
+        <Heading title="Find your kind of day" style={{ marginTop: 24 }} />
         <View style={local.categories}>
           {categories.map((category) => (
             <Pressable
               key={category.id}
               accessibilityRole="button"
               accessibilityLabel={`Browse ${category.label}`}
-              accessibilityState={{ disabled: !scope }}
               disabled={!scope}
               onPress={() =>
                 scope && onOpen({ ...scope, category: category.id })
@@ -169,7 +147,7 @@ export function DiscoverScreen({
           <EventCardPlaceholders label="Preparing discovery" />
         )}
         {scope && (
-          <View key={`${scope.areaId}:${scope.date}`}>
+          <>
             {interests.length > 0 && (
               <RecommendedSection
                 scope={scope}
@@ -180,16 +158,16 @@ export function DiscoverScreen({
             )}
             <DiscoverySection
               scope={scope}
-              title={
-                data.date === 'default' ? 'All upcoming events' : 'All events'
-              }
-              general
+              title={scopeTitle(scope, data.date === 'default')}
               onOpen={onOpen}
               onRestart={data.refresh}
-              onEmptyRecovery={
+              emptyRecovery={
                 data.date === 'default'
-                  ? onChangeArea
-                  : () => data.setDate('default')
+                  ? { label: 'Change area', onPress: onChangeArea }
+                  : {
+                      label: 'Reset date',
+                      onPress: () => data.setDate('default'),
+                    }
               }
             />
             {collections
@@ -210,10 +188,9 @@ export function DiscoverScreen({
                   title={collection.label}
                   onOpen={onOpen}
                   onRestart={data.refresh}
-                  onEmptyRecovery={onChangeArea}
                 />
               ))}
-          </View>
+          </>
         )}
       </ScrollView>
       {savedProblem && <BottomNotice {...savedProblem} />}

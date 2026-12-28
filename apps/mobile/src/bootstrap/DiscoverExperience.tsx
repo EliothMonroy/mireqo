@@ -18,13 +18,10 @@ export function DiscoverExperience() {
           savedProblem={savedProblem}
           onChooseInterests={() => router.push('/interests')}
           onChangeArea={chooseArea}
-          onOpen={({ interests, ...scope }) =>
+          onOpen={(scope) =>
             router.push({
               pathname: '/events',
-              params: {
-                ...scope,
-                ...(interests ? { interests: interests.join() } : {}),
-              },
+              params: { ...scope, interests: scope.interests?.join() },
             })
           }
         />

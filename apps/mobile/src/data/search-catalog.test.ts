@@ -22,7 +22,7 @@ const scope: SearchScope = {
 test('sends every condition, repeating categories, and accepts the matching echo', async () => {
   jest.mocked(request).mockResolvedValue(searchPage(scope));
   await getSearchEvents(scope, 'next', 6);
-  const path = jest.mocked(request).mock.calls[0]![0];
+  const path = jest.mocked(request).mock.calls.at(-1)![0];
   const params = new URLSearchParams(path.slice(path.indexOf('?')));
   expect(params.get('q')).toBe('Música en Vivo');
   expect(params.getAll('category')).toEqual(['music', 'art']);

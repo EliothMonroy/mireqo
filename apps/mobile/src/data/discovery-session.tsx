@@ -29,13 +29,9 @@ export function discoveryError(error: unknown): string | null {
     ? error.message
     : 'The catalog could not be loaded. Please try again.';
 }
-const subscribeOnline = (listener: () => void) =>
-  onlineManager.subscribe(listener);
 export function useIsOffline() {
-  return !useSyncExternalStore(
-    subscribeOnline,
-    () => onlineManager.isOnline(),
-    () => true,
+  return !useSyncExternalStore(onlineManager.subscribe, () =>
+    onlineManager.isOnline(),
   );
 }
 function useSession() {
@@ -100,8 +96,14 @@ function useSession() {
     // A stored area is only known once the list of areas has loaded.
     hydrating:
       preference.hydrating || (preference.areaId !== null && areas.isPending),
-    persistenceError: preference.error,
-    retryPersistence: preference.retryPersistence,
+    // The stored area could not be read, or the chosen one not be stored.
+    areaProblem: preference.error
+      ? {
+          message: preference.error,
+          label: 'Retry local preferences',
+          onPress: preference.retry,
+        }
+      : null,
     selectArea: (id: string) => {
       if (
         areas.data?.items.some((area) => area.id === id) &&

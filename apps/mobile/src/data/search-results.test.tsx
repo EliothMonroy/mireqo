@@ -6,10 +6,7 @@ import { CatalogError } from './catalog';
 import { getSearchEvents, searchKey, type SearchScope } from './search-catalog';
 import { getFirstSearchEvents, useSearchList } from './search-results';
 
-jest.mock('./search-catalog', () => ({
-  ...jest.requireActual('./search-catalog'),
-  getSearchEvents: jest.fn(),
-}));
+jest.mock('./search-catalog');
 const search = jest.mocked(getSearchEvents);
 const requests = () =>
   search.mock.calls.map(([scope, cursor, limit]) => [

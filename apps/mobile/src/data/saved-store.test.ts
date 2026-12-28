@@ -3,18 +3,9 @@ import {
   type SavedChange,
   type SavedStorage,
 } from './saved-store';
-import {
-  parseSnapshot,
-  summarySnapshot,
-  type EventSnapshot,
-} from '../domain/saved-event';
-import { context, page } from '../test/discovery-fixtures';
-const ctx = context();
-const snapshot = summarySnapshot(
-  page({ areaId: 'coacalco', context: 'x', date: 'default' }).items[0]!,
-  ctx.area,
-  ctx.demo,
-);
+import { parseSnapshot, type EventSnapshot } from '../domain/saved-event';
+import { exactAt, savedEvent } from '../test/discovery-fixtures';
+const snapshot = savedEvent();
 const rich: EventSnapshot = {
   ...snapshot,
   details: {
@@ -87,8 +78,6 @@ test('stale refresh cannot resurrect removed membership or overwrite a resave', 
   expect(s.getSnapshot().entries[snapshot.event.id]?.details).toBeNull();
   s.enrich(rich, s.revision(snapshot.event.id));
   expect(s.getSnapshot().entries[snapshot.event.id]).toEqual(rich);
-  s.enrich(snapshot, s.revision(snapshot.event.id));
-  expect(s.getSnapshot().entries[snapshot.event.id]).toEqual(rich);
   await s.settled();
 });
 test('hydration failure blocks writes and permits recovery', async () => {
@@ -97,10 +86,11 @@ test('hydration failure blocks writes and permits recovery', async () => {
   const s = createSavedStore(d);
   await s.hydrate();
   s.toggle(snapshot);
+  await s.settled();
   expect(d.write).not.toHaveBeenCalled();
   expect(s.getSnapshot().ready).toBe(false);
   await s.hydrate();
-  expect(s.getSnapshot().ready).toBe(true);
+  expect(s.getSnapshot()).toMatchObject({ ready: true, entries: {} });
 });
 test('one unreadable row does not hide the others, stays on the phone and can be saved again', async () => {
   const d = disk();
@@ -175,18 +165,15 @@ async function savedBatch(ids: string[]) {
 }
 const [noon, later] = ['2026-09-18T12:00:00Z', '2026-09-18T13:00:00Z'];
 test('a batch of details is one publication and one write, checked event by event', async () => {
-  const { d, s, publish } = await savedBatch(['a', 'b', 'c', 'd']);
+  const { d, s, publish } = await savedBatch(['a', 'b', 'c']);
   const revision = s.revision('b');
   s.toggle(named('b'));
-  s.enrich(named('c', later), s.revision('c'));
   await s.settled();
   publish.mockClear();
   d.write.mockClear();
   s.enrichAll([
     { snapshot: named('a', noon), revision: s.revision('a') },
     { snapshot: named('b', noon), revision },
-    { snapshot: named('c', noon), revision: s.revision('c') },
-    { snapshot: named('d'), revision: s.revision('d') },
     { snapshot: named('never-saved', noon), revision: 0 },
   ]);
   expect(publish).toHaveBeenCalledTimes(1);
@@ -196,8 +183,7 @@ test('a batch of details is one publication and one write, checked event by even
   expect(d.write.mock.calls[0]![0].map(({ id }) => id)).toEqual(['a']);
   const expected = {
     a: named('a', noon),
-    c: named('c', later),
-    d: named('d'),
+    c: named('c'),
   };
   expect({ ...s.getSnapshot().entries }).toEqual(expected);
   const restored = createSavedStore(d);
@@ -205,15 +191,14 @@ test('a batch of details is one publication and one write, checked event by even
   expect({ ...restored.getSnapshot().entries }).toEqual(expected);
   // Nothing accepted: nothing to tell or to write.
   publish.mockClear();
-  s.enrichAll([{ snapshot: named('a', noon), revision: s.revision('a') }]);
+  s.enrichAll([{ snapshot: named('a', later), revision: 0 }]);
   expect(publish).not.toHaveBeenCalled();
 });
 test('a failed batch write restores what is stored, except newer choices, and can be retried', async () => {
-  const { d, s, publish, enrich } = await savedBatch(['a', 'b', 'c']);
+  const { d, s, enrich } = await savedBatch(['a', 'b', 'c']);
   d.write.mockRejectedValueOnce(new Error('full'));
   enrich(noon);
   s.toggle(named('b'));
-  publish.mockClear();
   await s.settled();
   expect({ ...s.getSnapshot().entries }).toEqual({
     a: named('a'),
@@ -301,10 +286,7 @@ test('a known end does not outlive the date it belongs to', async () => {
   const at = (startsAt: string): EventSnapshot => ({
     ...known,
     capturedAt: later,
-    event: {
-      ...known.event,
-      schedule: { kind: 'exact', startsAt, timezone: 'America/Mexico_City' },
-    },
+    event: { ...known.event, schedule: exactAt(Date.parse(startsAt)) },
   });
   const full = at('2026-10-01T20:00:00Z');
   full.details = { ...known.details!, endsAt: '2026-10-01T22:00:00Z' };

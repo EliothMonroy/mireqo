@@ -7,9 +7,7 @@ import {
   type InfiniteData,
   type QueryClient,
 } from '@tanstack/react-query';
-import { CatalogError } from './catalog';
-import { discoveryError } from './discovery-session';
-import { useRetainedData } from './retained-data';
+import { useRetainedQuery } from './retained-data';
 import {
   getSearchEvents,
   sameCriteria,
@@ -125,7 +123,8 @@ export function useSearchList(
         : undefined;
     },
   });
-  const data = useRetainedData(query.data, searchIdentity(areaId, search));
+  const retained = useRetainedQuery(query, searchIdentity(areaId, search));
+  const { data } = retained;
   function loadMore() {
     // A tap and a scroll in the same frame must not ask for the page twice.
     if (!query.isFetching) void query.fetchNextPage({ cancelRefetch: false });
@@ -164,18 +163,12 @@ export function useSearchList(
     }
   }
   return {
-    ...query,
+    ...retained,
     loadMore,
     loadAhead,
-    data,
     first: data?.pages[0],
     items: data?.pages.flatMap((page) => page.items) ?? [],
     // Of the rows shown, also while they are updated.
     hasNextPage: !!data?.pages.at(-1)?.nextCursor,
-    stale: query.isPlaceholderData || (!query.data && !!data),
-    message: discoveryError(query.error),
-    restart:
-      query.error instanceof CatalogError &&
-      query.error.code === 'INVALID_REQUEST',
   };
 }

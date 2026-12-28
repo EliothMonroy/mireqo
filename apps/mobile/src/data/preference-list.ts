@@ -6,6 +6,15 @@ export interface PreferenceListState<T> {
   error: string | null;
 }
 
+function readList(value: string | null): unknown[] {
+  try {
+    const stored: unknown = JSON.parse(value ?? '[]');
+    return Array.isArray(stored) ? stored : [];
+  } catch {
+    return [];
+  }
+}
+
 /** A stored list, changed immediately in memory and written to disk in order. */
 export function createPreferenceList<T>(
   storage: PreferenceStorage,
@@ -16,8 +25,8 @@ export function createPreferenceList<T>(
     restoreError,
   }: {
     key: string;
-    // Stored data is external input.
-    parse: (value: string | null) => T[];
+    // Stored data is external input: keeps what is usable of it.
+    parse: (stored: unknown[]) => T[];
     saveError: string;
     restoreError: string;
   },
@@ -57,7 +66,7 @@ export function createPreferenceList<T>(
     hydration = (async () => {
       try {
         await storage.initialize();
-        const stored = parse(await storage.read(key));
+        const stored = parse(readList(await storage.read(key)));
         const changes = early;
         early = [];
         hydrated = true;
@@ -75,6 +84,10 @@ export function createPreferenceList<T>(
     })();
     return hydration;
   }
+  function retry() {
+    if (!hydrated) void hydrate();
+    else persist();
+  }
   return {
     getSnapshot: () => state,
     subscribe(listener: () => void) {
@@ -91,10 +104,16 @@ export function createPreferenceList<T>(
     },
     // Tells a failed save apart from a failed load.
     restored: () => hydrated,
-    retry() {
-      if (!hydrated) void hydrate();
-      else persist();
-    },
+    retry,
+    // What went wrong and its retry, for every screen that shows the list.
+    problem: () =>
+      state.error
+        ? {
+            message: state.error,
+            label: hydrated ? 'Retry saving' : 'Retry loading',
+            onPress: retry,
+          }
+        : null,
     settled: () => writes,
   };
 }

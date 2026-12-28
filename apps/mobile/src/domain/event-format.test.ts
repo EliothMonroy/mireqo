@@ -23,7 +23,7 @@ test('only explicit free prices show Free; all monetary states preserve amounts'
   expect(formatPrice({ kind: 'free' })).toBe('Free');
   expect(
     formatPrice({ kind: 'fixed', amountMinor: 1550, currency: 'MXN' }),
-  ).toMatch(/15\.50/);
+  ).toMatch(/^MXN\s15\.50$/);
   expect(
     formatPrice({ kind: 'starting-at', amountMinor: 10000, currency: 'MXN' }),
   ).toMatch(/^From MXN\s100$/);
@@ -34,7 +34,7 @@ test('only explicit free prices show Free; all monetary states preserve amounts'
       maxMinor: 10000,
       currency: 'MXN',
     }),
-  ).toMatch(/50.*100/);
+  ).toMatch(/^MXN\s50–MXN\s100$/);
 });
 test('a moment is written like the other dates, whatever the language of the phone', () => {
   expect(formatMoment(new Date(2026, 11, 27, 15, 45, 12).toISOString())).toBe(

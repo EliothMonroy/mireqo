@@ -2,8 +2,6 @@ import {
   summarySnapshot,
   newestEventSnapshot,
   temporalState,
-  sortSnapshots,
-  sortPastSnapshots,
   parseSnapshot,
   validEventId,
 } from './saved-event';
@@ -87,42 +85,13 @@ test('leap date-only boundary and undated', () => {
   );
   expect(temporalState(base, Date.now())).toBe('undated');
 });
-test('snapshot semantic validation, IDs and stable tie order', () => {
+test('snapshot semantic validation and IDs', () => {
   expect(parseSnapshot(JSON.stringify(base))).toEqual(base);
   expect(() =>
     parseSnapshot(JSON.stringify({ ...base, refreshedAt: '2026-01-01' })),
   ).toThrow();
   expect(validEventId('demo:coacalco:1')).toBe(true);
   expect(validEventId('../bad')).toBe(false);
-  expect(
-    sortSnapshots(
-      { ...base, event: { ...base.event, id: 'a' } },
-      { ...base, event: { ...base.event, id: 'b' } },
-    ),
-  ).toBeLessThan(0);
-  expect(sortSnapshots(exact, base)).toBeLessThan(0);
-});
-
-test('Past known-end ordering uses completion even when start ordering differs', () => {
-  const laterEnd = {
-    ...exact,
-    details: {
-      endsAt: '2027-01-02T06:00:00Z',
-      description: null,
-      address: null,
-      externalUrl: null,
-    },
-  };
-  const earlierEnd = {
-    ...exact,
-    event: {
-      ...exact.event,
-      id: 'two',
-      schedule: { ...exact.event.schedule, startsAt: '2027-01-01T22:00:00Z' },
-    },
-    details: { ...laterEnd.details, endsAt: '2027-01-02T04:00:00Z' },
-  };
-  expect(sortPastSnapshots(laterEnd, earlierEnd)).toBeLessThan(0);
 });
 
 test('snapshot selection uses successful detail freshness without relabeling or losing full information', () => {
@@ -145,28 +114,21 @@ test('snapshot selection uses successful detail freshness without relabeling or 
     capturedAt: '2026-09-18T12:00:20.000Z',
   };
   const summary = { ...base, capturedAt: '2026-09-19T12:00:00Z' };
-  expect(newestEventSnapshot(base.event.id, [older, newer, summary])).toBe(
-    newer,
-  );
-  expect(newestEventSnapshot(base.event.id, [newer, older])).toBe(newer);
-  expect(newestEventSnapshot(base.event.id, [summary, older])).toBe(older);
+  expect(newestEventSnapshot([older, newer, summary])).toBe(newer);
+  expect(newestEventSnapshot([newer, older])).toBe(newer);
+  expect(newestEventSnapshot([summary, older])).toBe(older);
   expect(older.refreshedAt).toBe('2026-09-18T12:00:00Z');
   expect(
-    newestEventSnapshot(base.event.id, [
+    newestEventSnapshot([
       { ...base, capturedAt: '2026-09-18T12:00:00Z' },
       summary,
     ]),
   ).toBe(summary);
   // Refreshed when the phone's clock was still ahead: older than it says.
   expect(
-    newestEventSnapshot(
-      base.event.id,
-      [newer, older],
-      Date.parse('2026-09-18T12:00:10Z'),
-    ),
+    newestEventSnapshot([newer, older], Date.parse('2026-09-18T12:00:10Z')),
   ).toBe(older);
-  expect(newestEventSnapshot('other', [newer])).toBeUndefined();
-  expect(newestEventSnapshot(base.event.id, [undefined])).toBeUndefined();
+  expect(newestEventSnapshot([undefined])).toBeUndefined();
 });
 
 test('a newer date of the event is joined with the newest details, not hidden by them', () => {
@@ -197,7 +159,7 @@ test('a newer date of the event is joined with the newest details, not hidden by
     (hour) => `2026-09-18T${hour}:00:00Z`,
   ) as [string, string, string];
   const pick = (...candidates: (typeof base | undefined)[]) =>
-    newestEventSnapshot(base.event.id, candidates);
+    newestEventSnapshot(candidates);
   const cached = full(at('2026-10-01', noon), noon);
   const moved = at('2026-10-08', one);
   const joined = pick(cached, moved)!;

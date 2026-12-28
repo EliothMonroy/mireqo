@@ -1,61 +1,21 @@
 import type { EventSummary } from '@mireqo/contracts';
 import { createReminders, parseReminderChoice } from './reminders';
-import { createSavedStore, type SavedStore } from './saved-store';
+import { createSavedStore, type SavedStorage } from './saved-store';
 import { getEventDetails } from './event-details';
-import { refreshSavedEvents } from './saved-refresh';
-import { summarySnapshot, type EventSnapshot } from '../domain/saved-event';
-import { context, page } from '../test/discovery-fixtures';
+import type { ScheduledReminder } from '../domain/reminders';
+import { detailsOf, exactAt, savedEvent } from '../test/discovery-fixtures';
 import { fakeScheduler, tick } from '../test/reminders-fixtures';
-jest.mock('./event-details', () =>
-  jest
-    .requireActual<typeof import('../test/event-details-fixtures')>(
-      '../test/event-details-fixtures',
-    )
-    .fakeEventDetails(),
-);
+import { memory, savedStore } from '../test/stores';
+jest.mock('./event-details');
 
-const ctx = context();
-const base = summarySnapshot(
-  page({ areaId: 'coacalco', context: 'x', date: 'default' }, 'Concert')
-    .items[0]!,
-  ctx.area,
-  ctx.demo,
-);
 const start = Date.parse('2026-03-10T02:00:00Z');
-function snapshot(
-  id: string,
-  days = 0,
-  event: Partial<EventSummary> = {},
-): EventSnapshot {
-  return {
-    ...base,
-    event: {
-      ...base.event,
-      id,
-      title: id,
-      status: 'scheduled',
-      schedule: {
-        kind: 'exact',
-        startsAt: new Date(start + days * 86_400_000)
-          .toISOString()
-          .replace('.000', ''),
-        timezone: 'America/Mexico_City',
-      },
-      ...event,
-    },
-  };
-}
-const details = (value: EventSnapshot) => ({
-  event: value.event,
-  area: value.area,
-  demo: value.demo,
-  details: {
-    endsAt: null,
-    description: null,
-    address: null,
-    externalUrl: null,
-  },
-});
+const snapshot = (id: string, days = 0, event: Partial<EventSummary> = {}) =>
+  savedEvent({
+    id,
+    title: id,
+    schedule: exactAt(start + days * 86_400_000),
+    ...event,
+  });
 
 let now = 0;
 beforeEach(() => {
@@ -63,31 +23,14 @@ beforeEach(() => {
   jest.mocked(getEventDetails).mockReset();
 });
 
-function savedStore(
-  events: EventSnapshot[],
-  read?: () => Promise<{ id: string; snapshot: string }[]>,
-  write: () => Promise<void> = async () => {},
-) {
-  return createSavedStore({
-    initialize: async () => {},
-    read:
-      read ??
-      (async () =>
-        events.map((s) => ({ id: s.event.id, snapshot: JSON.stringify(s) }))),
-    write,
-  });
-}
-function preferences(stored: string | null = null) {
-  const data = { value: stored };
-  return {
-    data,
-    initialize: async () => {},
-    read: jest.fn(async () => data.value),
-    write: jest.fn(async (_: string, value: string) => {
-      data.value = value;
-    }),
-  };
-}
+const storeReading = (
+  read: SavedStorage['read'],
+  write: SavedStorage['write'] = async () => {},
+) => createSavedStore({ initialize: async () => {}, read, write });
+const unreadable = () =>
+  storeReading(() => Promise.reject(new Error('unavailable')));
+const preferences = (stored: string | null = null) =>
+  memory(stored === null ? {} : { reminders: stored });
 async function idle(store: ReturnType<typeof createReminders>) {
   for (let i = 0; i < 5; i++) {
     await tick();
@@ -99,7 +42,7 @@ async function app({
   stored = '["1-day"]' as string | null,
   phone = fakeScheduler(),
   keyValues = preferences(stored),
-  saved = savedStore(events) as SavedStore,
+  saved = savedStore(events),
 } = {}) {
   const reminders = createReminders(
     keyValues,
@@ -116,9 +59,9 @@ const ids = (phone: ReturnType<typeof fakeScheduler>['phone']) =>
 const both = ['mireqo.reminder:a', 'mireqo.reminder:b'];
 
 test('stored values are reduced to known choices', () => {
-  expect(parseReminderChoice('["off"]')).toEqual(['off']);
-  expect(parseReminderChoice('["on-day"]')).toEqual(['on-day']);
-  for (const value of [null, 'x', '{}', '["weekly"]', '"off"'])
+  expect(parseReminderChoice(['off'])).toEqual(['off']);
+  expect(parseReminderChoice(['on-day'])).toEqual(['on-day']);
+  for (const value of [[], ['weekly'], [7]])
     expect(parseReminderChoice(value)).toEqual([]);
 });
 
@@ -148,7 +91,7 @@ test('rapid save, unsave and turning off leave the latest state', async () => {
   test.reminders.choose('off');
   await idle(test.reminders);
   expect(ids(test.phone)).toEqual([]);
-  expect(test.keyValues.data.value).toBe('["off"]');
+  expect(test.keyValues.values.get('reminders')).toBe('["off"]');
 });
 
 test('the choice survives a restart and another time moves the reminder', async () => {
@@ -176,12 +119,7 @@ test.each([
       return { keyValues };
     },
   ],
-  [
-    'saved events',
-    () => ({
-      saved: savedStore([], () => Promise.reject(new Error('unavailable'))),
-    }),
-  ],
+  ['saved events', () => ({ saved: unreadable() })],
 ])('nothing is cancelled when %s cannot be read', async (_, broken) => {
   const phone = fakeScheduler();
   await app({ phone });
@@ -266,7 +204,7 @@ test('a failed scheduling is reported, the rest is scheduled, and it is tried ag
 
 test('opening refreshes near events at most once an hour and moves their reminders', async () => {
   const moved = snapshot('a', 2);
-  jest.mocked(getEventDetails).mockResolvedValue(details(moved));
+  jest.mocked(getEventDetails).mockResolvedValue(detailsOf(moved));
   const test = await app();
   expect(getEventDetails).not.toHaveBeenCalled();
   test.reminders.open();
@@ -308,41 +246,12 @@ test('a failed refresh is silent and keeps the reminder', async () => {
   expect(ids(test.phone)).toEqual(both);
 });
 
-test('two refreshes do not overlap, and a removed event stays removed', async () => {
-  const events = [snapshot('a'), snapshot('b')];
-  const saved = savedStore(events);
-  await saved.hydrate();
-  const waiting: (() => void)[] = [];
-  jest
-    .mocked(getEventDetails)
-    .mockImplementation(
-      (id) =>
-        new Promise((done) =>
-          waiting.push(() =>
-            done(details(events.find((e) => e.event.id === id)!)),
-          ),
-        ),
-    );
-  const first = refreshSavedEvents(saved, ['a']);
-  const second = refreshSavedEvents(saved, ['a', 'b']);
-  await tick();
-  expect(getEventDetails).toHaveBeenCalledTimes(1);
-  saved.toggle(events[0]!);
-  waiting.shift()!();
-  await first;
-  await tick();
-  expect(saved.getSnapshot().entries.a).toBeUndefined();
-  expect(getEventDetails).toHaveBeenCalledTimes(2);
-  waiting.shift()!();
-  await expect(second).resolves.toEqual({ failures: 0, missing: 0 });
-});
-
 test('turning off removes the reminders even when saved events cannot be read', async () => {
   const phone = fakeScheduler();
   await app({ phone });
   const test = await app({
     phone,
-    saved: savedStore([], () => Promise.reject(new Error('unavailable'))),
+    saved: unreadable(),
   });
   expect(ids(phone.phone)).toEqual(both);
   test.reminders.choose('off');
@@ -364,7 +273,7 @@ test('reminders that need unreadable saved events say so, and trying again loads
   const test = await app({
     phone,
     stored: null,
-    saved: savedStore([], read),
+    saved: storeReading(read),
   });
   expect(test.reminders.getSnapshot().failed).toBe(false);
   await test.reminders.turnOn();
@@ -385,7 +294,7 @@ test('turned off and on again without saved events, no reminder is removed late'
   await app({ phone });
   const test = await app({
     phone,
-    saved: savedStore([], () => Promise.reject(new Error('unavailable'))),
+    saved: unreadable(),
   });
   let release!: () => void;
   phone.scheduler.scheduled.mockImplementationOnce(async () => {
@@ -406,7 +315,7 @@ test('the reminder of a saved event that cannot be read stays until turned off',
   await app({ phone });
   const test = await app({
     phone,
-    saved: savedStore([], async () => [
+    saved: storeReading(async () => [
       { id: 'a', snapshot: '{"event":' },
       { id: 'b', snapshot: JSON.stringify(snapshot('b', 30)) },
     ]),
@@ -435,7 +344,7 @@ test('an unreadable event whose new save fails keeps its reminder', async () => 
   const write = jest.fn().mockRejectedValueOnce(new Error('full'));
   const test = await app({
     phone,
-    saved: savedStore([], async () => [{ id: 'a', snapshot: '{' }], write),
+    saved: storeReading(async () => [{ id: 'a', snapshot: '{' }], write),
   });
   const before = [...phone.phone.reminders.values()];
   // Without a date, so that it would have no reminder once stored.
@@ -449,4 +358,108 @@ test('an unreadable event whose new save fails keeps its reminder', async () => 
   await test.saved.settled();
   await idle(test.reminders);
   expect(ids(phone.phone)).toEqual([]);
+});
+
+test('changes made while the phone is slow leave one reminder for each event', async () => {
+  const test = await app({ events: [snapshot('a')] });
+  const release: (() => void)[] = [];
+  const fast = test.scheduler.schedule.getMockImplementation()!;
+  test.scheduler.schedule.mockImplementation(
+    (reminder: ScheduledReminder) =>
+      new Promise<void>((done) =>
+        release.push(() => void fast(reminder).then(done)),
+      ),
+  );
+  const b = snapshot('b', 1);
+  test.saved.toggle(b);
+  await tick();
+  // While b is being scheduled: remove, save, remove it, and change the time.
+  test.saved.toggle(b);
+  test.saved.toggle(b);
+  test.saved.toggle(b);
+  test.reminders.choose('2-hours');
+  test.reminders.choose('off');
+  test.reminders.choose('on-day');
+  for (let i = 0; i < 20; i++) {
+    release.shift()?.();
+    await tick();
+  }
+  await idle(test.reminders);
+  expect(ids(test.phone)).toEqual([both[0]]);
+  expect(test.phone.reminders.get(both[0]!)!.at).toBe(
+    '2026-03-09T15:00:00.000Z',
+  );
+});
+
+// The store publishes once more when its write ends, which would hide a lost run.
+test('a removal during a run is applied without any later change', async () => {
+  const test = await app({
+    saved: savedStore([snapshot('a')], () => new Promise(() => {})),
+  });
+  const schedule = test.scheduler.schedule.getMockImplementation()!;
+  let release!: () => void;
+  test.scheduler.schedule.mockImplementationOnce(async (reminder) => {
+    await new Promise<void>((done) => (release = done));
+    await schedule(reminder);
+  });
+  const b = snapshot('b', 1);
+  test.saved.toggle(b);
+  await tick();
+  test.saved.toggle(b);
+  release();
+  await idle(test.reminders);
+  expect(ids(test.phone)).toEqual([both[0]]);
+});
+
+test('past the limit, a removal lets the next soonest in', async () => {
+  const events = Array.from({ length: 60 }, (_, i) => snapshot(`e${i}`, i));
+  const test = await app({ events });
+  expect(test.phone.reminders.size).toBe(50);
+  expect(test.phone.reminders.has('mireqo.reminder:e50')).toBe(false);
+  for (const event of events.slice(0, 5)) test.saved.toggle(event);
+  await idle(test.reminders);
+  expect(test.phone.reminders.size).toBe(50);
+  expect(test.phone.reminders.has('mireqo.reminder:e54')).toBe(true);
+  expect(test.phone.reminders.has('mireqo.reminder:e0')).toBe(false);
+  for (const event of events.slice(5)) test.saved.toggle(event);
+  await idle(test.reminders);
+  expect(test.phone.reminders.size).toBe(0);
+});
+
+test('an event found cancelled on opening loses its reminder', async () => {
+  const test = await app();
+  jest
+    .mocked(getEventDetails)
+    .mockResolvedValue(detailsOf(snapshot('a', 0, { status: 'cancelled' })));
+  test.reminders.open();
+  await idle(test.reminders);
+  expect(ids(test.phone)).toEqual(['mireqo.reminder:b']);
+});
+
+test('a question never answered does not stop reminders once permission is there', async () => {
+  const test = await app({ events: [snapshot('a')], stored: null });
+  test.phone.permission = 'askable';
+  test.scheduler.requestPermission.mockImplementation(
+    () => new Promise(() => {}),
+  );
+  void test.reminders.turnOn();
+  await idle(test.reminders);
+  expect(test.phone.reminders.size).toBe(0);
+  // Allowed from the phone's settings, then back to the app.
+  test.phone.permission = 'granted';
+  test.reminders.open();
+  await idle(test.reminders);
+  expect(test.phone.reminders.size).toBe(1);
+});
+
+test('permission is never asked for by opening, saving or choosing', async () => {
+  const test = await app({ events: [snapshot('a')] });
+  test.phone.permission = 'askable';
+  test.reminders.open();
+  test.saved.toggle(snapshot('b'));
+  test.reminders.choose('2-hours');
+  test.reminders.retryScheduling();
+  await idle(test.reminders);
+  expect(test.scheduler.requestPermission).not.toHaveBeenCalled();
+  expect(test.phone.reminders.size).toBe(0);
 });

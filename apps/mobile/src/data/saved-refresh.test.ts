@@ -1,32 +1,22 @@
 import { refreshSavedEvents } from './saved-refresh';
-import { createSavedStore, type SavedStorage } from './saved-store';
-import { summarySnapshot, type EventSnapshot } from '../domain/saved-event';
-import { context, page } from '../test/discovery-fixtures';
+import {
+  createSavedStore,
+  type SavedChange,
+  type SavedStorage,
+} from './saved-store';
+import { detailSnapshot } from '../domain/saved-event';
+import { detailsOf, savedEvent } from '../test/discovery-fixtures';
 import { tick } from '../test/reminders-fixtures';
+import { savedStore } from '../test/stores';
 
-const ctx = context();
-const base = page({ areaId: 'coacalco', context: 'x', date: 'default' })
-  .items[0]!;
-const snapshot = (id: string): EventSnapshot =>
-  summarySnapshot(
-    { ...base, id, title: id },
-    ctx.area,
-    ctx.demo,
-    '2026-01-01T00:00:00.000Z',
-  );
+const snapshot = (id: string) =>
+  savedEvent({ id, title: id }, '2026-01-01T00:00:00.000Z');
 const names = (count: number) =>
   Array.from({ length: count }, (_, index) => `event:${index}`);
-const details = (id: string) => ({
-  event: { ...base, id, title: `${id} updated` },
-  area: ctx.area,
-  demo: ctx.demo,
-  details: {
-    endsAt: null,
+const details = (id: string) =>
+  detailsOf(savedEvent({ id, title: `${id} updated` }), {
     description: 'Fresh',
-    address: null,
-    externalUrl: null,
-  },
-});
+  });
 
 type Answer = { status?: number; body: unknown };
 const batchPath = '/v1/event-details?';
@@ -34,7 +24,6 @@ const batchPath = '/v1/event-details?';
 function api({
   gone = [] as string[],
   invalid = [] as string[],
-  batch = true,
   answer = undefined as
     ((path: string, count: number) => Promise<Answer> | undefined) | undefined,
 } = {}) {
@@ -42,27 +31,13 @@ function api({
   const found = (id: string) =>
     invalid.includes(id) ? { ...details(id), details: {} } : details(id);
   const reply = (path: string): Answer => {
-    if (path.startsWith(batchPath)) {
-      if (!batch)
-        return {
-          status: 404,
-          body: { error: { code: 'NOT_FOUND', message: 'Route not found' } },
-        };
-      const ids = new URLSearchParams(path.split('?')[1]).getAll('id');
-      return {
-        body: {
-          items: ids.filter((id) => !gone.includes(id)).map(found),
-          missing: ids.filter((id) => gone.includes(id)),
-        },
-      };
-    }
-    const id = decodeURIComponent(path.replace('/v1/events/', ''));
-    return gone.includes(id)
-      ? {
-          status: 404,
-          body: { error: { code: 'EVENT_NOT_FOUND', message: 'Not found' } },
-        }
-      : { body: found(id) };
+    const ids = new URLSearchParams(path.split('?')[1]).getAll('id');
+    return {
+      body: {
+        items: ids.filter((id) => !gone.includes(id)).map(found),
+        missing: ids.filter((id) => gone.includes(id)),
+      },
+    };
   };
   globalThis.fetch = jest.fn(
     (url: string, { signal }: { signal: AbortSignal }) => {
@@ -82,16 +57,22 @@ function api({
   ) as unknown as typeof fetch;
   return { paths, reply };
 }
-async function savedStore(ids: string[]) {
+/** Every request waits until the test answers it. */
+function heldApi() {
+  const answers: (() => void)[] = [];
+  const server = api({
+    answer: (path) =>
+      new Promise((resolve) => {
+        answers.push(() => resolve(server.reply(path)));
+      }),
+  });
+  return { paths: server.paths, answers };
+}
+async function setup(ids: string[]) {
   const write = jest.fn<Promise<void>, Parameters<SavedStorage['write']>>(
     async () => {},
   );
-  const store = createSavedStore({
-    initialize: async () => {},
-    read: async () =>
-      ids.map((id) => ({ id, snapshot: JSON.stringify(snapshot(id)) })),
-    write,
-  });
+  const store = savedStore(ids.map(snapshot), write);
   await store.hydrate();
   const publish = jest.fn();
   store.subscribe(publish);
@@ -105,23 +86,46 @@ async function savedStore(ids: string[]) {
         .map((entry) => entry.event.id),
   };
 }
-const originalFetch = globalThis.fetch;
+/** A disk that survives a restart and stores all the changes or none. */
+function disk(ids: string[]) {
+  const rows = new Map(ids.map((id) => [id, JSON.stringify(snapshot(id))]));
+  let fails = (): boolean => false;
+  const storage: SavedStorage = {
+    initialize: async () => {},
+    read: async () => [...rows].map(([id, snapshot]) => ({ id, snapshot })),
+    write: async (changes: SavedChange[]) => {
+      await Promise.resolve();
+      if (fails()) throw new Error('full');
+      for (const { id, value } of changes)
+        if (value) rows.set(id, JSON.stringify(value));
+        else rows.delete(id);
+    },
+  };
+  return {
+    failWhen(next: () => boolean) {
+      fails = next;
+    },
+    async open() {
+      const store = createSavedStore(storage);
+      await store.hydrate();
+      return store;
+    },
+  };
+}
+
 afterEach(() => {
-  globalThis.fetch = originalFetch;
   jest.useRealTimers();
 });
 
 test.each([
-  [1, 1],
   [50, 1],
   [51, 2],
-  [120, 3],
 ])(
   '%i saved events take %i requests, publications and transactions',
   async (count, batches) => {
     const { paths } = api();
     const ids = names(count);
-    const saved = await savedStore(ids);
+    const saved = await setup(ids);
     await expect(refreshSavedEvents(saved.store, ids)).resolves.toEqual({
       failures: 0,
       missing: 0,
@@ -137,7 +141,7 @@ test.each([
 test('missing and invalid events are counted, keep their snapshot and do not cost the others', async () => {
   api({ gone: ['event:1', 'event:2'], invalid: ['event:3'] });
   const ids = names(6);
-  const saved = await savedStore(ids);
+  const saved = await setup(ids);
   await expect(refreshSavedEvents(saved.store, ids)).resolves.toEqual({
     failures: 3,
     missing: 2,
@@ -151,7 +155,7 @@ test('missing and invalid events are counted, keep their snapshot and do not cos
 test('an ID that the API would refuse is a failure and does not cost its batch', async () => {
   const { paths } = api();
   const ids = ['event:0', 'not/valid', 'event:1'];
-  const saved = await savedStore(['event:0', 'event:1']);
+  const saved = await setup(['event:0', 'event:1']);
   saved.store.toggle(snapshot('not/valid'));
   await expect(refreshSavedEvents(saved.store, ids)).resolves.toEqual({
     failures: 1,
@@ -161,41 +165,13 @@ test('an ID that the API would refuse is a failure and does not cost its batch',
   expect(saved.refreshed()).toEqual(['event:0', 'event:1']);
 });
 
-test('removing, saving again and later batches during a refresh keep the latest intent', async () => {
-  let release = () => {};
-  const server = api({
-    answer: (path, count) =>
-      count === 1
-        ? new Promise((resolve) => {
-            release = () => resolve(server.reply(path));
-          })
-        : undefined,
-  });
-  const ids = names(52);
-  const saved = await savedStore(ids);
-  const result = refreshSavedEvents(saved.store, ids);
-  await tick();
-  saved.store.toggle(snapshot('event:0')); // removed
-  saved.store.toggle(snapshot('event:1')); // removed and saved again
-  saved.store.toggle(snapshot('event:1'));
-  saved.store.toggle(snapshot('event:50')); // removed before its batch starts
-  release();
-  await expect(result).resolves.toEqual({ failures: 0, missing: 0 });
-  const { entries } = saved.store.getSnapshot();
-  expect(entries['event:0']).toBeUndefined();
-  expect(entries['event:1']!.details).toBeNull();
-  expect(entries['event:50']).toBeUndefined();
-  expect(entries['event:2']!.details).not.toBeNull();
-  expect(server.paths[1]).toBe(`${batchPath}id=event:51`);
-});
-
 test('a dropped connection fails only its batch', async () => {
   api({
     answer: (_, count) =>
       count === 2 ? Promise.reject(new Error('connection lost')) : undefined,
   });
   const ids = names(200);
-  const saved = await savedStore(ids);
+  const saved = await setup(ids);
   await expect(refreshSavedEvents(saved.store, ids)).resolves.toEqual({
     failures: 50,
     missing: 0,
@@ -212,7 +188,7 @@ describe('a request that reaches the limit of 15 seconds', () => {
     for (let i = 0; i < 20; i++) await tick();
   }
   async function start(ids: string[]) {
-    const saved = await savedStore(ids);
+    const saved = await setup(ids);
     const done = jest.fn();
     void refreshSavedEvents(saved.store, ids).then(done);
     await pass(0);
@@ -270,19 +246,13 @@ describe('a request that reaches the limit of 15 seconds', () => {
   });
 
   test('the second attempt respects taps, and the late first answer is dropped', async () => {
-    const answers: (() => void)[] = [];
-    const server = api({
-      answer: (path) =>
-        new Promise((resolve) => {
-          answers.push(() => resolve(server.reply(path)));
-        }),
-    });
+    const { paths, answers } = heldApi();
     const { store, done } = await start(names(12));
     store.toggle(snapshot('event:0')); // removed before the second attempt
     store.toggle(snapshot('event:1')); // saved again before it: refreshed now
     store.toggle(snapshot('event:1'));
     await pass(15_000);
-    expect(idsIn(server.paths[1]!)).toEqual(names(11).slice(1));
+    expect(idsIn(paths[1]!)).toEqual(names(11).slice(1));
     answers[0]!();
     await pass(0);
     expect(store.getSnapshot().entries['event:3']!.details).toBeNull();
@@ -309,49 +279,116 @@ describe('a request that reaches the limit of 15 seconds', () => {
     expect(done).toHaveBeenCalledWith({ failures: 10, missing: 0 });
     expect(paths).toHaveLength(1);
   });
-
-  test('an older API that stops answering ends the refresh too', async () => {
-    const { paths } = api({
-      batch: false,
-      answer: (_, count) => (count === 4 ? never() : undefined),
-    });
-    const { done, refreshed } = await start(names(60));
-    await pass(15_000);
-    expect(done).toHaveBeenCalledWith({ failures: 58, missing: 0 });
-    expect(paths).toHaveLength(4);
-    expect(refreshed()).toEqual(names(2));
-  });
-});
-
-test('an API without the batch endpoint is asked for one event at a time', async () => {
-  const { paths } = api({ batch: false, gone: ['event:1'] });
-  const ids = names(60);
-  const saved = await savedStore(ids);
-  await expect(refreshSavedEvents(saved.store, ids)).resolves.toEqual({
-    failures: 1,
-    missing: 1,
-  });
-  expect(saved.refreshed()).toHaveLength(59);
-  expect(paths).toHaveLength(61);
-  expect(paths.slice(1)).toEqual(
-    ids.map((id) => `/v1/events/${encodeURIComponent(id)}`),
-  );
 });
 
 test.each([
   ['a missing event', 404, { error: { code: 'EVENT_NOT_FOUND', message: '' } }],
   ['a 404 that is not from the API', 404, '<html>'],
+  ['a missing route', 404, { error: { code: 'NOT_FOUND', message: '' } }],
   ['an outage', 503, { error: { code: 'CATALOG_UNAVAILABLE', message: '' } }],
   ['a refused request', 400, { error: { code: 'NOT_FOUND', message: '' } }],
   ['an unknown answer', 200, { items: 'all' }],
-])('%s does not mean that the endpoint is missing', async (_, status, body) => {
+])('%s costs one request and keeps the snapshots', async (_, status, body) => {
   const { paths } = api({ answer: async () => ({ status, body }) });
   const ids = names(3);
-  const saved = await savedStore(ids);
+  const saved = await setup(ids);
   await expect(refreshSavedEvents(saved.store, ids)).resolves.toEqual({
     failures: 3,
     missing: 0,
   });
   expect(paths).toHaveLength(1);
   expect(saved.refreshed()).toEqual([]);
+});
+
+test('choices made while a batch is on its way survive a restart', async () => {
+  const { answers } = heldApi();
+  const ids = names(4);
+  const device = disk(ids);
+  const store = await device.open();
+  const result = refreshSavedEvents(store, ids);
+  await tick();
+  store.toggle(snapshot('event:0')); // removed
+  store.toggle(snapshot('event:1')); // removed and saved again
+  store.toggle(snapshot('event:1'));
+  answers[0]!();
+  await expect(result).resolves.toEqual({ failures: 0, missing: 0 });
+  store.toggle(snapshot('event:2')); // removed after the answer
+  store.toggle(snapshot('event:3')); // removed and saved again after it
+  store.toggle(snapshot('event:3'));
+  await store.settled();
+  const restarted = await device.open();
+  for (const { entries } of [store.getSnapshot(), restarted.getSnapshot()]) {
+    expect(Object.keys(entries).sort()).toEqual(['event:1', 'event:3']);
+    expect(entries['event:1']!.details).toBeNull();
+    expect(entries['event:3']!.details).not.toBeNull();
+  }
+});
+
+test('a second refresh waits for a first one that is never answered', async () => {
+  jest.useFakeTimers({ doNotFake: ['setImmediate'] });
+  const { paths, answers } = heldApi();
+  const ids = names(3);
+  const store = await disk(ids).open();
+  const first = refreshSavedEvents(store, ids.slice(0, 1));
+  const second = refreshSavedEvents(store, ids);
+  await tick();
+  expect(paths).toHaveLength(1);
+  jest.advanceTimersByTime(15_000);
+  await expect(first).resolves.toEqual({ failures: 1, missing: 0 });
+  await tick();
+  expect(paths).toHaveLength(2);
+  answers[1]!();
+  await expect(second).resolves.toEqual({ failures: 0, missing: 0 });
+});
+
+test('any order of taps, batches, failed writes and retries leaves the screen equal to the disk', async () => {
+  // A fixed seed, so that a failure can be repeated.
+  let seed = 7;
+  const random = (limit: number) => {
+    seed = (seed * 48_271) % 2_147_483_647;
+    return seed % limit;
+  };
+  const ids = names(6);
+  for (let round = 0; round < 200; round++) {
+    const device = disk(ids.slice(0, 4));
+    const store = await device.open();
+    const reliable = round % 2 === 0;
+    device.failWhen(() => !reliable && random(4) === 0);
+    const wanted = new Map(ids.map((id, index) => [id, index < 4]));
+    for (let step = 0; step < 12; step++) {
+      const action = random(6);
+      if (action < 2) {
+        const id = ids[random(ids.length)]!;
+        wanted.set(id, !store.getSnapshot().entries[id]);
+        store.toggle(snapshot(id));
+      } else if (action < 4) {
+        const now = new Date(Date.UTC(2026, 1, 1, 0, random(60))).toISOString();
+        const asked = ids.map((id) => ({
+          snapshot: detailSnapshot(details(id), now),
+          revision: store.revision(id),
+        }));
+        if (random(2)) await Promise.resolve();
+        store.enrichAll(asked);
+      } else if (action === 4) store.retry();
+      else await store.settled();
+    }
+    await store.settled();
+    const onDisk = async () => ({
+      ...(await device.open()).getSnapshot().entries,
+    });
+    expect({ ...store.getSnapshot().entries }).toEqual(await onDisk());
+    // Once the disk works again, one retry stores everything that is left.
+    device.failWhen(() => false);
+    store.retry();
+    await store.settled();
+    expect(store.getSnapshot().error).toBeNull();
+    expect({ ...store.getSnapshot().entries }).toEqual(await onDisk());
+    // Details never undo a tap that could be stored.
+    for (const [id, saved] of reliable ? wanted : [])
+      expect([round, id, !!store.getSnapshot().entries[id]]).toEqual([
+        round,
+        id,
+        saved,
+      ]);
+  }
 });

@@ -1,29 +1,16 @@
 import { act, fireEvent, render, waitFor } from '@testing-library/react-native';
-import {
-  onlineManager,
-  QueryClient,
-  QueryClientProvider,
-} from '@tanstack/react-query';
+import { onlineManager, QueryClientProvider } from '@tanstack/react-query';
 import { RefreshControl } from 'react-native';
 import { SavedContext } from '../../data/saved-context';
 import { createSavedStore } from '../../data/saved-store';
-import { summarySnapshot, type EventSnapshot } from '../../domain/saved-event';
-import { context, page } from '../../test/discovery-fixtures';
+import type { EventSnapshot } from '../../domain/saved-event';
+import { detailsOf, exactAt, savedEvent } from '../../test/discovery-fixtures';
+import { testClient } from '../../test/stores';
 import { EventDetailsScreen } from './EventDetailsScreen';
 
-const ctx = context();
-const summary = summarySnapshot(
-  page({ areaId: 'coacalco', context: 'x', date: 'default' }).items[0]!,
-  ctx.area,
-  ctx.demo,
-);
+const summary = savedEvent();
 const id = summary.event.id;
-const details = {
-  endsAt: null,
-  address: null,
-  description: 'Bring a blanket.',
-  externalUrl: null,
-};
+const { details } = detailsOf(summary, { description: 'Bring a blanket.' });
 const full = (refreshedAt = new Date().toISOString()): EventSnapshot => ({
   ...summary,
   details,
@@ -49,21 +36,14 @@ function held() {
         resolve({
           ok: true,
           status: 200,
-          json: async () => ({
-            event: summary.event,
-            area: summary.area,
-            demo: summary.demo,
-            details,
-          }),
+          json: async () => detailsOf(summary, details),
         }),
       ),
     fail: () => act(async () => reject(new Error('offline'))),
   };
 }
-const cleanups: (() => void)[] = [];
 beforeEach(() => fetchMock.mockReset());
 afterEach(() => {
-  cleanups.splice(0).forEach((cleanup) => cleanup());
   onlineManager.setOnline(true);
 });
 
@@ -93,11 +73,7 @@ async function open({
     },
   });
   await store.hydrate();
-  const client = new QueryClient({
-    defaultOptions: {
-      queries: { retry: false, gcTime: Infinity, networkMode: 'always' },
-    },
-  });
+  const client = testClient({ networkMode: 'always' });
   if (preview) client.setQueryData(['event-preview', id], preview);
   if (cached)
     client.setQueryData(['event-details', id], cached, { updatedAt: cachedAt });
@@ -108,10 +84,6 @@ async function open({
       </SavedContext.Provider>
     </QueryClientProvider>,
   );
-  cleanups.push(() => {
-    view.unmount();
-    client.clear();
-  });
   return {
     view,
     store,
@@ -281,11 +253,7 @@ test('an end time is called not provided only once the details are known', async
     ...summary,
     event: {
       ...summary.event,
-      schedule: {
-        kind: 'exact',
-        startsAt: '2999-01-01T20:00:00Z',
-        timezone: 'America/Mexico_City',
-      },
+      schedule: exactAt(Date.parse('2999-01-01T20:00:00Z')),
     },
   };
   const request = held();

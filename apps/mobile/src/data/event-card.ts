@@ -1,4 +1,4 @@
-import type { Area, EventSummary, EventsResponse } from '@mireqo/contracts';
+import type { EventSummary, SearchEventsResponse } from '@mireqo/contracts';
 import { useQueryClient } from '@tanstack/react-query';
 import {
   newestEventSnapshot,
@@ -8,34 +8,37 @@ import {
 import { useIsOffline } from './discovery-session';
 import { useSaved } from './saved-context';
 
-// Saved state and detail preview for an event shown in a catalog list.
-export function useEventCard(
-  event: EventSummary,
-  area?: Area,
-  demo?: EventsResponse['demo'],
-  // When the list was current. Details refreshed later are newer.
-  asOf?: string,
-) {
+/** The answer an event came with. */
+export type EventSource = Pick<
+  SearchEventsResponse,
+  'area' | 'demo' | 'context'
+>;
+
+export function useEventCard(event: EventSummary, source: EventSource) {
   const saved = useSaved();
   const client = useQueryClient();
-  const snapshot =
-    area && demo ? summarySnapshot(event, area, demo, asOf) : null;
+  const snapshot = summarySnapshot(
+    event,
+    source.area,
+    source.demo,
+    // When the list was current. Details refreshed later are newer.
+    source.context.asOf,
+  );
   // The list can be older or newer than what is already known of its event.
-  const newest = (shown: EventSnapshot) =>
-    newestEventSnapshot(event.id, [
+  const newest = () =>
+    newestEventSnapshot([
       client.getQueryData<EventSnapshot>(['event-details', event.id]),
-      shown,
+      snapshot,
       client.getQueryData<EventSnapshot>(['event-preview', event.id]),
-    ]) ?? shown;
+    ]) ?? snapshot;
   return {
     // Call before opening details so they can show this event immediately.
     preview() {
-      if (snapshot)
-        client.setQueryData(['event-preview', event.id], newest(snapshot));
+      client.setQueryData(['event-preview', event.id], newest());
     },
     saved: !!saved.entries[event.id],
     saveReady: saved.ready,
-    onSave: snapshot ? () => saved.store.toggle(newest(snapshot)) : undefined,
+    onSave: () => saved.store.toggle(newest()),
     saveFailed: !saved.ready && saved.error !== null,
     offline: useIsOffline(),
   };

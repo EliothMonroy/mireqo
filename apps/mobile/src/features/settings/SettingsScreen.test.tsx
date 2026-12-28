@@ -6,8 +6,8 @@ import { createInterests } from '../../data/interests';
 import { InterestsContext } from '../../data/interests-context';
 import { RemindersContext } from '../../data/reminders-context';
 import { createReminders } from '../../data/reminders';
-import { createSavedStore } from '../../data/saved-store';
 import { fakeScheduler, tick } from '../../test/reminders-fixtures';
+import { memory, savedStore } from '../../test/stores';
 import { SettingsScreen } from './SettingsScreen';
 
 let apply: jest.SpyInstance;
@@ -21,18 +21,10 @@ async function settings(
   storage: { read?: jest.Mock; write?: jest.Mock } = {},
   phone = fakeScheduler(),
 ) {
-  const preferences = {
-    initialize: async () => {},
-    read: storage.read ?? (async (key: string) => stored[key] ?? null),
-    write: storage.write ?? (async () => {}),
-  };
+  const preferences = { ...memory(stored), ...storage };
   const appearance = createAppearance(preferences);
   const interests = createInterests(preferences);
-  const saved = createSavedStore({
-    initialize: async () => {},
-    read: async () => [],
-    write: async () => {},
-  });
+  const saved = savedStore();
   const reminders = createReminders(preferences, saved, phone.scheduler);
   await Promise.all([
     appearance.hydrate(),
@@ -40,14 +32,14 @@ async function settings(
     saved.hydrate(),
     reminders.hydrate(),
   ]);
-  const onChooseArea = jest.fn();
   render(
     <AppearanceContext.Provider value={appearance}>
       <InterestsContext.Provider value={interests}>
         <RemindersContext.Provider value={reminders}>
           <SettingsScreen
             location="Coacalco"
-            onChooseArea={onChooseArea}
+            locationProblem={null}
+            onChooseArea={() => {}}
             onChooseInterests={() => {}}
             onOpenAbout={() => {}}
           />
@@ -55,7 +47,7 @@ async function settings(
       </InterestsContext.Provider>
     </AppearanceContext.Provider>,
   );
-  return { appearance, onChooseArea, reminders, ...phone };
+  return { appearance, reminders, ...phone };
 }
 const checked = () =>
   screen
@@ -64,12 +56,8 @@ const checked = () =>
     .map((radio) => radio.props.accessibilityLabel);
 const row = (name: string) => screen.queryByRole('button', { name });
 
-test('rows name their values and exactly one appearance is chosen', async () => {
-  const { onChooseArea } = await settings();
-  expect(row('Interests, None chosen')).toBeTruthy();
-  expect(row('About Mireqo')).toBeTruthy();
-  fireEvent.press(row('Location, Coacalco')!);
-  expect(onChooseArea).toHaveBeenCalled();
+test('exactly one appearance is chosen', async () => {
+  await settings();
   expect(checked()).toEqual(['System default']);
   await act(async () =>
     fireEvent.press(screen.getByRole('radio', { name: 'Dark' })),
@@ -191,10 +179,8 @@ test('a choice that cannot be saved or read says so', async () => {
 });
 test('a failed scheduling says so', async () => {
   const phone = fakeScheduler();
-  phone.scheduler.scheduled.mockRejectedValueOnce(new Error('unavailable'));
   await settings({}, {}, phone);
   await settle(() => fireEvent.press(remindersSwitch()));
-  // The next run succeeded.
   phone.scheduler.scheduled.mockRejectedValue(new Error('unavailable'));
   await settle(() =>
     fireEvent.press(screen.getByRole('radio', { name: 'On the day' })),

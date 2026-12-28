@@ -6,13 +6,9 @@ import { useQuery } from '@tanstack/react-query';
 import { CatalogError, request } from './catalog';
 import { detailSnapshot } from '../domain/saved-event';
 import { useSaved } from './saved-context';
-export async function getEventDetails(
-  id: string,
-  signal?: AbortSignal,
-  ownLimit?: boolean,
-) {
+export async function getEventDetails(id: string, signal?: AbortSignal) {
   const result = parseEventDetailsResponse(
-    await request(`/v1/events/${encodeURIComponent(id)}`, signal, ownLimit),
+    await request(`/v1/events/${encodeURIComponent(id)}`, signal),
   );
   if (result.event.id !== id) throw new Error('Event identity mismatch');
   return result;

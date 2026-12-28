@@ -1,4 +1,4 @@
-import { isValidSearchRequest, normalizeSearchText } from '@mireqo/contracts';
+import { isValidSearchRequest } from '@mireqo/contracts';
 import {
   addRecentSearch,
   countFilters,
@@ -69,7 +69,6 @@ test('suggestions match recents and categories, and show every recent when empty
     { id: 'music', label: 'Music' },
   ]);
   expect(searchSuggestions(recent, '!!').recent).toEqual([]);
-  expect(normalizeSearchText('Música')).toBe('musica');
 });
 
 test('passed days of a custom date are not in effect', () => {

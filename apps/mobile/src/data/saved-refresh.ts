@@ -1,6 +1,5 @@
 import { EVENT_DETAILS_BATCH_LIMIT } from '@mireqo/contracts';
-import { CatalogError } from './catalog';
-import { getEventDetails, getEventDetailsBatch } from './event-details';
+import { getEventDetailsBatch } from './event-details';
 import { detailSnapshot, validEventId } from '../domain/saved-event';
 import type { SavedStore } from './saved-store';
 
@@ -37,18 +36,12 @@ export function refreshSavedEvents(
         const id = valid[next]!;
         if (isSaved(id)) revisions.set(id, store.revision(id));
       }
-      const oneByOne = size === 1;
       if (!revisions.size) break;
       const asked = [...revisions.keys()];
       const abort = new AbortController();
       const timer = setTimeout(() => abort.abort(), requestLimit);
       try {
-        const found = oneByOne
-          ? {
-              items: [await getEventDetails(asked[0]!, abort.signal, true)],
-              missing: [],
-            }
-          : await getEventDetailsBatch(asked, abort.signal);
+        const found = await getEventDetailsBatch(asked, abort.signal);
         store.enrichAll(
           found.items.map((item) => ({
             snapshot: detailSnapshot(item),
@@ -57,14 +50,7 @@ export function refreshSavedEvents(
         );
         failures += asked.length - found.items.length;
         missing += found.missing.length;
-      } catch (error) {
-        const problem = error instanceof CatalogError ? error : undefined;
-        if (!oneByOne && problem?.apiCode === 'NOT_FOUND') {
-          // An older API without the batch endpoint: ask for the same events again.
-          size = 1;
-          next = start;
-          continue;
-        }
+      } catch {
         if (abort.signal.aborted && asked.length > smallBatch) {
           size = smallBatch;
           next = start;
@@ -75,7 +61,6 @@ export function refreshSavedEvents(
           failures += valid.slice(next).filter(isSaved).length;
           break;
         }
-        if (oneByOne && problem?.code === 'NOT_FOUND') missing++;
       } finally {
         clearTimeout(timer);
       }
@@ -83,9 +68,6 @@ export function refreshSavedEvents(
     return { failures, missing };
   };
   const result = (queues.get(store) ?? Promise.resolve()).then(run);
-  queues.set(
-    store,
-    result.catch(() => {}),
-  );
+  queues.set(store, result);
   return result;
 }

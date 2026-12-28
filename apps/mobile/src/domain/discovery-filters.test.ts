@@ -18,12 +18,8 @@ test('routes carry validated identities rather than full events and reject malfo
     expect(parseDiscoveryRoute({ ...valid, ...extra })).toBeNull();
 });
 test('collection and category titles remain meaningful independently of date', () => {
-  expect(scopeTitle({ date: 'today', category: 'art' })).toBe('Art');
-  expect(scopeTitle({ date: 'default', collection: 'free' })).toBe(
-    'Free Events',
-  );
-  expect(scopeTitle({ date: 'default' })).toBe('All upcoming events');
-  // In a list the current date filter decides, not the date it was opened with.
-  expect(scopeTitle({ date: 'today' }, true)).toBe('All upcoming events');
-  expect(scopeTitle({ date: 'default' }, false)).toBe('All events');
+  expect(scopeTitle({ category: 'art' }, false)).toBe('Art');
+  expect(scopeTitle({ collection: 'free' }, true)).toBe('Free Events');
+  expect(scopeTitle({}, true)).toBe('All upcoming events');
+  expect(scopeTitle({}, false)).toBe('All events');
 });
