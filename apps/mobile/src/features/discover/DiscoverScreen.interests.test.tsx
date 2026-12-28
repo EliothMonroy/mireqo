@@ -184,7 +184,7 @@ test('changed interests, dates and areas never show the earlier rows', async () 
 test('a new browsing context renews the section and keeps rows if it fails', async () => {
   const { view, update } = discover(['art']);
   await shown(view, 'art pick');
-  search.mockRejectedValue(new Error('Catalog down'));
+  search.mockRejectedValue(new CatalogError('UNAVAILABLE', 'Catalog down'));
   update(['art'], { context: context('coacalco', 'renewed') });
   await shown(view, 'Showing previously loaded events. Catalog down');
   expect(view.getByText('art pick')).toBeTruthy();
@@ -204,7 +204,7 @@ test('no matching events leaves the section out', async () => {
   expect(search).toHaveBeenCalledTimes(1);
 });
 test('a failed load has a retry and leaves the rest of Discover usable', async () => {
-  search.mockRejectedValueOnce(new Error('Catalog down'));
+  search.mockRejectedValueOnce(new CatalogError('UNAVAILABLE', 'Catalog down'));
   const { view } = discover(['art']);
   await shown(view, 'Catalog down');
   expect(view.getByRole('button', { name: 'Browse Art' })).toBeTruthy();
@@ -230,7 +230,7 @@ test('switching back and forth, or failing, never brings back other rows', async
   expect(view.queryByText('art pick')).toBeNull();
   update(['art']);
   expect(view.getByText('art pick')).toBeTruthy();
-  search.mockRejectedValue(new Error('Catalog down'));
+  search.mockRejectedValue(new CatalogError('UNAVAILABLE', 'Catalog down'));
   update(['outdoors']);
   await shown(view, 'Catalog down');
   expect(view.queryByText('art pick')).toBeNull();

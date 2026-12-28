@@ -4,6 +4,7 @@ import { act, fireEvent, render, waitFor } from '@testing-library/react-native';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { Modal } from 'react-native';
 import { EventListScreen } from './EventListScreen';
+import { CatalogError } from '../../data/catalog';
 import { getDiscoveryContext } from '../../data/discovery-catalog';
 import type { DiscoveryScope } from '../../domain/discovery-filters';
 import { useDiscoverySession } from '../../data/discovery-session';
@@ -131,7 +132,9 @@ test('a failed next page keeps the rows and can be retried', async () => {
   );
   const screen = await setup();
   await screen.appears('one');
-  search.mockRejectedValueOnce(new Error('Network interrupted'));
+  search.mockRejectedValueOnce(
+    new CatalogError('UNAVAILABLE', 'Network interrupted'),
+  );
   screen.press('Load more events');
   await screen.appears('Network interrupted');
   expect(screen.shows('one')).toBe(true);
@@ -158,7 +161,7 @@ test('pull to refresh and a renewed session context keep the applied filters', a
     context: context('coacalco', 'later'),
     areas,
   } as ReturnType<typeof useDiscoverySession>);
-  search.mockRejectedValue(new Error('Catalog down'));
+  search.mockRejectedValue(new CatalogError('UNAVAILABLE', 'Catalog down'));
   // Any render picks up the session's newer context.
   screen.press('Filters (1)');
   screen.press('Close filters without applying');

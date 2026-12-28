@@ -153,3 +153,20 @@ test('the spinner shows for a pull only, until the refresh succeeds or fails', a
     expect(control().refreshing).toBe(false);
   }
 });
+
+test('a problem with Saved is said once, with its retry', () => {
+  const onPress = jest.fn();
+  const view = render(
+    <DiscoverScreen
+      data={data}
+      interests={[]}
+      savedProblem={{ message: 'Not stored', label: 'Retry saving', onPress }}
+      onChooseInterests={jest.fn()}
+      onChangeArea={jest.fn()}
+      onOpen={jest.fn()}
+    />,
+  );
+  expect(view.getByText('Not stored')).toBeTruthy();
+  fireEvent.press(view.getByRole('button', { name: 'Retry saving' }));
+  expect(onPress).toHaveBeenCalledTimes(1);
+});

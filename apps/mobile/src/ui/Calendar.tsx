@@ -9,10 +9,21 @@ import {
 import { useTheme } from './theme';
 
 const weekdays = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
-const format = (date: string, options: Intl.DateTimeFormatOptions) =>
-  new Intl.DateTimeFormat('en-US', { ...options, timeZone: 'UTC' }).format(
-    new Date(`${date}T12:00:00Z`),
-  );
+// Built once: making one is slow on phones, and there is one label for each day.
+const formatWith = (options: Intl.DateTimeFormatOptions) => {
+  const formatter = new Intl.DateTimeFormat('en-US', {
+    ...options,
+    timeZone: 'UTC',
+  });
+  return (date: string) => formatter.format(new Date(`${date}T12:00:00Z`));
+};
+const monthTitle = formatWith({ month: 'long', year: 'numeric' });
+const dayLabel = formatWith({
+  weekday: 'long',
+  month: 'long',
+  day: 'numeric',
+  year: 'numeric',
+});
 
 /** One month of days. `today` is the first day that can be chosen. */
 export function Calendar({
@@ -28,7 +39,7 @@ export function Calendar({
   const [month, setMonth] = useState(() =>
     monthOf(range && range.from > today ? range.from : today),
   );
-  const title = format(`${month}-01`, { month: 'long', year: 'numeric' });
+  const title = monthTitle(`${month}-01`);
   const first = month <= monthOf(today);
   const arrow = (label: string, symbol: string, step: number, off: boolean) => (
     <Pressable
@@ -87,12 +98,7 @@ export function Calendar({
               <Pressable
                 key={day}
                 accessibilityRole="button"
-                accessibilityLabel={format(day, {
-                  weekday: 'long',
-                  month: 'long',
-                  day: 'numeric',
-                  year: 'numeric',
-                })}
+                accessibilityLabel={dayLabel(day)}
                 accessibilityState={{ selected, disabled: past }}
                 disabled={past}
                 onPress={() => onPick(day)}

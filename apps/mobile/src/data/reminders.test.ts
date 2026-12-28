@@ -66,6 +66,7 @@ beforeEach(() => {
 function savedStore(
   events: EventSnapshot[],
   read?: () => Promise<{ id: string; snapshot: string }[]>,
+  write: () => Promise<void> = async () => {},
 ) {
   return createSavedStore({
     initialize: async () => {},
@@ -73,7 +74,7 @@ function savedStore(
       read ??
       (async () =>
         events.map((s) => ({ id: s.event.id, snapshot: JSON.stringify(s) }))),
-    write: async () => {},
+    write,
   });
 }
 function preferences(stored: string | null = null) {
@@ -334,4 +335,118 @@ test('two refreshes do not overlap, and a removed event stays removed', async ()
   expect(getEventDetails).toHaveBeenCalledTimes(2);
   waiting.shift()!();
   await expect(second).resolves.toEqual({ failures: 0, missing: 0 });
+});
+
+test('turning off removes the reminders even when saved events cannot be read', async () => {
+  const phone = fakeScheduler();
+  await app({ phone });
+  const test = await app({
+    phone,
+    saved: savedStore([], () => Promise.reject(new Error('unavailable'))),
+  });
+  expect(ids(phone.phone)).toEqual(both);
+  test.reminders.choose('off');
+  await idle(test.reminders);
+  expect(ids(phone.phone)).toEqual([]);
+  expect(test.reminders.getSnapshot().failed).toBe(false);
+});
+
+test('reminders that need unreadable saved events say so, and trying again loads them', async () => {
+  const phone = fakeScheduler();
+  const read = jest
+    .fn()
+    .mockRejectedValueOnce(new Error('unavailable'))
+    .mockRejectedValueOnce(new Error('unavailable'))
+    .mockResolvedValue([
+      { id: 'a', snapshot: JSON.stringify(snapshot('a')) },
+      { id: 'b', snapshot: JSON.stringify(snapshot('b', 30)) },
+    ]);
+  const test = await app({
+    phone,
+    stored: null,
+    saved: savedStore([], read),
+  });
+  expect(test.reminders.getSnapshot().failed).toBe(false);
+  await test.reminders.turnOn();
+  await idle(test.reminders);
+  expect(test.reminders.getSnapshot().failed).toBe(true);
+  test.reminders.retryScheduling();
+  await idle(test.reminders);
+  expect(test.reminders.getSnapshot().failed).toBe(true);
+  // The message promises another try on the next opening.
+  test.reminders.open();
+  await idle(test.reminders);
+  expect(test.reminders.getSnapshot().failed).toBe(false);
+  expect(ids(phone.phone)).toEqual(both);
+});
+
+test('turned off and on again without saved events, no reminder is removed late', async () => {
+  const phone = fakeScheduler();
+  await app({ phone });
+  const test = await app({
+    phone,
+    saved: savedStore([], () => Promise.reject(new Error('unavailable'))),
+  });
+  let release!: () => void;
+  phone.scheduler.scheduled.mockImplementationOnce(async () => {
+    await new Promise<void>((done) => (release = done));
+    return [...phone.phone.reminders.values()];
+  });
+  test.reminders.choose('off');
+  await tick();
+  test.reminders.choose('1-day');
+  release();
+  await idle(test.reminders);
+  expect(ids(phone.phone)).toEqual(both);
+  expect(test.reminders.getSnapshot().failed).toBe(true);
+});
+
+test('the reminder of a saved event that cannot be read stays until turned off', async () => {
+  const phone = fakeScheduler();
+  await app({ phone });
+  const test = await app({
+    phone,
+    saved: savedStore([], async () => [
+      { id: 'a', snapshot: '{"event":' },
+      { id: 'b', snapshot: JSON.stringify(snapshot('b', 30)) },
+    ]),
+  });
+  expect(ids(phone.phone)).toEqual(both);
+  test.saved.toggle(snapshot('b', 30));
+  await idle(test.reminders);
+  expect(ids(phone.phone)).toEqual([both[0]]);
+  test.reminders.choose('off');
+  await idle(test.reminders);
+  expect(ids(phone.phone)).toEqual([]);
+});
+
+test('settings that cannot be opened are reported until they can', async () => {
+  const test = await app();
+  test.scheduler.openSettings.mockRejectedValueOnce(new Error('no activity'));
+  await test.reminders.openSettings();
+  expect(test.reminders.getSnapshot().settingsFailed).toBe(true);
+  await test.reminders.openSettings();
+  expect(test.reminders.getSnapshot().settingsFailed).toBe(false);
+});
+
+test('an unreadable event whose new save fails keeps its reminder', async () => {
+  const phone = fakeScheduler();
+  await app({ phone });
+  const write = jest.fn().mockRejectedValueOnce(new Error('full'));
+  const test = await app({
+    phone,
+    saved: savedStore([], async () => [{ id: 'a', snapshot: '{' }], write),
+  });
+  const before = [...phone.phone.reminders.values()];
+  // Without a date, so that it would have no reminder once stored.
+  test.saved.toggle(snapshot('a', 0, { schedule: { kind: 'unannounced' } }));
+  await idle(test.reminders);
+  await test.saved.settled();
+  await idle(test.reminders);
+  expect(before.map(({ id }) => id)).toContain(both[0]);
+  expect(phone.phone.reminders.get(both[0]!)).toEqual(before[0]);
+  test.saved.retry();
+  await test.saved.settled();
+  await idle(test.reminders);
+  expect(ids(phone.phone)).toEqual([]);
 });

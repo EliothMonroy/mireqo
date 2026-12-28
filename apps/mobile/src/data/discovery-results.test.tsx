@@ -2,6 +2,7 @@ import { act, renderHook, waitFor } from '@testing-library/react-native';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import type { PropsWithChildren } from 'react';
 import { useDiscoveryPreview, useDiscoveryRefresh } from './discovery-results';
+import { CatalogError } from './catalog';
 import {
   getDiscoveryEvents,
   getDiscoveryContext,
@@ -38,7 +39,9 @@ test('a failed new-generation section retains old content and identifies its sta
   await waitFor(() => expect(view.result.current.data?.items).toHaveLength(1));
   jest
     .mocked(getDiscoveryEvents)
-    .mockRejectedValueOnce(new Error('Section unavailable'));
+    .mockRejectedValueOnce(
+      new CatalogError('UNAVAILABLE', 'Section unavailable'),
+    );
   view.rerender({ ...scope, context: 'fresh' });
   await waitFor(() =>
     expect(view.result.current.message).toBe('Section unavailable'),
@@ -90,7 +93,7 @@ test('child refresh renews the shared parent generation, and a failure retains t
   });
   jest
     .mocked(getDiscoveryContext)
-    .mockRejectedValueOnce(new Error('Interrupted'));
+    .mockRejectedValueOnce(new CatalogError('UNAVAILABLE', 'Interrupted'));
   await act(async () => {
     await view.result.current.refresh();
   });
@@ -98,6 +101,24 @@ test('child refresh renews the shared parent generation, and a failure retains t
   expect(client.getQueryData(['discovery-context', 'coacalco'])).toMatchObject({
     context: { token: 'renewed' },
   });
+  view.unmount();
+  client.clear();
+});
+
+test('a refresh that made way for another one reports no failure', async () => {
+  const { client, wrapper } = setup();
+  client.setQueryData(['discovery-context', 'coacalco'], context());
+  jest
+    .mocked(getDiscoveryContext)
+    .mockImplementation(() => new Promise(() => {}));
+  const view = renderHook(() => useDiscoveryRefresh('coacalco'), { wrapper });
+  await act(async () => {
+    const refresh = view.result.current.refresh();
+    // What choosing the area again does.
+    client.removeQueries({ queryKey: ['discovery-context', 'coacalco'] });
+    await refresh;
+  });
+  expect(view.result.current.error).toBeNull();
   view.unmount();
   client.clear();
 });

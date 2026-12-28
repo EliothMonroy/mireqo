@@ -4,6 +4,7 @@ import { fireEvent, render, waitFor } from '@testing-library/react-native';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { View } from 'react-native';
 import { DiscoverySection } from './DiscoverySection';
+import { CatalogError } from '../../data/catalog';
 import {
   getDiscoveryEvents,
   type DiscoveryScope,
@@ -27,7 +28,7 @@ const scope: DiscoveryScope = {
 test('partial failure keeps successful section visible with scoped retry; empty success is omitted', async () => {
   jest.mocked(getDiscoveryEvents).mockImplementation(async (s) => {
     if (s.collection === 'music')
-      throw new Error('Music temporarily unavailable');
+      throw new CatalogError('UNAVAILABLE', 'Music temporarily unavailable');
     return page(s, 'Free concert', 'more');
   });
   const client = new QueryClient({

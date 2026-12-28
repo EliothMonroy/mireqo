@@ -36,34 +36,73 @@ export function detailSnapshot(
 ): EventSnapshot {
   return { ...value, capturedAt: now, refreshedAt: now };
 }
-/** Choose whole same-event snapshots without assigning freshness to missing details. */
+/**
+ * How new an instant taken from the phone's clock is. One still to come was
+ * taken before the clock was set back, so it counts as the oldest.
+ */
+export function freshness(instant: string | null, now: number): number {
+  const time = Date.parse(instant ?? '');
+  return time <= now ? time : -Infinity;
+}
+/**
+ * A newer summary of an event whose details are known. The details stay, except
+ * for what belongs to a date or place that has changed.
+ */
+function withKnownDetails(
+  summary: EventSnapshot,
+  known: EventSnapshot,
+): EventSnapshot {
+  if (!known.details) return summary;
+  const sameDate = upcomingKey(summary) === upcomingKey(known);
+  const samePlace =
+    summary.event.venue === known.event.venue &&
+    summary.event.neighborhood === known.event.neighborhood;
+  return {
+    ...summary,
+    details: {
+      ...known.details,
+      endsAt: sameDate ? known.details.endsAt : null,
+      address: samePlace ? known.details.address : null,
+    },
+    refreshedAt: known.refreshedAt,
+  };
+}
+/**
+ * The event as last seen, with the newest details known of it. Whole snapshots
+ * are chosen where possible, so that the same candidates give the same object.
+ */
 export function newestEventSnapshot(
   id: string,
-  ...candidates: (EventSnapshot | undefined)[]
+  candidates: (EventSnapshot | undefined)[],
+  now = Date.now(),
 ): EventSnapshot | undefined {
-  let selected: EventSnapshot | undefined;
+  const seen = (snapshot: EventSnapshot) => freshness(snapshot.capturedAt, now);
+  const refreshed = (snapshot: EventSnapshot) =>
+    freshness(snapshot.refreshedAt, now);
+  let newest: EventSnapshot | undefined;
+  let detailed: EventSnapshot | undefined;
   for (const candidate of candidates) {
-    if (!candidate || candidate.event.id !== id) continue;
-    if (!selected) {
-      selected = candidate;
-      continue;
-    }
-    const complete = candidate.details !== null;
-    const selectedComplete = selected.details !== null;
-    if (complete !== selectedComplete) {
-      if (complete) selected = candidate;
-      continue;
-    }
-    const candidateTime = Date.parse(
-      complete ? candidate.refreshedAt! : candidate.capturedAt,
-    );
-    const selectedTime = Date.parse(
-      selectedComplete ? selected.refreshedAt! : selected.capturedAt,
-    );
-    if (candidateTime > selectedTime) selected = candidate;
+    if (candidate?.event.id !== id) continue;
+    if (!newest || seen(candidate) > seen(newest)) newest = candidate;
+    if (
+      candidate.details &&
+      (!detailed || refreshed(candidate) > refreshed(detailed))
+    )
+      detailed = candidate;
   }
-  return selected;
+  if (!newest || !detailed) return newest;
+  const [last, lastRefreshed] = [newest, refreshed(detailed)];
+  return (
+    candidates.find(
+      (candidate) =>
+        candidate?.details &&
+        refreshed(candidate) === lastRefreshed &&
+        sameEvent(candidate, last),
+    ) ?? withKnownDetails(newest, detailed)
+  );
 }
+const sameEvent = (a: EventSnapshot, b: EventSnapshot) =>
+  JSON.stringify(a.event) === JSON.stringify(b.event);
 
 export function parseSnapshot(raw: string): EventSnapshot {
   const value = JSON.parse(raw) as EventSnapshot;

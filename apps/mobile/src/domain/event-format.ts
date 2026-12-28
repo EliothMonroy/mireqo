@@ -52,6 +52,14 @@ export function formatPrice(price: EventSummary['price']): string | null {
     return `${money(price.minMinor)}–${money(price.maxMinor)}`;
   return `${price.kind === 'starting-at' ? 'From ' : ''}${money(price.amountMinor)}`;
 }
+/** A moment such as the last refresh, in the phone's own time zone. */
+export function formatMoment(instant: string) {
+  // Not reused: the phone's time zone can change.
+  return new Intl.DateTimeFormat('en-US', {
+    dateStyle: 'medium',
+    timeStyle: 'short',
+  }).format(new Date(instant));
+}
 export function formatReferenceDate(date: string) {
   return dayFormat('UTC').format(new Date(`${date}T12:00:00Z`));
 }

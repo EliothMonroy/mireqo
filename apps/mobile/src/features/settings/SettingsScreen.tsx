@@ -47,7 +47,8 @@ export function SettingsScreen({
   // Choices made while loading are not yet the whole list.
   const interestNames = interests.hydrating
     ? 'Loading…'
-    : categoryNames(interests.items) || 'None chosen';
+    : categoryNames(interests.items) ||
+      (interests.store.restored() ? 'None chosen' : 'Could not be loaded');
   return (
     <SafeAreaView
       edges={['top', 'left', 'right']}
@@ -114,6 +115,9 @@ export function SettingsScreen({
               label="Open phone settings"
               onPress={reminders.openSettings}
             />
+          )}
+          {reminders.settingsProblem && (
+            <Notice message={reminders.settingsProblem} />
           )}
           {/* Before it has been asked, iOS has no settings to open. */}
           {reminders.on && reminders.permission === 'askable' && (

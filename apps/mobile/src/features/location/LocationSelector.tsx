@@ -10,7 +10,7 @@ import {
 import { SafeAreaView } from 'react-native-safe-area-context';
 import type { Area } from '@mireqo/contracts';
 import { useTheme } from '../../ui/theme';
-import { Action } from '../../ui/Action';
+import { Notice } from '../../ui/ListStates';
 export interface LocationSelectorProps {
   // Replaces the picture, the heading and the question under it.
   title?: string;
@@ -85,19 +85,18 @@ export function LocationSelector({
           />
         )}
         {error && (
-          <View style={styles.notice}>
-            <Text style={{ color: theme.text }}>{error}</Text>
-            <Action label="Try loading areas again" onPress={onRetry} />
-          </View>
+          <Notice
+            message={error}
+            label="Try loading areas again"
+            onPress={onRetry}
+          />
         )}
         {persistenceError && (
-          <View style={styles.notice}>
-            <Text style={{ color: theme.danger }}>{persistenceError}</Text>
-            <Action
-              label="Retry local preferences"
-              onPress={onRetryPersistence}
-            />
-          </View>
+          <Notice
+            message={persistenceError}
+            label="Retry local preferences"
+            onPress={onRetryPersistence}
+          />
         )}
         {areas.map((area, index) => (
           <Pressable
@@ -213,5 +212,4 @@ const styles = StyleSheet.create({
   demo: { borderTopWidth: 1, marginTop: 24, paddingTop: 22, gap: 8 },
   demoTitle: { fontSize: 14, fontWeight: '600' },
   demoText: { fontSize: 13, lineHeight: 20 },
-  notice: { gap: 12, marginBottom: 16 },
 });

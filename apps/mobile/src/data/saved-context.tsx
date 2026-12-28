@@ -21,6 +21,22 @@ export function useSaved() {
     store,
   };
 }
+/** What went wrong and its retry, once for a screen instead of on each card. */
+export function useSavedProblem() {
+  const store = useContext(SavedContext);
+  if (!store) throw new Error('Saved provider missing');
+  const error = useSyncExternalStore(
+    store.subscribe,
+    () => store.getSnapshot().error,
+  );
+  return error
+    ? {
+        message: error,
+        label: store.getSnapshot().ready ? 'Retry saving' : 'Retry loading',
+        onPress: store.retry,
+      }
+    : null;
+}
 /**
  * A time at which every one of these events is in the state it is in now. It
  * changes only when a state does, so a screen is not rendered for each second.

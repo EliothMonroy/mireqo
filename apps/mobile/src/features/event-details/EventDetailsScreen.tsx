@@ -17,10 +17,16 @@ import {
   temporalState,
   type EventSnapshot,
 } from '../../domain/saved-event';
-import { formatSchedule, formatPrice } from '../../domain/event-format';
+import {
+  formatMoment,
+  formatPrice,
+  formatSchedule,
+} from '../../domain/event-format';
 import { EventCard } from '../../ui/EventCard';
 import { Action } from '../../ui/Action';
 import { EventNotice, DetailPlaceholder } from '../../ui/EventStates';
+import { Loading } from '../../ui/ListStates';
+import { usePullRefresh } from '../../ui/usePullRefresh';
 import { useTheme } from '../../ui/theme';
 export function EventDetailsScreen({
   id,
@@ -35,13 +41,22 @@ export function EventDetailsScreen({
   const client = useQueryClient();
   const offline = useIsOffline();
   const [expanded, setExpanded] = useState(false);
+  const [descriptionLines, setDescriptionLines] = useState(Infinity);
   const [actionError, setActionError] = useState<string | null>(null);
-  const snapshot = newestEventSnapshot(
-    id,
+  // What is shown stays when its source is gone: the event was removed from
+  // Saved, or its preview has expired.
+  const [shown, setShown] = useState<EventSnapshot>();
+  const snapshot = newestEventSnapshot(id, [
     query.data,
     saved.entries[id],
     client.getQueryData<EventSnapshot>(['event-preview', id]),
-  );
+    shown,
+  ]);
+  if (snapshot !== shown) setShown(snapshot);
+  const isSaved = !!saved.entries[id];
+  const pull = usePullRefresh(() => query.refetch());
+  // The details are on their way: they are not missing.
+  const loadingDetails = query.isPending && !offline && !snapshot?.details;
   const now = useEventClock(
     useMemo(() => (snapshot ? [snapshot] : []), [snapshot]),
   );
@@ -51,8 +66,9 @@ export function EventDetailsScreen({
       setActionError('This action could not be opened. Please try again.'),
     );
   };
-  const canExpandDescription =
-    (snapshot?.details?.description?.length ?? 0) > 200;
+  const longDescription = (snapshot?.details?.description?.length ?? 0) > 200;
+  // Offered until the text is measured, so that it can always be opened.
+  const canExpandDescription = longDescription && descriptionLines > 5;
   const phase = snapshot ? temporalState(snapshot, now) : null;
   const external = safeHttps(snapshot?.details?.externalUrl);
   const location = snapshot ? locationUrl(snapshot) : null;
@@ -68,8 +84,8 @@ export function EventDetailsScreen({
         }}
         refreshControl={
           <RefreshControl
-            refreshing={query.isFetching && !query.isPending}
-            onRefresh={() => void query.refetch()}
+            refreshing={pull.refreshing}
+            onRefresh={pull.onRefresh}
             tintColor={theme.accent}
           />
         }
@@ -94,12 +110,13 @@ export function EventDetailsScreen({
           <EventNotice
             message={
               snapshot
-                ? detailsError(query.error)
+                ? detailsError(query.error, isSaved)
                 : query.error instanceof CatalogError &&
                     query.error.code === 'NOT_FOUND'
                   ? 'This event is no longer available in the catalog. Return to Discover to choose another event.'
                   : 'This event could not be loaded. The catalog may be offline. Try again.'
             }
+            busy={query.isFetching}
             onRetry={() => void query.refetch()}
           />
         )}
@@ -118,22 +135,24 @@ export function EventDetailsScreen({
               price={
                 formatPrice(snapshot.event.price) ?? 'Price to be announced'
               }
-              saved={!!saved.entries[id]}
+              saved={isSaved}
               saveReady={saved.ready}
+              saveFailed={!saved.ready && saved.error !== null}
+              offline={offline}
               onSave={() => saved.store.toggle(snapshot)}
             />
             <Text style={{ color: theme.muted, fontSize: 14, lineHeight: 21 }}>
               Demo event · {snapshot.area.name}. Imagined, not a real listing.
             </Text>
-            {(offline || !query.data || query.error) && (
+            {loadingDetails ? (
+              <Loading label="Loading full details" />
+            ) : offline || !query.data || query.error ? (
               <EventNotice
-                message={`${offline ? 'You’re offline. ' : ''}Last-known ${snapshot.details ? 'details' : 'summary only'}. ${snapshot.refreshedAt ? `Details last refreshed ${new Date(snapshot.refreshedAt).toLocaleString()}.` : `Summary saved or viewed ${new Date(snapshot.capturedAt).toLocaleString()}; full details have not been loaded.`}`}
+                message={`${offline ? 'You’re offline. ' : ''}Last-known ${snapshot.details ? 'details' : 'summary only'}. ${snapshot.refreshedAt ? `Details last refreshed ${formatMoment(snapshot.refreshedAt)}.` : `Summary from ${formatMoment(snapshot.capturedAt)}; full details have not been loaded.`}`}
               />
-            )}
-            {snapshot.details && query.data && !query.error && !offline && (
+            ) : (
               <Text style={{ color: theme.muted }}>
-                Details refreshed{' '}
-                {new Date(snapshot.refreshedAt!).toLocaleString()}
+                Details refreshed {formatMoment(snapshot.refreshedAt!)}
               </Text>
             )}
             {snapshot.event.status === 'cancelled' && (
@@ -162,7 +181,8 @@ export function EventDetailsScreen({
               </Text>
             )}
             {snapshot.event.schedule.kind === 'exact' &&
-              !snapshot.details?.endsAt && (
+              snapshot.details &&
+              !snapshot.details.endsAt && (
                 <Text style={{ color: theme.muted }}>
                   End time not provided
                 </Text>
@@ -209,6 +229,26 @@ export function EventDetailsScreen({
                 >
                   {snapshot.details.description}
                 </Text>
+                {longDescription && (
+                  // Only measured: a shortened text does not tell on every
+                  // phone how many lines it has in full.
+                  <View
+                    pointerEvents="none"
+                    accessibilityElementsHidden
+                    importantForAccessibility="no-hide-descendants"
+                    style={{ position: 'absolute', width: '100%', opacity: 0 }}
+                  >
+                    <Text
+                      testID="full-description"
+                      onTextLayout={({ nativeEvent }) =>
+                        setDescriptionLines(nativeEvent.lines.length)
+                      }
+                      style={{ fontSize: 16, lineHeight: 25 }}
+                    >
+                      {snapshot.details.description}
+                    </Text>
+                  </View>
+                )}
                 {canExpandDescription && (
                   <Action
                     secondary
@@ -218,11 +258,12 @@ export function EventDetailsScreen({
                 )}
               </View>
             )}
-            {!snapshot.details && (
+            {!snapshot.details && !loadingDetails && (
               <EventNotice
                 message="Full description, end time and address have not been downloaded. Refresh when connected."
                 onRetry={() => void query.refetch()}
                 label="Refresh details"
+                busy={query.isFetching}
               />
             )}
 

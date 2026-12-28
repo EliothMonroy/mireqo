@@ -7,17 +7,27 @@ import {
   type PropsWithChildren,
 } from 'react';
 import { AppState } from 'react-native';
-import { onlineManager, useQuery, useQueryClient } from '@tanstack/react-query';
-import type { DiscoveryDate } from '@mireqo/contracts';
-import { getAreas } from './catalog';
+import {
+  CancelledError,
+  onlineManager,
+  useQuery,
+  useQueryClient,
+} from '@tanstack/react-query';
+import type {
+  DiscoveryContextResponse,
+  DiscoveryDate,
+} from '@mireqo/contracts';
+import { CatalogError, getAreas } from './catalog';
 import { getDiscoveryContext } from './discovery-catalog';
 import { useAreaPreference } from './preferences';
+import { localDay } from '../domain/saved-event';
 export function discoveryError(error: unknown): string | null {
-  return error
-    ? error instanceof Error
-      ? error.message
-      : 'The catalog could not be loaded. Please try again.'
-    : null;
+  // A cancelled request made way for another one; nothing went wrong.
+  if (!error || error instanceof CancelledError) return null;
+  // Any other message is technical, such as that of an unreadable answer.
+  return error instanceof CatalogError
+    ? error.message
+    : 'The catalog could not be loaded. Please try again.';
 }
 const subscribeOnline = (listener: () => void) =>
   onlineManager.subscribe(listener);
@@ -57,18 +67,20 @@ function useSession() {
     });
     // Current launch areas share Mexico City's fixed UTC-06 calendar. The API
     // remains the clock authority; local timers only request a new generation.
-    const localDay = () =>
-      new Intl.DateTimeFormat('en-CA', {
-        timeZone: selectedArea.timezone,
-        year: 'numeric',
-        month: '2-digit',
-        day: '2-digit',
-      }).format(new Date());
-    let observedDay = localDay();
+    let askedFor = '';
     const timer = setInterval(() => {
-      const nextDay = localDay();
-      if (nextDay !== observedDay) {
-        observedDay = nextDay;
+      const state = client.getQueryState<DiscoveryContextResponse>([
+        'discovery-context',
+        selectedArea.id,
+      ]);
+      if (!state?.data) return;
+      const { asOf, localDate } = state.data.context;
+      // The phone's clock can differ from the API's. Asking before midnight
+      // there would bring the old day once more.
+      const ahead = state.dataUpdatedAt - Date.parse(asOf);
+      const today = localDay(Date.now() - ahead, selectedArea.timezone);
+      if (today > localDate && today !== askedFor) {
+        askedFor = today;
         void refetch();
       }
     }, 15_000);
@@ -76,7 +88,7 @@ function useSession() {
       listener.remove();
       clearInterval(timer);
     };
-  }, [selectedArea, refetch]);
+  }, [client, selectedArea, refetch]);
   return {
     areas: areas.data?.items ?? [],
     areasLoading: areas.isPending,

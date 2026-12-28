@@ -23,36 +23,46 @@ import { formatSchedule, formatPrice } from '../../domain/event-format';
 import { useTheme } from '../../ui/theme';
 import { EventCard } from '../../ui/EventCard';
 import { Action } from '../../ui/Action';
-import { EventNotice, DetailPlaceholder } from '../../ui/EventStates';
+import { EventNotice } from '../../ui/EventStates';
+import { EventCardPlaceholders } from '../../ui/ListStates';
+import { usePullRefresh } from '../../ui/usePullRefresh';
 // `visible` is false while another tab is shown.
-export function SavedScreen({ visible = true }: { visible?: boolean }) {
+export function SavedScreen({
+  visible = true,
+  onExplore,
+}: {
+  visible?: boolean;
+  onExplore: () => void;
+}) {
   const theme = useTheme();
   const saved = useSaved();
-  const router = useRouter();
   const offline = useIsOffline();
   const [past, setPast] = useState(false);
   const [refreshing, setRefreshing] = useState(false);
   const [refreshError, setRefreshError] = useState<string | null>(null);
-  const active = useRef(false);
+  const running = useRef<Promise<void>>(undefined);
   const reminders = useReminders();
   // What a tap on the card could not do is said here, where it was tapped.
   const [answered, setAnswered] = useState(false);
-  async function refresh() {
-    if (active.current || !saved.ready) return;
-    active.current = true;
+  async function refreshAll() {
     setRefreshing(true);
-    setRefreshError(null);
     const { failures, missing } = await refreshSavedEvents(
       saved.store,
       Object.keys(saved.store.getSnapshot().entries),
     );
-    if (failures)
-      setRefreshError(
-        `${failures} saved event${failures === 1 ? '' : 's'} could not be refreshed.${missing ? ' Current details are unavailable for some events.' : ''} Your saved snapshots were kept.`,
-      );
+    setRefreshError(
+      failures
+        ? `${failures} saved event${failures === 1 ? '' : 's'} could not be refreshed.${missing ? ' Current details are unavailable for some events.' : ''} Your saved snapshots were kept.`
+        : null,
+    );
     setRefreshing(false);
-    active.current = false;
+    running.current = undefined;
   }
+  // Joins a refresh already under way, and ends when it does.
+  async function refresh() {
+    if (saved.ready) await (running.current ??= refreshAll());
+  }
+  const pull = usePullRefresh(refresh);
   const entries = useMemo(
     () => Object.values(saved.entries).sort(sortSnapshots),
     [saved.entries],
@@ -87,8 +97,8 @@ export function SavedScreen({ visible = true }: { visible?: boolean }) {
         }}
         refreshControl={
           <RefreshControl
-            refreshing={refreshing}
-            onRefresh={() => void refresh()}
+            refreshing={pull.refreshing}
+            onRefresh={pull.onRefresh}
             tintColor={theme.accent}
           />
         }
@@ -123,12 +133,19 @@ export function SavedScreen({ visible = true }: { visible?: boolean }) {
             </Pressable>
           ))}
         </View>
-        {!saved.ready && !saved.error && <DetailPlaceholder />}
+        {!saved.ready && !saved.error && (
+          <EventCardPlaceholders label="Loading saved events" />
+        )}
         {saved.error && (
           <EventNotice
             message={saved.error}
             label={saved.ready ? 'Retry saving' : 'Retry loading'}
             onRetry={() => saved.store.retry()}
+          />
+        )}
+        {saved.unreadable.length > 0 && (
+          <EventNotice
+            message={`${saved.unreadable.length} saved event${saved.unreadable.length === 1 ? '' : 's'} could not be read and cannot be shown. Nothing was deleted from this device.`}
           />
         )}
         {offline && (
@@ -138,6 +155,7 @@ export function SavedScreen({ visible = true }: { visible?: boolean }) {
           <EventNotice
             message={refreshError}
             label="Retry refresh"
+            busy={refreshing}
             onRetry={() => void refresh()}
           />
         )}
@@ -192,6 +210,9 @@ export function SavedScreen({ visible = true }: { visible?: boolean }) {
               onRetry={reminders.openSettings}
             />
           )}
+        {answered && reminders.settingsProblem && (
+          <EventNotice message={reminders.settingsProblem} />
+        )}
         {answered && reminders.on && reminders.failed && (
           <EventNotice
             message="Reminders could not be scheduled. Mireqo will try again when you next open it."
@@ -203,10 +224,7 @@ export function SavedScreen({ visible = true }: { visible?: boolean }) {
             <Text style={{ color: theme.text, fontSize: 18 }}>
               Keep something to look forward to. Save events as you explore.
             </Text>
-            <Action
-              label="Explore Discover"
-              onPress={() => router.navigate('/')}
-            />
+            <Action label="Explore Discover" onPress={onExplore} />
           </>
         )}
         {saved.ready && entries.length > 0 && filtered.length === 0 && (
@@ -239,6 +257,7 @@ export function SavedScreen({ visible = true }: { visible?: boolean }) {
                     : null
                 }
                 ready={saved.ready}
+                offline={offline}
                 store={saved.store}
               />
             ))}
@@ -248,6 +267,7 @@ export function SavedScreen({ visible = true }: { visible?: boolean }) {
           <Action
             secondary
             label="Refresh saved details"
+            busy={refreshing}
             onPress={() => void refresh()}
           />
         )}
@@ -261,11 +281,13 @@ const SavedRow = memo(function SavedRow({
   snapshot,
   note,
   ready,
+  offline,
   store,
 }: {
   snapshot: EventSnapshot;
   note: string | null;
   ready: boolean;
+  offline: boolean;
   store: SavedStore;
 }) {
   const theme = useTheme();
@@ -278,6 +300,7 @@ const SavedRow = memo(function SavedRow({
         price={formatPrice(snapshot.event.price)}
         saved
         saveReady={ready}
+        offline={offline}
         onSave={() => store.toggle(snapshot)}
         onOpen={() =>
           router.push({

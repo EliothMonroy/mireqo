@@ -8,15 +8,18 @@ import {
   useLastNotificationResponse,
   type NotificationResponse,
 } from 'expo-notifications';
-import { useSyncExternalStore } from 'react';
+import { useState, useSyncExternalStore } from 'react';
 import { Text } from 'react-native';
+import DiscoverStack from '../app/(tabs)/(discover)/_layout';
 import MainTabs from '../app/(tabs)/_layout';
 import EventRoute from '../app/event';
 import OnboardingStack from '../app/onboarding/_layout';
 import WelcomeRoute from '../app/onboarding/index';
+import { useOpenDiscover } from '../bootstrap/open-discover';
 import { createLaunch, RootNavigator } from '../bootstrap/RootNavigator';
 import { createAreaPreference } from '../data/area-preference';
 import { AreaPreferenceContext } from '../data/preferences';
+import { Sheet } from '../ui/Sheet';
 
 jest.mock('../features/event-details/EventDetailsScreen', () => {
   const { Text } = jest.requireActual('react-native');
@@ -30,6 +33,21 @@ jest.mock('../features/event-details/EventDetailsScreen', () => {
     }) => <Text onPress={onBack}>{`Details of ${id}`}</Text>,
   };
 });
+
+function DiscoverRoute() {
+  const [visible, setVisible] = useState(false);
+  return (
+    <>
+      <Text onPress={() => setVisible(true)}>Discover tab</Text>
+      <Sheet visible={visible} onClose={() => setVisible(false)}>
+        <Text>Choose an area</Text>
+      </Sheet>
+    </>
+  );
+}
+function SavedRoute() {
+  return <Text onPress={useOpenDiscover()}>Saved tab</Text>;
+}
 
 // The phone's last tapped notification, as the library's hook hands it over.
 let response: NotificationResponse | null = null;
@@ -86,9 +104,11 @@ async function start(areaId: string | null = 'coacalco', url = '/') {
         </QueryClientProvider>
       ),
       '(tabs)/_layout': MainTabs,
-      '(tabs)/(discover)/_layout': () => <Text>Discover tab</Text>,
+      '(tabs)/(discover)/_layout': DiscoverStack,
+      '(tabs)/(discover)/index': DiscoverRoute,
+      '(tabs)/(discover)/events': () => <Text>Event list</Text>,
       '(tabs)/search': () => null,
-      '(tabs)/saved': () => <Text>Saved tab</Text>,
+      '(tabs)/saved': SavedRoute,
       '(tabs)/settings': () => null,
       'onboarding/_layout': OnboardingStack,
       'onboarding/index': WelcomeRoute,
@@ -181,4 +201,47 @@ test.each([
   await shows('Discover tab');
   expect(screen.queryByText(/Details of|invalid/)).toBeNull();
   expect(router.canGoBack()).toBe(false);
+});
+
+test('a tap with a list open leads Back to Discover, then out of the app', async () => {
+  const { hydrate } = await start();
+  await hydrate();
+  for (let time = 0; time < 2; time++) {
+    await act(async () => router.push('/events'));
+    await shows('Event list');
+    await act(async () => router.push('/event?id=other'));
+    await shows('Details of other');
+    await tap();
+    await shows(details);
+    await leave();
+    await shows('Discover tab');
+    expect(screen.queryByText('Event list')).toBeNull();
+    expect(router.canGoBack()).toBe(false);
+  }
+});
+
+test('a tap closes an open sheet, which would cover the event', async () => {
+  const { hydrate } = await start();
+  await hydrate();
+  await leave('Discover tab');
+  await shows('Choose an area');
+  await tap();
+  await shows(details);
+  await leave();
+  await shows('Discover tab');
+  expect(screen.queryByText('Choose an area')).toBeNull();
+});
+
+test('Saved leads to Discover itself, not to a list that was open there', async () => {
+  const { hydrate } = await start();
+  await hydrate();
+  for (let time = 0; time < 2; time++) {
+    await act(async () => router.push('/events'));
+    await shows('Event list');
+    await act(async () => router.navigate('/saved'));
+    await leave('Saved tab');
+    await shows('Discover tab');
+    expect(screen.queryByText('Event list')).toBeNull();
+    expect(router.canGoBack()).toBe(false);
+  }
 });

@@ -5,10 +5,12 @@ export function EventNotice({
   message,
   onRetry,
   label = 'Try again',
+  busy,
 }: {
   message: string;
   onRetry?: () => void;
   label?: string;
+  busy?: boolean;
 }) {
   const theme = useTheme();
   return (
@@ -24,7 +26,9 @@ export function EventNotice({
       <Text style={{ color: theme.text, fontSize: 14, lineHeight: 21 }}>
         {message}
       </Text>
-      {onRetry && <Action secondary label={label} onPress={onRetry} />}
+      {onRetry && (
+        <Action secondary label={label} busy={busy} onPress={onRetry} />
+      )}
     </View>
   );
 }

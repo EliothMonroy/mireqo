@@ -1,4 +1,5 @@
 import { act, fireEvent, render, waitFor } from '@testing-library/react-native';
+import { RefreshControl } from 'react-native';
 import { SavedScreen } from './SavedScreen';
 import { SavedContext } from '../../data/saved-context';
 import { RemindersContext } from '../../data/reminders-context';
@@ -12,6 +13,7 @@ import { createReminders } from '../../data/reminders';
 import { createSavedStore } from '../../data/saved-store';
 import { summarySnapshot } from '../../domain/saved-event';
 import { context, page } from '../../test/discovery-fixtures';
+import { CatalogError } from '../../data/catalog';
 import { getEventDetails } from '../../data/event-details';
 jest.mock('expo-router', () => ({
   useRouter: () => ({ push: jest.fn(), navigate: jest.fn() }),
@@ -67,7 +69,7 @@ test('cold hydrated Saved groups undated Upcoming and recent-first Past without 
   const view = render(
     <SavedContext.Provider value={store}>
       <RemindersContext.Provider value={testReminders(store)}>
-        <SavedScreen />
+        <SavedScreen onExplore={jest.fn()} />
       </RemindersContext.Provider>
     </SavedContext.Provider>,
   );
@@ -108,7 +110,7 @@ test('refresh in flight cannot restore an event removed from Saved', async () =>
   const view = render(
     <SavedContext.Provider value={store}>
       <RemindersContext.Provider value={testReminders(store)}>
-        <SavedScreen />
+        <SavedScreen onExplore={jest.fn()} />
       </RemindersContext.Provider>
     </SavedContext.Provider>,
   );
@@ -187,12 +189,15 @@ const upcoming = {
 async function card({
   events = [upcoming],
   read = async (): Promise<string | null> => null,
+  rows = async () =>
+    events.map((s) => ({ id: s.event.id, snapshot: JSON.stringify(s) })),
+  onExplore = jest.fn(),
   phone = fakeScheduler('askable'),
+  loaded = true,
 } = {}) {
   const saved = createSavedStore({
     initialize: async () => {},
-    read: async () =>
-      events.map((s) => ({ id: s.event.id, snapshot: JSON.stringify(s) })),
+    read: rows,
     write: async () => {},
   });
   const keyValues = {
@@ -201,11 +206,12 @@ async function card({
     write: jest.fn(async () => {}),
   };
   const reminders = createReminders(keyValues, saved, phone.scheduler);
-  await Promise.all([saved.hydrate(), reminders.hydrate()]);
+  const loading = Promise.all([saved.hydrate(), reminders.hydrate()]);
+  if (loaded) await loading;
   const view = render(
     <SavedContext.Provider value={saved}>
       <RemindersContext.Provider value={reminders}>
-        <SavedScreen />
+        <SavedScreen onExplore={onExplore} />
       </RemindersContext.Provider>
     </SavedContext.Provider>,
   );
@@ -255,5 +261,89 @@ test.each([
 ])('there is no card for %s', async (_, options) => {
   const { view } = await card(options);
   expect(view.queryByText(question)).toBeNull();
+  view.unmount();
+});
+
+const spinner = (view: ReturnType<typeof render>) =>
+  view.UNSAFE_getByType(RefreshControl).props;
+const running = { busy: true, disabled: true };
+test('a tapped refresh is announced on its button, and a pull joins it', async () => {
+  let fail!: () => void;
+  jest.mocked(getEventDetails).mockClear();
+  jest.mocked(getEventDetails).mockImplementation(
+    () =>
+      new Promise((_, reject) => {
+        fail = () => reject(new CatalogError('UNAVAILABLE', 'x'));
+      }),
+  );
+  const { view } = await card();
+  const button = (name: string) => view.getAllByRole('button', { name });
+  const state = () =>
+    button('Refreshing…').map((node) => node.props.accessibilityState);
+  await press(view, 'Refresh saved details');
+  expect(state()).toEqual([running]);
+  // The spinner would push the screen down on iOS.
+  expect(spinner(view).refreshing).toBe(false);
+  await act(async () => spinner(view).onRefresh());
+  expect(spinner(view).refreshing).toBe(true);
+  expect(getEventDetails).toHaveBeenCalledTimes(1);
+  await act(async () => {
+    fail();
+    await tick();
+  });
+  expect(spinner(view).refreshing).toBe(false);
+  expect(button('Refresh saved details')).toHaveLength(1);
+  const failure = /1 saved event could not be refreshed/;
+  expect(view.getByText(failure)).toBeTruthy();
+  // The notice stays while its retry runs, and says so.
+  await press(view, 'Retry refresh');
+  expect(view.getByText(failure)).toBeTruthy();
+  expect(state()).toEqual([running, running]);
+  await act(async () => {
+    fail();
+    await tick();
+  });
+  view.unmount();
+});
+test('loading saved events is announced as that', async () => {
+  const { view } = await card({
+    loaded: false,
+    rows: () => new Promise<never>(() => {}),
+  });
+  expect(
+    view.getByRole('progressbar', { name: 'Loading saved events' }),
+  ).toBeTruthy();
+  view.unmount();
+});
+test('one unreadable saved event does not hide the others', async () => {
+  const { view } = await card({
+    rows: async () => [
+      { id: 'next', snapshot: JSON.stringify(upcoming) },
+      { id: 'broken', snapshot: '{"event":' },
+    ],
+  });
+  expect(view.getByText('Next event')).toBeTruthy();
+  expect(
+    view.getByText(
+      '1 saved event could not be read and cannot be shown. Nothing was deleted from this device.',
+    ),
+  ).toBeTruthy();
+  view.unmount();
+});
+test('phone settings that do not open are reported', async () => {
+  const phone = fakeScheduler('askable');
+  phone.phone.answer = 'denied';
+  phone.scheduler.openSettings.mockRejectedValue(new Error('no activity'));
+  const { view } = await card({ phone });
+  await press(view, 'Turn on');
+  await press(view, 'Open phone settings');
+  expect(view.getByText(/settings could not be opened/i)).toBeTruthy();
+  view.unmount();
+});
+test('an empty Saved leads to Discover', async () => {
+  const onExplore = jest.fn();
+  const { view } = await card({ events: [], onExplore });
+  await press(view, 'Explore Discover');
+  expect(onExplore).toHaveBeenCalledTimes(1);
   view.unmount();
 });

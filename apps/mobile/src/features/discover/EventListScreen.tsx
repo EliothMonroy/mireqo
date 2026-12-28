@@ -7,6 +7,7 @@ import {
   useIsOffline,
 } from '../../data/discovery-session';
 import { useDiscoveryRefresh } from '../../data/discovery-results';
+import { useSavedProblem } from '../../data/saved-context';
 import { useSearchList } from '../../data/search-results';
 import { categoryNames, scopeTitle } from '../../domain/discovery-filters';
 import { formatReferenceDate } from '../../domain/event-format';
@@ -27,6 +28,7 @@ import {
 } from '../../ui/FilterControls';
 import { useTheme } from '../../ui/theme';
 import {
+  BottomNotice,
   EventCardPlaceholders,
   EventListFooter,
   EventListNotices,
@@ -93,6 +95,7 @@ export function EventListScreen({
   }
   const pull = usePullRefresh(refresh);
   const headerView = useHeaderInView();
+  const savedProblem = useSavedProblem();
   return (
     <SafeAreaView
       style={[styles.screen, { backgroundColor: theme.background }]}
@@ -107,7 +110,12 @@ export function EventListScreen({
         keyExtractor={(event) => event.id}
         contentContainerStyle={styles.content}
         renderItem={({ item }) => (
-          <Card event={item} area={first?.area} demo={first?.demo} />
+          <Card
+            event={item}
+            area={first?.area}
+            demo={first?.demo}
+            asOf={first?.context.asOf}
+          />
         )}
         refreshControl={
           <RefreshControl
@@ -223,6 +231,7 @@ export function EventListScreen({
           />
         }
       />
+      {savedProblem && <BottomNotice {...savedProblem} />}
       <FilterModal
         sheet={sheet}
         applied={filters}
