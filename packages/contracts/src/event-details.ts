@@ -2,9 +2,9 @@ import { Type, type Static } from '@sinclair/typebox';
 import { Value } from '@sinclair/typebox/value';
 import {
   AreaSchema,
+  checkEvents,
   DemoSchema,
   EventSummarySchema,
-  parseEventsResponse,
   validInstant,
 } from './catalog.ts';
 
@@ -87,12 +87,7 @@ export function parseEventDetailsResponse(
 ): EventDetailsResponse {
   if (!Value.Check(EventDetailsResponseSchema, value))
     throw new Error('Invalid event details response');
-  parseEventsResponse({
-    area: value.area,
-    items: [value.event],
-    demo: value.demo,
-    nextCursor: null,
-  });
+  checkEvents({ ...value, items: [value.event] });
   if (!Value.Check(EventIdParamsSchema, { eventId: value.event.id }))
     throw new Error('Invalid event ID');
   const { endsAt, description, address, externalUrl } = value.details;

@@ -1,5 +1,7 @@
 # iOS implementer native verification
 
+The screenshots named in this record were removed on 2026-12-28. They are in Git at `6771e47`.
+
 Actual iPhone17Pro simulator, iOS26.5, UUID `C588ADDD-FC8A-48E8-BA7D-B14D9093962D`. Coordinator compiled/installed both native additions using the repository iOS command; exact build log owned by coordinator. Verified actual installed app with Simulator CUA accessibility actions, native screenshots and simctl lifecycle/appearance controls on 2026-09-08. Metro restarted with cleared cache and TypeBox CommonJS resolver; runtime loaded correctly. Public API `http://127.0.0.1:3000`, served by real local PostgreSQL catalog.
 
 Verified:

@@ -35,12 +35,15 @@ export async function runJob(db: Kysely<Database>, job: Job) {
         .returning('id')
         .executeTakeFirstOrThrow();
       try {
-        await connection.transaction().execute((tx) => job.run(tx));
-        await connection
-          .updateTable('import_runs')
-          .set({ status: 'succeeded', finished_at: new Date() })
-          .where('id', '=', record.id)
-          .execute();
+        // One transaction, so that saved data is never recorded as failed.
+        await connection.transaction().execute(async (tx) => {
+          await job.run(tx);
+          await tx
+            .updateTable('import_runs')
+            .set({ status: 'succeeded', finished_at: new Date() })
+            .where('id', '=', record.id)
+            .execute();
+        });
         return 'succeeded';
       } catch {
         await connection
@@ -60,21 +63,4 @@ export async function runJob(db: Kysely<Database>, job: Job) {
       );
     }
   });
-}
-export function fixtureJob(fail = false, source = 'fixture:worker'): Job {
-  return {
-    source,
-    async run(db) {
-      await db
-        .insertInto('fixture_state')
-        .values({ source, executions: 1 })
-        .onConflict((oc) =>
-          oc
-            .column('source')
-            .doUpdateSet({ executions: sql`fixture_state.executions + 1` }),
-        )
-        .execute();
-      if (fail) throw new Error('Intentional fixture failure');
-    },
-  };
 }

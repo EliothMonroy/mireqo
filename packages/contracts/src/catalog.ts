@@ -7,6 +7,13 @@ const instant = Type.String({
   pattern: '^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}(?:\\.\\d{1,3})?Z$',
 });
 const timezone = Type.Literal('America/Mexico_City');
+// What requests name an area by. PostgreSQL text cannot hold NUL, so it is a bad
+// request here, not a failed query.
+export const AreaIdSchema = Type.String({
+  minLength: 1,
+  maxLength: 80,
+  pattern: '^[^\\u0000]+$',
+});
 export const AreaSchema = Type.Object(
   {
     id: text,
@@ -106,19 +113,10 @@ export const EventsResponseSchema = Type.Object(
   },
   object,
 );
-export const EventsQuerySchema = Type.Object(
-  {
-    areaId: Type.String({ minLength: 1, maxLength: 80 }),
-    limit: Type.Optional(Type.Integer({ minimum: 1, maximum: 30, default: 6 })),
-    cursor: Type.Optional(Type.String({ minLength: 1, maxLength: 2048 })),
-  },
-  object,
-);
 export type Area = Static<typeof AreaSchema>;
 export type AreasResponse = Static<typeof AreasResponseSchema>;
 export type EventSummary = Static<typeof EventSummarySchema>;
 export type EventsResponse = Static<typeof EventsResponseSchema>;
-export type EventsQuery = Static<typeof EventsQuerySchema>;
 export function validDate(value: string): boolean {
   return (
     /^\d{4}-\d{2}-\d{2}$/.test(value) &&
@@ -128,7 +126,6 @@ export function validDate(value: string): boolean {
 }
 export function validInstant(value: string): boolean {
   return (
-    validDate(value.slice(0, 10)) &&
     Number.isFinite(Date.parse(value)) &&
     new Date(value).toISOString() ===
       value.replace(
@@ -143,12 +140,10 @@ export function parseAreasResponse(value: unknown): AreasResponse {
     throw new Error('Invalid areas response');
   return value;
 }
-export function parseEventsResponse(value: unknown): EventsResponse {
-  if (
-    !Value.Check(EventsResponseSchema, value) ||
-    !validDate(value.demo.referenceDate)
-  )
-    throw new Error('Invalid events response');
+// What the schemas of every response with events cannot express.
+export function checkEvents(value: Omit<EventsResponse, 'nextCursor'>) {
+  if (!validDate(value.demo.referenceDate))
+    throw new Error('Invalid reference date');
   for (const item of value.items) {
     if (
       item.areaId !== value.area.id ||
@@ -160,5 +155,10 @@ export function parseEventsResponse(value: unknown): EventsResponse {
     )
       throw new Error('Invalid event semantics');
   }
+}
+export function parseEventsResponse(value: unknown): EventsResponse {
+  if (!Value.Check(EventsResponseSchema, value))
+    throw new Error('Invalid events response');
+  checkEvents(value);
   return value;
 }

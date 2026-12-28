@@ -1,5 +1,7 @@
 # Independent testing — Discover area browsing
 
+The screenshots and the checksum list named in this record were removed on 2026-12-28. They are in Git at `6771e47`.
+
 Testing passed on 2026-09-08 for stage 1 and the nine acceptance criteria below. This is tester verification, not reviewer approval. No application or test code was changed by the tester.
 
 ## Tested state
@@ -22,7 +24,7 @@ Mobile host checks include actual hook/UI recovery actions, delayed old-area res
 
 ## Native builds and source correspondence
 
-The coordinator's completed build commands and logs are recorded in [native-builds.md](native-builds.md). Tester inspected both log endings showing successful build/install/launch. Native dependencies have not changed since those builds, so no redundant native rebuild was needed.
+The coordinator ran both build commands below in this worktree, after installing the SQLite and network dependencies and the repository CocoaPods bundle. Both ended with exit code 0, and installed and launched the app (Android: 455 Gradle tasks; iOS: Xcode 26.6). Tester inspected both log endings showing successful build/install/launch. Native dependencies have not changed since those builds, so no redundant native rebuild was needed.
 
 - Android: Medium_Phone, emulator-5554, Android 17/API 37; `mise exec -- pnpm android --device Medium_Phone --no-bundler`. Installed base.apk and current worktree app-debug.apk both SHA256 `3dc5b80d3a3cfaf4639631cf32b0a6fcb3437019cf76611fb8cf08f2d68be60f`.
 - iOS: iPhone 17 Pro, iOS 26.5, simulator `C588ADDD-FC8A-48E8-BA7D-B14D9093962D`; `mise exec -- pnpm ios --device C588ADDD-FC8A-48E8-BA7D-B14D9093962D --no-bundler`. Installed and DerivedData `Mireqo.debug.dylib` both SHA256 `174f56330e37b4d442964d2f9a9c151b1a90594a1ccfa643c54e53affed14e0c`. Podfile.lock includes ExpoSQLite 57.0.2 and ExpoNetwork 57.0.1.
@@ -30,9 +32,9 @@ The coordinator's completed build commands and logs are recorded in [native-buil
 
 ## Fresh tester observations and assessed native evidence
 
-Fresh Android accessibility inspection exposed the named Change area button, all three accurate area descriptions and Coacalco's native selected state. Tester selected Mexico City, observed Cuauhtémoc card membership, then force-stopped/relaunched after selection completed. The fresh accessibility tree and [Android relaunch screenshot](evidence/tester-android-relaunch.png) confirmed Mexico City restored with the correct catalog and visible demo reference. Immediate termination before the asynchronous selection completed was not used as a persistence assertion.
+Fresh Android accessibility inspection exposed the named Change area button, all three accurate area descriptions and Coacalco's native selected state. Tester selected Mexico City, observed Cuauhtémoc card membership, then force-stopped/relaunched after selection completed. The fresh accessibility tree and Android relaunch screenshot (`evidence/tester-android-relaunch.png`) confirmed Mexico City restored with the correct catalog and visible demo reference. Immediate termination before the asynchronous selection completed was not used as a persistence assertion.
 
-Fresh iOS `simctl terminate`, development-client `openurl` and screenshot independently demonstrated cold launch, restored Tultitlán, real API content, demo/date disclosure, truthful date-only text and a usable light layout: [iOS relaunch screenshot](evidence/tester-ios-relaunch.png). Tester did not repeat the iOS selector/fault interactions; those are implementation-stage device evidence assessed below, not fresh tester actions.
+Fresh iOS `simctl terminate`, development-client `openurl` and screenshot independently demonstrated cold launch, restored Tultitlán, real API content, demo/date disclosure, truthful date-only text and a usable light layout: iOS relaunch screenshot (`evidence/tester-ios-relaunch.png`). Tester did not repeat the iOS selector/fault interactions; those are implementation-stage device evidence assessed below, not fresh tester actions.
 
 Tester visually inspected the distinct platform screenshots and checked their meaning against current source, host tests and native records:
 

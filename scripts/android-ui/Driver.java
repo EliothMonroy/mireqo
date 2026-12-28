@@ -67,7 +67,6 @@ public final class Driver {
           } catch (Exception e) {
             reply.put("error", e.getMessage() == null ? e.toString() : e.getMessage());
           }
-          lastUse[0] = SystemClock.uptimeMillis();
           out.write((reply + "\n").getBytes(StandardCharsets.UTF_8));
           out.flush();
           if (stop) System.exit(0);
@@ -99,16 +98,17 @@ public final class Driver {
         find(request.getString("text"), timeout, false);
         return;
       case "gone":
-        long limit = SystemClock.uptimeMillis() + timeout;
-        while (match(request.getString("text"), false) != null) {
+        String gone = request.getString("text");
+        for (long limit = SystemClock.uptimeMillis() + timeout; ; SystemClock.sleep(POLL_MS)) {
+          List<Item> left = items();
+          // A screen that cannot be read does not show that the text is gone.
+          if (!left.isEmpty() && match(left, gone, false) == null) return;
           if (SystemClock.uptimeMillis() > limit)
-            throw new NotYet("still shown: " + request.getString("text"));
-          SystemClock.sleep(POLL_MS);
+            throw new NotYet(
+                left.isEmpty() ? "nothing labelled on screen" : "still shown: " + gone);
         }
-        return;
       case "tap":
         Rect at = still(request.getString("text"), timeout);
-        reply.put("x", at.centerX()).put("y", at.centerY());
         swipe(at.centerX(), at.centerY(), at.centerX(), at.centerY(), 50);
         return;
       case "tapxy":
@@ -162,7 +162,7 @@ public final class Driver {
     Rect before = find(text, timeout, true).bounds;
     while (true) {
       SystemClock.sleep(POLL_MS);
-      Item item = match(text, true);
+      Item item = match(items(), text, true);
       if (item != null && item.bounds.equals(before)) return before;
       if (SystemClock.uptimeMillis() > end) throw new NotYet("never stopped moving: " + text);
       before = item == null ? null : item.bounds;
@@ -172,7 +172,7 @@ public final class Driver {
   private static Item find(String text, long timeout, boolean toTap) throws Exception {
     long end = SystemClock.uptimeMillis() + timeout;
     while (true) {
-      Item item = match(text, toTap);
+      Item item = match(items(), text, toTap);
       if (item != null) return item;
       if (SystemClock.uptimeMillis() > end) throw new NotYet("not found: " + text);
       SystemClock.sleep(POLL_MS);
@@ -180,10 +180,10 @@ public final class Driver {
   }
 
   /** To tap: an equal label, else one starting with the text; buttons first. Otherwise: any part. */
-  private static Item match(String text, boolean toTap) {
+  private static Item match(List<Item> shown, String text, boolean toTap) {
     Item best = null;
     int bestScore = 0;
-    for (Item item : items()) {
+    for (Item item : shown) {
       int score = item.label.equals(text) ? 4 : item.label.startsWith(text) ? 2 : 0;
       if (!toTap && item.label.contains(text)) return item;
       if (score > 0 && item.click) score++;

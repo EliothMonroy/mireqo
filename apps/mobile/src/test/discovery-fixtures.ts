@@ -25,7 +25,6 @@ export function context(
       token,
       asOf: '2026-09-18T12:00:00.000Z',
       localDate: '2026-09-18',
-      expiresAt: '2026-09-19T12:00:00.000Z',
     },
     demo: { isDemo: true, referenceDate: '2026-09-18', datasetVersion: 'v2' },
   };

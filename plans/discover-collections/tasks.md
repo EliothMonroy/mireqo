@@ -2,6 +2,8 @@
 
 # Discover collections tasks
 
+The checksum list and `reviewer-current.md` named in this record were removed on 2026-12-28. They are in Git at `6771e47`.
+
 Status as of 2026-09-18: R01-F01 correction independently verified on the current source. Full host checks and focused Android/iOS initial-loading checks passed, including light/dark and enlarged text. T01 is complete and ready for R01 re-review. No commit/push; reviewer verdict remains Changes required until re-review. The checkout inventory and task table below reflect the current implementation.
 
 ## Authoritative records and checkout inventory
@@ -56,7 +58,7 @@ Delegated backend implementer owns only packages/contracts, apps/backend and bac
 - I01–I03 implemented and integrated from backend helper; additive schemas/API, deterministic SQL date rules, signed context-bound cursors,198 fixtures. Helper and integrated real PostgreSQL checks passed.
 - I04–I05 implemented: runtime-validated operations, complete Query identities, independent sections, session date lifecycle, thin full-list route, retained same-scope failures and existing area preference flow. Mobile host tests passed.
 - I06 complete: integrated `pnpm check` and real `pnpm test:integration` passed; final expanded race/lifecycle tests and documentation checks passed;36mobile tests. Source frozen with90-file fingerprint in code-state.sha256. Current-source native feature verification passed on existing Android/iOS native shells; details and precise coverage limits are in implementation.md and native records.
-- T01 complete: independent verification passed; see testing.md and curated reviewer-current.md. R01/R02 not started. No reviewer success or delivery verdict.
+- T01 complete: independent verification passed; see testing.md. R01/R02 not started. No reviewer success or delivery verdict.
 
 Implementation handoff services (historical), coordinator-owned: normal API 3000 restored as PID37756/session48146 `/tmp/mireqo-collections-api-restored.log`; Metro 8081 session 33459 `/tmp/mireqo-collections-metro.log`. Existing dev PostgreSQL54329 and isolated test 54330 reused. Seed reference2026-09-18. No native dependency/build settings changed.
 
@@ -68,7 +70,7 @@ The iOS temporary fault proxy and alternate3002 listener are stopped. Android co
 
 ## Tester → reviewer handoff — 2026-09-18
 
-T01 passed AC01–AC10. Independent full check now includes 37 mobile tests, real PostgreSQL integration passed,111 live API comparisons passed, Android Back/date/category repeat passed, and iOS core native repeat passed 55.256 s. Tester added a focused local-midnight test only; runtime source is unchanged. Current 90-file manifest SHA-256 is `e22eac084621ca39ee7c50f02ac2c2e2e691c6df6ddfd15fef40ac4d646ffc78`. Use self-contained reviewer-current.md for R01; R01/R02 remain unstarted. API now PID 38859/session 12262, log `/tmp/mireqo-tester-api-service.log`. All work remains uncommitted.
+T01 passed AC01–AC10. Independent full check now includes 37 mobile tests, real PostgreSQL integration passed,111 live API comparisons passed, Android Back/date/category repeat passed, and iOS core native repeat passed 55.256 s. Tester added a focused local-midnight test only; runtime source is unchanged. Current 90-file manifest SHA-256 is `e22eac084621ca39ee7c50f02ac2c2e2e691c6df6ddfd15fef40ac4d646ffc78`. R01/R02 remain unstarted. API now PID 38859/session 12262, log `/tmp/mireqo-tester-api-service.log`. All work remains uncommitted.
 
 ## Review correction R01-F01
 

@@ -1,5 +1,7 @@
 # Backend foundation independent review
 
+The checksum list and other evidence files named in this record were removed on 2026-12-28. They are in Git at `6771e47`.
+
 ## Current verdict
 
 Successful (2026-09-07): the implemented foundation meets the agreed goal and AC1–AC10. The two documentation findings below were corrected by the implementer and independently verified by the tester; the reviewer confirmed the corrected wording and unchanged 49-file source manifest. No unresolved finding prevents delivery.

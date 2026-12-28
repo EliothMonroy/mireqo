@@ -1,5 +1,7 @@
 # Android implementer native verification
 
+The screenshots named in this record were removed on 2026-12-28. They are in Git at `6771e47`.
+
 Actual `emulator-5554`, Medium_Phone, reported model `sdk_gphone16k_arm64`, Android17. Coordinator rebuilt/installed native dependencies with the repository Android command (455 tasks; coordinator owns exact build log). Parent implementer operated actual app with adb input/uiautomator, screenshots and native appearance/connectivity controls, 2026-09-07. Metro clear restart after scoped TypeBox CJS resolution fix; actual runtime then passed. API http://127.0.0.1:3000 with adb reverse3000, Metro8081 reverse.
 
 Verified on current app code:

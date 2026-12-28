@@ -78,13 +78,7 @@ The reviewer inspects the code and evidence and writes either **Successful** or 
 
 ### 5. Deliver after success
 
-Only after determining success, the reviewer follows the detailed [delivery rules](reviewer.md#delivery-after-a-successful-verdict):
-
-- Prepend a dated change entry to root `changelog.md`.
-- Add useful potential future functionality to root `backlog_ideas.md` when warranted, without treating ideas as approved scope.
-- Commit task-related changes with `feat - ...`, `fix - ...`, or `task - ...` as appropriate.
-- Push the feature branch and create or update its PR with changes and verification evidence.
-- Perform safe cleanup of task-related temporary branches and worktrees, preserving the open PR's source branch and any unpreserved work.
+Only after determining success, the reviewer follows the [delivery rules](reviewer.md#delivery-after-a-successful-verdict) for the changelog, backlog ideas, commit, push, PR and safe cleanup.
 
 Do not merge, publish, or release as part of this workflow without separate authorization. Report the feature verdict and delivery outcome separately; a failed commit, push, PR operation, or cleanup must remain explicitly incomplete.
 
