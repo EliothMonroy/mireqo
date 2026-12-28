@@ -24,6 +24,7 @@ import {
   pagedSearch,
   searchPage,
 } from '../../test/discovery-fixtures';
+import { scrollList } from '../../test/scroll-list';
 import { EventListScreen } from './EventListScreen';
 
 jest.mock('expo-router', () => ({ useRouter: () => ({ push: jest.fn() }) }));
@@ -792,8 +793,7 @@ test('nothing above or below the rows changes height during a reload once the he
   const screen = await setup();
   await screen.appears('2 events');
   const list = () => screen.view.UNSAFE_getByType(FlatList).props;
-  const scrollTo = (y: number) =>
-    act(() => list().onScroll({ nativeEvent: { contentOffset: { x: 0, y } } }));
+  const scrollTo = (y: number) => scrollList(screen.view, { offset: y });
   act(() =>
     screen.view
       .UNSAFE_getByProps({
@@ -827,14 +827,396 @@ test('nothing above or below the rows changes height during a reload once the he
 test('an empty list shows its error even when no scroll event says the header is back', async () => {
   const screen = await setup();
   await screen.appears('2 events');
-  act(() =>
-    screen.view
-      .UNSAFE_getByType(FlatList)
-      .props.onScroll({ nativeEvent: { contentOffset: { x: 0, y: 900 } } }),
-  );
+  scrollList(screen.view, { offset: 900 });
   search.mockRejectedValue(new Error('Catalog down'));
   screen.apply('Price: Free');
   await screen.appears('Catalog down');
   expect(screen.rows()).toEqual([]);
   expect(screen.view.getByRole('button', { name: 'Try again' })).toBeTruthy();
+});
+
+// ---- Loading ahead ---------------------------------------------------------
+
+const near = (screen: Awaited<ReturnType<typeof setup>>, left = 1600) =>
+  scrollList(screen.view, { left });
+// Every row of the list, also those not rendered yet.
+const loaded = (screen: Awaited<ReturnType<typeof setup>>) =>
+  screen.view
+    .UNSAFE_getByType(FlatList)
+    .props.data.map((event: { id: string }) => event.id);
+
+test('the next page loads two screens before the end, and never without scrolling', async () => {
+  search.mockImplementation(pagedSearch(20));
+  const screen = await setup();
+  await screen.appears('event-6');
+  // At the top of a list whose end is already within two screens.
+  scrollList(screen.view, { offset: 0 }, 1500);
+  // The bounce of a pull.
+  scrollList(screen.view, { offset: -80 }, 1500);
+  near(screen, 1601);
+  await settled();
+  expect(search).toHaveBeenCalledTimes(1);
+  near(screen);
+  expect(search).toHaveBeenCalledTimes(2);
+  await waitFor(() => expect(loaded(screen)).toEqual(numbered(12)));
+  expect(
+    screen.view.getByRole('button', { name: 'Load more events' }),
+  ).toBeTruthy();
+});
+
+test('every page is asked for once, also when a scroll and a tap come together, and the end stops it', async () => {
+  search.mockImplementation(pagedSearch(20));
+  const screen = await setup();
+  await screen.appears('event-6');
+  for (let round = 0; round < 6; round++) {
+    act(() => {
+      near(screen);
+      near(screen, 900);
+      screen.press('Load more events');
+      near(screen, 0);
+    });
+    await settled();
+    if (!screen.view.queryByRole('button', { name: 'Load more events' })) break;
+  }
+  near(screen, 0);
+  await settled();
+  expect(search.mock.calls.map((call) => call[1])).toEqual([
+    null,
+    '6',
+    '12',
+    '18',
+  ]);
+  expect(loaded(screen)).toEqual(numbered(20));
+  expect(screen.shows('You’ve explored this selection.')).toBe(true);
+});
+
+test('a failed next page is asked for again only by its button', async () => {
+  const pending = manual();
+  const screen = await setup();
+  await first(pending);
+  near(screen);
+  await waitFor(() => expect(pending).toHaveLength(2));
+  await act(async () => {
+    void pending[1]!.reject(new Error('Network interrupted'));
+    await Promise.resolve();
+    // The failure may not be on screen yet.
+    near(screen, 100);
+  });
+  await waitFor(() =>
+    expect(
+      screen.view.getByRole('button', { name: 'Retry loading more' }),
+    ).toBeTruthy(),
+  );
+  near(screen, 3000);
+  near(screen, 0);
+  await settled();
+  expect(pending).toHaveLength(2);
+  screen.press('Retry loading more');
+  await waitFor(() => expect(pending).toHaveLength(3));
+  await pending[2]!.resolve();
+  expect(screen.rows()).toHaveLength(2);
+});
+
+test('nothing loads ahead while offline; the next scroll after reconnecting does', async () => {
+  search.mockImplementation(pagedSearch(20));
+  const screen = await setup();
+  await screen.appears('event-6');
+  act(() => onlineManager.setOnline(false));
+  near(screen);
+  near(screen, 0);
+  await settled();
+  expect(search).toHaveBeenCalledTimes(1);
+  expect(
+    screen.view.getByRole('button', { name: 'Load more events' }),
+  ).toBeTruthy();
+  act(() => onlineManager.setOnline(true));
+  await settled();
+  expect(search).toHaveBeenCalledTimes(1);
+  near(screen, 0);
+  await waitFor(() => expect(loaded(screen)).toEqual(numbered(12)));
+  expect(search).toHaveBeenCalledTimes(2);
+});
+
+test('nothing loads ahead while the list is renewed or stale', async () => {
+  search.mockImplementation(pagedSearch(20));
+  let finish!: (value: ReturnType<typeof context>) => void;
+  jest.mocked(getDiscoveryContext).mockImplementation(
+    () =>
+      new Promise((resolve) => {
+        finish = resolve;
+      }),
+  );
+  const screen = await setup();
+  await screen.appears('event-6');
+  screen.press('Refresh events');
+  await waitFor(() => expect(getDiscoveryContext).toHaveBeenCalled());
+  near(screen);
+  await settled();
+  expect(search).toHaveBeenCalledTimes(1);
+  const pending = manual();
+  await act(async () => finish(context('coacalco', 'renewed')));
+  await waitFor(() => expect(pending).toHaveLength(1));
+  expect(
+    screen.view.getByRole('button', { name: 'Load more events' }).props
+      .accessibilityState,
+  ).toEqual({ disabled: true });
+  near(screen);
+  await settled();
+  expect(pending).toHaveLength(1);
+  await pending[0]!.resolve(
+    searchPage(pending[0]!.scope, numbered(6), '6', 20),
+  );
+  near(screen);
+  expect(pending).toHaveLength(2);
+  expect(pending[1]).toMatchObject({
+    cursor: '6',
+    scope: { context: 'renewed' },
+  });
+});
+
+test('nothing loads ahead while a filter loads, and its result starts with one page', async () => {
+  const pending = manual();
+  const screen = await setup();
+  await first(pending);
+  near(screen);
+  await waitFor(() => expect(pending).toHaveLength(2));
+  screen.apply('Price: Free');
+  await waitFor(() => expect(pending).toHaveLength(3));
+  near(screen, 0);
+  await settled();
+  expect(pending).toHaveLength(3);
+  await pending[2]!.resolve();
+  await settled();
+  expect(pending).toHaveLength(3);
+  expect(screen.rows()).toEqual(['any/all/free/any#1']);
+  near(screen);
+  expect(pending).toHaveLength(4);
+  expect(pending[3]).toMatchObject({
+    cursor: 'n',
+    scope: { search: { price: 'free' } },
+  });
+});
+
+test('loading ahead only adds rows after those being read', async () => {
+  const pending = manual();
+  const screen = await setup();
+  await first(pending);
+  const data = () => screen.view.UNSAFE_getByType(FlatList).props.data;
+  const before = data();
+  const footer: string[] = [];
+  const look = () =>
+    footer.push(
+      screen.view.queryByLabelText('Loading more events')
+        ? 'loading'
+        : screen.view.queryByRole('button', { name: 'Load more events' })
+          ? 'button'
+          : 'end',
+    );
+  look();
+  near(screen);
+  await settled();
+  look();
+  for (const left of [1200, 600, 0]) {
+    near(screen, left);
+    await settled();
+    look();
+  }
+  expect(data()).toEqual(before);
+  await pending[1]!.resolve();
+  look();
+  expect(footer).toEqual([
+    'button',
+    'loading',
+    'loading',
+    'loading',
+    'loading',
+    'end',
+  ]);
+  expect(data()[0]).toBe(before[0]);
+  expect(data()).toHaveLength(2);
+});
+
+test('an expired context stops loading ahead until the list is restarted', async () => {
+  const pending = manual();
+  const screen = await setup();
+  await first(pending);
+  near(screen);
+  await waitFor(() => expect(pending).toHaveLength(2));
+  await pending[1]!.reject(new CatalogError('INVALID_REQUEST', 'Expired'));
+  await settled();
+  for (const left of [1500, 700, 0, -60, 1200]) near(screen, left);
+  await settled();
+  expect(pending).toHaveLength(2);
+  expect(screen.rows()).toHaveLength(1);
+  expect(
+    screen.view.getByRole('button', { name: 'Restart list' }),
+  ).toBeTruthy();
+});
+
+test('leaving the list cancels the page that loads ahead', async () => {
+  const pending = manual();
+  const screen = await setup();
+  await first(pending);
+  near(screen);
+  await waitFor(() => expect(pending).toHaveLength(2));
+  const signal = search.mock.calls[1]![3]!;
+  expect(signal.aborted).toBe(false);
+  screen.view.unmount();
+  expect(signal.aborted).toBe(true);
+});
+
+test('a new day in mid-page drops that page and keeps as many rows', async () => {
+  const pending = manual();
+  const screen = await setup();
+  await waitFor(() => expect(pending).toHaveLength(1));
+  await pending[0]!.resolve(
+    searchPage(pending[0]!.scope, numbered(6), '6', 20),
+  );
+  await settled();
+  near(screen);
+  await waitFor(() => expect(pending).toHaveLength(2));
+  session('tomorrow', '2026-09-19');
+  screen.rerender();
+  await waitFor(() => expect(pending).toHaveLength(3));
+  expect(search.mock.calls[1]![3]!.aborted).toBe(true);
+  // The old page arrives late, and the reader keeps scrolling.
+  await pending[1]!.resolve();
+  near(screen, 0);
+  await settled();
+  expect(pending).toHaveLength(3);
+  expect(loaded(screen)).toEqual(numbered(6));
+  await pending[2]!.resolve(
+    searchPage(pending[2]!.scope, numbered(6), '6', 20),
+  );
+  await settled();
+  near(screen);
+  expect(pending).toHaveLength(4);
+  expect(pending[3]).toMatchObject({
+    cursor: '6',
+    scope: { context: 'tomorrow' },
+  });
+});
+
+// Defect D1. Append to EventListScreen.states.test.tsx. Fails on eae5593a.
+test('a page is not followed by another before its rows are laid out', async () => {
+  search.mockImplementation(pagedSearch(40));
+  const screen = await setup();
+  await screen.appears('event-6');
+  near(screen, 1500);
+  await waitFor(() => expect(loaded(screen)).toEqual(numbered(12)));
+  // The page is in the list, but the native content is still as tall as before.
+  near(screen, 1490);
+  near(screen, 1480);
+  await settled();
+  expect(search).toHaveBeenCalledTimes(2);
+  // Its rows are laid out: 2,580 dp more. Then the reader comes near the end.
+  scrollList(screen.view, { left: 4000 }, 6580);
+  expect(search).toHaveBeenCalledTimes(2);
+  scrollList(screen.view, { left: 1600 }, 6580);
+  await waitFor(() => expect(search).toHaveBeenCalledTimes(3));
+});
+
+// Asks for the second page at a height of 4,000 dp and lets it arrive.
+async function pageArrived() {
+  search.mockImplementation(pagedSearch(40));
+  const screen = await setup();
+  await screen.appears('event-6');
+  near(screen, 1500);
+  await waitFor(() => expect(loaded(screen)).toEqual(numbered(12)));
+  return screen;
+}
+
+test.each([
+  ['the footer grows', 4049, 400, 2],
+  ['the footer shrinks', 3951, 400, 2],
+  ['one short row is laid out', 4200, 400, 3],
+  ['larger text', 9000, 400, 3],
+  ['smaller text makes the list shorter', 3700, 400, 3],
+  ['a turned phone keeps the height by chance', 4000, 800, 3],
+])(
+  'after a page arrives, %s: height %i, width %i gives %i requests',
+  async (_, height, width, requests) => {
+    const screen = await pageArrived();
+    scrollList(screen.view, { left: 1000 }, height, width);
+    await settled();
+    expect(search).toHaveBeenCalledTimes(requests);
+  },
+);
+
+test('a page dropped by a filter change can be loaded ahead again at the same height', async () => {
+  const pending = manual();
+  const screen = await setup();
+  await first(pending);
+  near(screen);
+  await waitFor(() => expect(pending).toHaveLength(2));
+  screen.apply('Price: Free');
+  await waitFor(() => expect(pending).toHaveLength(3));
+  await pending[2]!.resolve();
+  // Another list, with the same height by chance.
+  near(screen);
+  await waitFor(() => expect(pending).toHaveLength(4));
+  screen.press('Remove filter: Free');
+  await settled();
+  near(screen);
+  await waitFor(() => expect(pending).toHaveLength(5));
+  expect(pending[4]).toMatchObject({
+    cursor: 'n',
+    scope: { search: { price: 'any' } },
+  });
+});
+
+test('a refresh that shortens the list does not stop loading ahead', async () => {
+  const screen = await pageArrived();
+  search.mockImplementation(async (scope, cursor) =>
+    pagedSearch(8)(scope, cursor, 6),
+  );
+  jest
+    .mocked(getDiscoveryContext)
+    .mockResolvedValue(context('coacalco', 'renewed'));
+  screen.press('Refresh events');
+  await waitFor(() => expect(loaded(screen)).toEqual(numbered(6)));
+  const before = search.mock.calls.length;
+  near(screen);
+  await waitFor(() => expect(loaded(screen)).toEqual(numbered(8)));
+  expect(search).toHaveBeenCalledTimes(before + 1);
+});
+
+test('when the size gives no sign of new rows, the button loads and loading ahead goes on', async () => {
+  const screen = await pageArrived();
+  // Smaller text removed what the new page added.
+  for (const left of [1500, 800, 0]) scrollList(screen.view, { left }, 4150);
+  await settled();
+  expect(loaded(screen)).toEqual(numbered(12));
+  screen.press('Load more events');
+  await waitFor(() => expect(loaded(screen)).toEqual(numbered(18)));
+  scrollList(screen.view, { left: 1000 }, 6700);
+  await waitFor(() => expect(loaded(screen)).toEqual(numbered(24)));
+});
+
+test('a page that arrives after a retry does not start another before it is laid out', async () => {
+  const pending = manual();
+  const screen = await setup();
+  await waitFor(() => expect(pending).toHaveLength(1));
+  const deliver = async (index: number, from: number) => {
+    const { scope } = pending[index]!;
+    await pending[index]!.resolve(
+      searchPage(scope, numbered(from + 6).slice(from), String(from + 6), 40),
+    );
+    await settled();
+  };
+  await deliver(0, 0);
+  near(screen);
+  await waitFor(() => expect(pending).toHaveLength(2));
+  await pending[1]!.reject(new Error('Network interrupted'));
+  await settled();
+  screen.press('Retry loading more');
+  await waitFor(() => expect(pending).toHaveLength(3));
+  await deliver(2, 6);
+  // The error notice and then the loading indicator changed the footer.
+  scrollList(screen.view, { left: 100 }, 4120);
+  scrollList(screen.view, { left: 80 }, 4049);
+  await settled();
+  expect(pending).toHaveLength(3);
+  scrollList(screen.view, { left: 1500 }, 6580);
+  expect(pending).toHaveLength(4);
 });
