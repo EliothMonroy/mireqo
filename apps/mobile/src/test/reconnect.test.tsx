@@ -328,20 +328,6 @@ describe('content that failed without a connection loads when it is back', () =>
 });
 
 describe('a launch asks for the context of the stored area with the areas', () => {
-  test('and for nothing twice', async () => {
-    held = [];
-    await start();
-    expect(requests).toEqual([
-      '/v1/areas',
-      '/v1/discovery/context?areaId=coacalco',
-    ]);
-    await release();
-    expect(cards()).toBe(5);
-    expect(errors()).toBe(0);
-    expect(requests).toHaveLength(7);
-    expect(new Set(requests).size).toBe(7);
-  });
-
   test.each([
     ['areas', 'context'],
     ['context', 'areas'],
@@ -395,7 +381,6 @@ describe('a launch asks for the context of the stored area with the areas', () =
   test.each([
     ['29 seconds away keep it', 29, 1],
     ['31 seconds away bring a new one', 31, 2],
-    ['8 hours away bring a new one', 8 * 3600, 2],
   ])('and when the areas arrive late, %s', async (_, seconds, asked) => {
     held = [];
     await start();

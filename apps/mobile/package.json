@@ -28,7 +28,7 @@
     "ios": "node ../../scripts/native.mjs ios",
     "lint": "eslint .",
     "typecheck": "tsc --noEmit",
-    "test": "jest --runInBand --forceExit"
+    "test": "jest --forceExit"
   },
   "dependencies": {
     "@mireqo/contracts": "workspace:*",

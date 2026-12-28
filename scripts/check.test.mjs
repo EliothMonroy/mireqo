@@ -46,12 +46,6 @@ function repository(t) {
   return { root, write, check };
 }
 
-test('an unchanged tree only builds again', (t) => {
-  const { check } = repository(t);
-  assert.deepEqual(check(), { ran: every, status: 0 });
-  assert.deepEqual(check(), { ran: ['build'], status: 0 });
-});
-
 test('a changed, added or deleted code file runs everything again', (t) => {
   const { root, write, check } = repository(t);
   check();

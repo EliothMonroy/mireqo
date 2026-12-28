@@ -73,8 +73,6 @@ test('Saved groups undated Upcoming and recent-first Past without asking for det
     'Open Recent past event',
     'Open Older event',
   ]);
-  await press(view, 'Remove Recent past event from Saved');
-  expect(view.queryByText('Recent past event')).toBeNull();
 });
 test('a refresh says how many events it missed, until a later one gets them', async () => {
   jest

@@ -175,6 +175,8 @@ test('a tap before onboarding opens the event and returns to Welcome', async () 
 test.each([
   ['an invalid event', 'mireqo.reminder:../../about'],
   ['another notification', 'demo:coacalco:01'],
+  // As long as our own prefix, which must not simply be cut off.
+  ['a notification with a prefix as long as ours', 'another.message:one'],
 ])('a tap naming %s opens nothing', async (_, identifier) => {
   const { hydrate } = await start();
   await hydrate();

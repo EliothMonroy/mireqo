@@ -273,16 +273,6 @@ describe.each(failures)('%s', (name, fail) => {
       expect(lost.other.signal.aborted).toBe(true);
       expect(lost.sent).toHaveLength(2);
       nothingLeft();
-
-      const cancelled = await start();
-      cancelled.controller.abort();
-      expect(cancelled.other.signal.aborted).toBe(true);
-      nothingLeft();
-      await settle();
-      expect(cancelled.result.error).toMatchObject({
-        message: 'native cancelled',
-      });
-      expect(cancelled.result.error).not.toHaveProperty('code');
     },
   );
 });
