@@ -12,11 +12,23 @@ import {
 import type { Catalog } from '../src/catalog.ts';
 import { CatalogError } from '../src/catalog-model.ts';
 import { createApp } from '../src/app.ts';
-import { connect, defaultTimeouts } from '../src/db/database.ts';
+import {
+  connect,
+  defaultTimeouts,
+  ready,
+  type Database,
+} from '../src/db/database.ts';
 import { createSigner } from '../src/signing.ts';
 import { fakePostgres } from './fake-postgres.ts';
 import { ESLint } from 'eslint';
-import { sql } from 'kysely';
+import {
+  DummyDriver,
+  Kysely,
+  PostgresAdapter,
+  PostgresIntrospector,
+  PostgresQueryCompiler,
+  sql,
+} from 'kysely';
 import {
   config,
   requireTestTarget,
@@ -255,6 +267,23 @@ test('the API and worker give up on a slow database quickly by default', () => {
     statement_timeout: 2000,
     query_timeout: 2500,
   });
+});
+
+test('readiness asks the database once', async () => {
+  const statements: string[] = [];
+  const db = new Kysely<Database>({
+    dialect: {
+      createAdapter: () => new PostgresAdapter(),
+      createDriver: () => new DummyDriver(),
+      createIntrospector: (kysely) => new PostgresIntrospector(kysely),
+      createQueryCompiler: () => new PostgresQueryCompiler(),
+    },
+    log({ query }) {
+      statements.push(query.sql);
+    },
+  });
+  await ready(db);
+  assert.equal(statements.length, 1, statements.join('\n'));
 });
 
 test('a lost database connection is reported and the next query connects again', async (t) => {

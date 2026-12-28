@@ -73,18 +73,24 @@ export function connect(url: string, timeouts = defaultTimeouts) {
   pool.on('error', () => {});
   return new Kysely<Database>({ dialect: new PostgresDialect({ pool }) });
 }
+// One statement, because each one waits for a trip to the database. It fails when a
+// table, a column or PostGIS is missing; tables without rows are fine.
 export async function ready(db: Kysely<Database>) {
-  await db.selectFrom('import_runs').select('id').limit(1).execute();
-  await db.selectFrom('browse_areas').select('id').limit(1).execute();
   await db
-    .selectFrom('catalog_events')
-    .select(['id', 'details', 'search_text'])
-    .limit(1)
+    .selectNoFrom((eb) => [
+      eb.exists(eb.selectFrom('import_runs').select('id')).as('runs'),
+      eb.exists(eb.selectFrom('browse_areas').select('id')).as('areas'),
+      eb
+        .exists(
+          eb
+            .selectFrom('catalog_events')
+            .select(['id', 'details', 'search_text']),
+        )
+        .as('events'),
+      eb
+        .exists(eb.selectFrom('catalog_source_records').select('event_id'))
+        .as('sources'),
+      sql<string>`postgis_version()`.as('postgis'),
+    ])
     .execute();
-  await db
-    .selectFrom('catalog_source_records')
-    .select('event_id')
-    .limit(1)
-    .execute();
-  await sql`select postgis_version()`.execute(db);
 }
