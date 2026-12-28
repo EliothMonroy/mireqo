@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useCallback, useState, useSyncExternalStore } from 'react';
 import {
   searchCriteria,
   type DiscoveryCategory,
@@ -6,6 +6,7 @@ import {
   type DiscoveryEventsResponse,
 } from '@mireqo/contracts';
 import {
+  notifyManager,
   useQuery,
   useQueryClient,
   type UseQueryResult,
@@ -94,9 +95,20 @@ function matchesScope(page: DiscoveryEventsResponse, scope: DiscoveryScope) {
 
 export function useDiscoveryRefresh(areaId: string) {
   const client = useQueryClient();
-  const [error, setError] = useState<string | null>(null);
+  const [failure, setFailure] = useState<{
+    message: string | null;
+    renewedAt: number;
+  } | null>(null);
+  const subscribe = useCallback(
+    (listener: () => void) =>
+      client.getQueryCache().subscribe(notifyManager.batchCalls(listener)),
+    [client],
+  );
+  const lastRenewal = () =>
+    client.getQueryState(['discovery-context', areaId])?.dataUpdatedAt ?? 0;
+  const renewedAt = useSyncExternalStore(subscribe, lastRenewal);
   async function refresh() {
-    setError(null);
+    setFailure(null);
     try {
       // Use the shared query so overlapping foreground/manual renewals are
       // deduplicated and cannot install an older response over a newer one.
@@ -106,10 +118,15 @@ export function useDiscoveryRefresh(areaId: string) {
         staleTime: 0,
       });
       return next;
-    } catch (failure) {
-      setError(discoveryError(failure));
+    } catch (error) {
+      setFailure({ message: discoveryError(error), renewedAt: lastRenewal() });
       return null;
     }
   }
-  return { error, refresh };
+  // A failure is over once any renewal succeeds, such as the one that follows
+  // when the connection returns.
+  return {
+    error: failure?.renewedAt === renewedAt ? failure.message : null,
+    refresh,
+  };
 }
