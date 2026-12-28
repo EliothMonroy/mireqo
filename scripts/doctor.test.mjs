@@ -1,4 +1,8 @@
 import assert from 'node:assert/strict';
+import { spawnSync } from 'node:child_process';
+import { mkdtempSync, rmSync, symlinkSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import path from 'node:path';
 import test from 'node:test';
 import { inspectHost, nativeEnvironment, repositoryRoot } from './doctor.mjs';
 
@@ -64,4 +68,17 @@ test('honors configured Android SDK without overwriting unrelated environment', 
       BUNDLE_APP_CONFIG: `${repositoryRoot}.bundle`,
     },
   );
+});
+test('starting it through a symbolic link does not look like a pass', (t) => {
+  const directory = mkdtempSync(path.join(tmpdir(), 'mireqo-doctor-'));
+  t.after(() => rmSync(directory, { recursive: true, force: true }));
+  const link = path.join(directory, 'link');
+  symlinkSync(repositoryRoot, link);
+  const { status, stderr } = spawnSync(
+    process.execPath,
+    [path.join(link, 'scripts/doctor.mjs'), 'bogus'],
+    { encoding: 'utf8' },
+  );
+  assert.match(stderr, /Unknown doctor scope: bogus/);
+  assert.equal(status, 1);
 });

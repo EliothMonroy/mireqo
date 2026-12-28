@@ -118,7 +118,7 @@ function build(version) {
 
 // Talks to the adb server directly, which avoids starting an adb process per step.
 async function connect(device) {
-  const socket = net.connect(5037, '127.0.0.1');
+  const socket = net.connect(env.ANDROID_ADB_SERVER_PORT ?? 5037, '127.0.0.1');
   await new Promise((resolve, reject) =>
     socket.once('connect', resolve).once('error', reject),
   );
@@ -196,7 +196,10 @@ async function main(args) {
     run(adb, ['devices'], { encoding: 'utf8' }),
     env.ANDROID_SERIAL,
   );
-  const connection = await helper(device);
+  // Screenshots need no helper, and to stop one it must not be started first.
+  const connection = steps.every(({ op }) => op === 'shot' || op === 'stop')
+    ? await connect(device)
+    : await helper(device);
   try {
     for (const [index, step] of steps.entries())
       try {
@@ -205,7 +208,7 @@ async function main(args) {
         throw new Error(`Step ${index + 1} "${args[index]}": ${error.message}`);
       }
   } finally {
-    connection.close();
+    connection?.close();
   }
 }
 
@@ -214,9 +217,16 @@ async function perform(step, connection, device, timeout) {
     const png = run(adb, ['-s', device, 'exec-out', 'screencap', '-p'], {
       maxBuffer: 64 * 1024 * 1024,
     });
+    // adb reports no failure of screencap and mixes its messages into the output.
+    if (png.toString('latin1', 1, 4) !== 'PNG')
+      throw new Error(
+        `no image from the device: ${png.toString('utf8', 0, 200)}`,
+      );
     writeFileSync(step.file, png);
     return;
   }
+  // Only stop can come here without a helper, and then there is nothing to stop.
+  if (!connection) return;
   // Short requests, so that a command that is interrupted does not hold up the next one.
   const end = Date.now() + timeout;
   let reply;

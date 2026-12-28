@@ -2,6 +2,8 @@ packages:
   - apps/*
   - packages/*
 
+saveExact: true
+
 # Explicitly approved dependency build hooks.
 allowBuilds:
   unrs-resolver: true

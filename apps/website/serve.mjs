@@ -3,9 +3,7 @@ import { readFile } from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-const publicRoot = path.resolve(
-  fileURLToPath(new URL('public', import.meta.url)),
-);
+const publicRoot = fileURLToPath(new URL('public', import.meta.url));
 const host = '127.0.0.1';
 const port = Number(process.env.PORT || 4173);
 
@@ -16,24 +14,23 @@ const types = new Map([
   ['.png', 'image/png'],
   ['.ico', 'image/x-icon'],
   ['.webmanifest', 'application/manifest+json'],
-  ['.json', 'application/json'],
 ]);
 
 function fileFromRequest(urlPath) {
   const relative = urlPath === '/' ? 'index.html' : urlPath.replace(/^\/+/, '');
   const resolved = path.resolve(publicRoot, relative);
-  if (
-    resolved !== publicRoot &&
-    !resolved.startsWith(`${publicRoot}${path.sep}`)
-  ) {
-    return null;
-  }
-  return resolved;
+  return resolved.startsWith(`${publicRoot}${path.sep}`) ? resolved : null;
 }
 
 const server = createServer(async (request, response) => {
-  const url = new URL(request.url ?? '/', `http://${host}`);
-  const file = fileFromRequest(decodeURIComponent(url.pathname));
+  let file;
+  try {
+    const url = new URL(request.url, `http://${host}`);
+    file = fileFromRequest(decodeURIComponent(url.pathname));
+  } catch {
+    response.writeHead(400).end('Bad request');
+    return;
+  }
   if (!file) {
     response.writeHead(403).end('Forbidden');
     return;
@@ -52,5 +49,7 @@ const server = createServer(async (request, response) => {
 });
 
 server.listen(port, host, () => {
-  process.stdout.write(`Mireqo website http://${host}:${port}/\n`);
+  process.stdout.write(
+    `Mireqo website http://${host}:${server.address().port}/\n`,
+  );
 });

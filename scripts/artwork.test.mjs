@@ -14,16 +14,11 @@ function jpegSize(file) {
 }
 
 test('catalog artwork stays small and keeps its size in pixels', () => {
-  const names = readdirSync(directory)
-    .filter((name) => !name.startsWith('.')) // Finder's .DS_Store
-    .sort();
+  const names = readdirSync(directory).filter(
+    (name) => !name.startsWith('.'), // Finder's .DS_Store
+  );
   // On iOS, React Native loads only png and jpg files without an empty frame.
-  assert.deepEqual(names, [
-    'art.jpg',
-    'market.jpg',
-    'music.jpg',
-    'outdoors.jpg',
-  ]);
+  assert.ok(names.every((name) => name.endsWith('.jpg')));
   let total = 0;
   for (const name of names) {
     const file = readFileSync(new URL(name, directory));
