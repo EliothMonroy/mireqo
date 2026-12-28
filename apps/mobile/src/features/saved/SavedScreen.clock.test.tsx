@@ -253,3 +253,33 @@ test('an event saved or changed while Saved is shown still leaves on time', asyn
   expect(shown()).toEqual([]);
   await act(() => store.settled());
 });
+
+test('a change draws only the cards it affects', async () => {
+  const events = [
+    ends('ending', minute),
+    ends('a', 60 * minute),
+    ends('b', 60 * minute),
+    undated,
+  ];
+  const { store, show, press, shown } = await saved(events);
+  const drawn = () => mockCards.splice(0);
+  act(() => store.toggle(ends('new', 30 * minute)));
+  await act(() => store.settled());
+  expect(drawn()).toEqual(['new']);
+  press('Remove a from Saved');
+  await act(() => store.settled());
+  expect(shown()).toEqual(['ending', 'new', 'b', 'undated']);
+  expect(drawn()).toEqual([]);
+  // A refresh draws an event once, not again when it is stored.
+  act(() =>
+    store.enrich({ ...events[2]!, refreshedAt: at(1) }, store.revision('b')),
+  );
+  await act(() => store.settled());
+  expect(drawn()).toEqual(['b']);
+  show(false);
+  show(true);
+  expect(drawn()).toEqual([]);
+  await wait(minute);
+  expect(shown()).toEqual(['new', 'b', 'undated']);
+  expect(drawn()).toEqual([]);
+});
