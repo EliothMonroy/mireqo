@@ -258,6 +258,12 @@ Root navigation
 
 Visual design and the styling-library choice are deferred. Follow the UI specification's content hierarchy and state behavior in the meantime.
 
+### Worklets
+
+`react-native-worklets` is installed (`package.json` lists it, and without that entry `react-native-drawer-layout` would bring it back) but left out of every bundle that Metro makes, development builds included. As soon as it loads, it starts a frame loop that never stops, also while the phone is locked. Mireqo does not use it, but on Android `expo-router` loads `@expo/ui`, which loads Worklets if it can. The iOS bundle never contained either; the rule applies there too, so that both platforms refuse the same imports. The block in `apps/mobile/metro.config.cjs` makes it "not installed": `@expo/ui` then works without it, and any import that must have it (Reanimated, `expo-router/drawer`) stops the build with a message.
+
+Native stack, tabs, `Modal` and React Native's `Animated` do not need Worklets. A `no-restricted-syntax` lint rule in `apps/mobile/eslint.config.cjs` reports what would otherwise fail silently: `'worklet'` callbacks, an optional `require`, and any import of `@expo/ui`, some parts of which throw or do less without Worklets. An `@expo/ui` part that works without them may be allowed on its line with an ESLint comment. To adopt Reanimated or Worklets, remove the block, the lint rule and `scripts/worklets.test.mjs`, and measure the idle cost again. The native libraries are still in the app.
+
 ## Verification boundaries
 
 Follow the proportionate verification policy in [implement_new_feature.md](implement_new_feature.md#verification-and-completion). The architecture should make these behaviors independently verifiable:
@@ -301,7 +307,7 @@ Kysely data access stays in backend modules. Versioned migrations create PostGIS
 
 ## Implemented Discover slice
 
-`bootstrap/AppProviders` owns Query lifecycle/connectivity and the SQLite preference store. `bootstrap/DiscoverExperience` composes independent Discover and location features; routes remain thin. Responses are runtime-validated before Query cache insertion; query keys include area, cancellation prevents wasted requests, and serialized preference writes preserve the latest intent. Hydration finishes before event lookup. Unknown stored areas return to selection; failed local writes surface recovery. Only selected area is persisted, not event catalogs.
+`bootstrap/AppProviders` owns Query lifecycle/connectivity and the SQLite preference store. When `expo-network` reports the connection back, failed requests of open screens are sent again once, unless the answer would be the same (refused or unreadable), the app is in the background (returning to it renews them), or only a next page failed (it keeps its button). `bootstrap/DiscoverExperience` composes independent Discover and location features; routes remain thin. Responses are runtime-validated before Query cache insertion; query keys include area, cancellation prevents wasted requests, and serialized preference writes preserve the latest intent. Hydration finishes before event lookup. Unknown stored areas return to selection; failed local writes surface recovery. Only selected area is persisted, not event catalogs.
 
 Migration003 adds indexed exact area membership, JSON event summaries with identity/discriminant constraints, and stable demo source references. Explicit `db:seed:demo` transactionally updates only reserved demo identities. Serving and seeding refuse production and targets outside allowlisted local development/test databases. The empty worker source registry and operational import records remain unchanged. Original bundled art is illustrative, not provider imagery. Demo provenance and seed reference date appear on Discover; reads never advance fixture dates.
 

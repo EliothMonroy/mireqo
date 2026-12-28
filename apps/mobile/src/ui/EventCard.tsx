@@ -3,10 +3,10 @@ import { Image, Pressable, StyleSheet, Text, View } from 'react-native';
 import type { EventSummary } from '@mireqo/contracts';
 import { useTheme } from './theme';
 const artwork = {
-  music: require('../../assets/catalog/music.png'),
-  market: require('../../assets/catalog/market.png'),
-  art: require('../../assets/catalog/art.png'),
-  outdoors: require('../../assets/catalog/outdoors.png'),
+  music: require('../../assets/catalog/music.jpg'),
+  market: require('../../assets/catalog/market.jpg'),
+  art: require('../../assets/catalog/art.jpg'),
+  outdoors: require('../../assets/catalog/outdoors.jpg'),
 };
 export function EventCard({
   event,

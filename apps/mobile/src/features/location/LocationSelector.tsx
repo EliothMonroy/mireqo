@@ -58,7 +58,7 @@ export function LocationSelector({
         {!onClose && !title && (
           <Image
             accessible={false}
-            source={require('../../../assets/catalog/market.png')}
+            source={require('../../../assets/catalog/market.jpg')}
             style={styles.hero}
           />
         )}
