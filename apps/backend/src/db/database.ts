@@ -69,6 +69,12 @@ export function connect(url: string, timeouts = defaultTimeouts) {
       ),
     ),
   );
+  // After `query_timeout` the connection still waits for its answer, and the pool
+  // would hand it out again. Ending it here makes the pool drop it. A query that
+  // the server canceled has been answered, so that connection stays.
+  pool.on('release', (_error, client) => {
+    if ('_activeQuery' in client && client._activeQuery) void client.end();
+  });
   // Repeats what the connection itself has just reported.
   pool.on('error', () => {});
   return new Kysely<Database>({ dialect: new PostgresDialect({ pool }) });
