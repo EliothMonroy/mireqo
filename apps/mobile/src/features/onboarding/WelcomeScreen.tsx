@@ -13,7 +13,7 @@ export function WelcomeScreen({ onStart }: { onStart: () => void }) {
       <ScrollView contentContainerStyle={[styles.content, local.content]}>
         <Image
           accessible={false}
-          source={require('../../../assets/catalog/market.png')}
+          source={require('../../../assets/catalog/market.jpg')}
           style={local.picture}
         />
         <Text

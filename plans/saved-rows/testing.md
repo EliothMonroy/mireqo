@@ -37,22 +37,22 @@ Cards drawn are as reported at 5, 20 and 100 saved, also with reminders off. Jav
 | ----- | ------------- | ---------------- | ------------- | --------------- |
 | 5     | 21 → 12       | 19 → 12          | 5.4 → 2.0     | 18 → 13         |
 | 20    | 39 → 13       | 37 → 13          | 15 → 2.0      | 26 → 13         |
-| 100   | 126 → 15      | 139 → 15         | 61 → 3.4      | 79 → 14         |
+| 100   | 127 → 15      | 140 → 15         | 61 → 3.4      | 79 → 14         |
 
 At 100, "about 10 times" is right for removing (9 to 10 times) and for an event that ends (18 times). Saving is 8 times and returning 5 to 6 times. At 5 nothing reaches 3 times.
 
-**First open** (n = 17 at 20 and 100): 28 → 30 ms at 20, and 83 → 85 ms at 100. A little slower rather than faster.
+**First open** (n = 17 at 20 and 100): 28 → 31 ms at 20, and 83 → 84 ms at 100. A little slower rather than faster.
 
 **Past to Upcoming at 100 is slower**, which the implementer had put down to the JIT:
 
-- Between the other actions: 56 → 71 ms, in every process and in both orders, without overlap (n = 27).
+- Between the other actions: 57 → 71 ms, in every process and in both orders, without overlap (n = 27).
 - Repeated on its own: 62 → 64 ms (n = 80); with a garbage collection before each switch 61 → 66 ms (n = 40).
 
 So drawing new rows costs a few ms more at 100, and the rest depends on what ran before. The cause of that rest was not found. At 20 it is 1 ms.
 
 ## Checks
 
-The implementer's full check covers this state. The reviewer runs it again on the state merged with `main`.
+`pnpm run check` on the state merged with `main` at `16e758d`: exit 0; mobile 63 suites, 513 tests.
 
 ## Not verified
 
