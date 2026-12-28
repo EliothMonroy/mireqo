@@ -4,11 +4,13 @@ import {
   type DiscoveryCategory,
   type DiscoveryDate,
   type DiscoveryEventsResponse,
+  type SearchEventsResponse,
 } from '@mireqo/contracts';
 import {
   notifyManager,
   useQuery,
   useQueryClient,
+  type QueryClient,
   type UseQueryResult,
 } from '@tanstack/react-query';
 import {
@@ -20,7 +22,12 @@ import {
 import { discoveryError } from './discovery-session';
 import { CatalogError } from './catalog';
 import { useRetainedData } from './retained-data';
-import { getSearchEvents, sameCriteria } from './search-catalog';
+import {
+  getSearchEvents,
+  sameCriteria,
+  searchIdentity,
+  type SearchScope,
+} from './search-catalog';
 import { listFilters, listRequest } from '../domain/list-filters';
 export function useDiscoveryPreview(scope: DiscoveryScope) {
   const query = useQuery({
@@ -49,9 +56,9 @@ export function useRecommendedPreview({
 }) {
   const { fixed, initial } = listFilters({ date, interests });
   const search = listRequest(fixed, initial);
-  const identity = JSON.stringify([areaId, searchCriteria(search)]);
+  const identity = searchIdentity(areaId, search);
   const query = useQuery({
-    queryKey: ['recommended', context, identity],
+    queryKey: recommendedKey(context, identity),
     queryFn: ({ signal }) =>
       getSearchEvents({ areaId, context, search }, null, 2, signal),
     staleTime: Infinity,
@@ -64,6 +71,37 @@ export function useRecommendedPreview({
         : undefined,
   });
   return previewState(query, useRetainedData(query.data, identity));
+}
+const recommendedKey = (context: string, identity: string) =>
+  ['recommended', context, identity] as const;
+// The section of Discover that a full list belongs to, if it is loaded in the
+// same snapshot and has more events than it shows. Both start with the same
+// events: the API filters and orders them alike.
+export function loadedSection(
+  client: QueryClient,
+  { areaId, context, search }: SearchScope,
+) {
+  const identity = searchIdentity(areaId, search);
+  const page =
+    client.getQueryData<SearchEventsResponse>(
+      recommendedKey(context, identity),
+    ) ??
+    client
+      .getQueriesData<DiscoveryEventsResponse>({
+        queryKey: ['discovery', areaId, context],
+      })
+      .map(([, section]) => section)
+      .find((section) => {
+        if (!section) return false;
+        const { date, category, collection } = section.filters;
+        const { fixed, initial } = listFilters({
+          date,
+          category: category ?? undefined,
+          collection: collection ?? undefined,
+        });
+        return searchIdentity(areaId, listRequest(fixed, initial)) === identity;
+      });
+  return page?.nextCursor ? page : undefined;
 }
 function previewState<T>(query: UseQueryResult<T>, data: T | undefined) {
   return {

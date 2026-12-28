@@ -64,6 +64,7 @@ export function EventListScreen({
     scope.context,
     listRequest(list.fixed, filters),
     true,
+    true,
   );
   const previousSessionToken = useRef(session.context?.context.token);
   useEffect(() => {
@@ -164,7 +165,10 @@ export function EventListScreen({
                 accessibilityLiveRegion="polite"
                 style={[styles.heading, { color: theme.text }]}
               >
-                {first.total} {first.total === 1 ? 'event' : 'events'}
+                {/* The line is there before the count, so nothing moves. */}
+                {first.total === null
+                  ? 'Events'
+                  : `${first.total} ${first.total === 1 ? 'event' : 'events'}`}
               </Text>
             )}
             <EventListNotices
@@ -209,18 +213,28 @@ export function EventListScreen({
           ) : null
         }
         ListFooterComponent={
-          <EventListFooter
-            loadingMore={result.isFetchingNextPage}
-            moreError={result.isFetchNextPageError ? result.message : null}
-            restart={result.restart}
-            stale={result.stale}
-            hasNextPage={result.hasNextPage}
-            hasItems={result.items.length > 0}
-            onLoadMore={result.loadMore}
-            onRefresh={() => {
-              void refresh();
-            }}
-          />
+          result.partial && result.isFetching ? (
+            <EventCardPlaceholders label="Loading events" />
+          ) : (
+            <EventListFooter
+              loadingMore={result.isFetchingNextPage}
+              // The header tells a failed first page, unless it is out of view.
+              moreError={
+                result.isFetchNextPageError ||
+                (result.partial && !headerView.inView)
+                  ? result.message
+                  : null
+              }
+              restart={result.restart}
+              stale={result.stale}
+              hasNextPage={result.hasNextPage}
+              hasItems={result.items.length > 0}
+              onLoadMore={result.loadMore}
+              onRefresh={() => {
+                void refresh();
+              }}
+            />
+          )
         }
       />
       <FilterModal

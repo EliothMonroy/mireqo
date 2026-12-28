@@ -9,6 +9,7 @@ import {
 } from '@tanstack/react-query';
 import { CatalogError } from './catalog';
 import { discoveryError } from './discovery-session';
+import { loadedSection } from './discovery-results';
 import { useRetainedData } from './retained-data';
 import {
   getSearchEvents,
@@ -24,6 +25,13 @@ const PAGE = 6;
 const MAX_LIMIT = 30;
 // Every card is taller than its image; a changed footer is not.
 const MIN_CARD_HEIGHT = 200;
+
+// Events of a Discover section can stand in for the first page. Their `total` is
+// usually unknown.
+type ListPage = Omit<SearchEventsResponse, 'total'> & {
+  total: number | null;
+  fromSection?: true;
+};
 
 // The first `count` events as one page, in as many requests as the API needs.
 export async function getFirstSearchEvents(
@@ -99,13 +107,15 @@ export function useSearchList(
   context: string | undefined,
   search: SearchRequest,
   active: boolean,
+  // Start with the events that the Discover section of this list shows.
+  fromSection = false,
 ) {
   const scope = { areaId, context: context ?? '', search };
   const enabled = active && !!context;
   const client = useQueryClient();
   const query = useInfiniteQuery({
     queryKey: searchKey(scope),
-    queryFn: ({ signal, pageParam }) =>
+    queryFn: ({ signal, pageParam }): Promise<ListPage> =>
       pageParam === null
         ? loadFirstPage(client, scope, signal)
         : getSearchEvents(scope, pageParam, PAGE, signal),
@@ -118,17 +128,30 @@ export function useSearchList(
     refetchOnWindowFocus: false,
     placeholderData: (previous) => {
       const first = previous?.pages[0];
-      return first &&
-        first.area.id === areaId &&
-        sameCriteria(first.query, searchCriteria(search))
-        ? previous
-        : undefined;
+      const query = searchCriteria(search);
+      if (first && first.area.id === areaId && sameCriteria(first.query, query))
+        return previous;
+      const section = fromSection ? loadedSection(client, scope) : undefined;
+      return (
+        section && {
+          pages: [
+            { total: null, ...section, query, fromSection: true as const },
+          ],
+          pageParams: [null],
+        }
+      );
     },
   });
   const data = useRetainedData(query.data, searchIdentity(areaId, search));
+  const first = data?.pages[0];
+  // Only the events of the Discover section, until the list has loaded.
+  const partial = !!first?.fromSection;
   function loadMore() {
     // A tap and a scroll in the same frame must not ask for the page twice.
-    if (!query.isFetching) void query.fetchNextPage({ cancelRefetch: false });
+    if (query.isFetching) return;
+    // Without a page of its own, the list still needs its first one.
+    if (partial) void query.refetch({ cancelRefetch: false });
+    else void query.fetchNextPage({ cancelRefetch: false });
   }
   // For a reader who comes near the end. It uses the current state, because a
   // scroll can arrive before the screen shows the latest one. After a failure
@@ -168,11 +191,13 @@ export function useSearchList(
     loadMore,
     loadAhead,
     data,
-    first: data?.pages[0],
+    first,
     items: data?.pages.flatMap((page) => page.items) ?? [],
     // Of the rows shown, also while they are updated.
     hasNextPage: !!data?.pages.at(-1)?.nextCursor,
-    stale: query.isPlaceholderData || (!query.data && !!data),
+    // Of an older snapshot.
+    stale: !!first && first.context.token !== scope.context,
+    partial,
     message: discoveryError(query.error),
     restart:
       query.error instanceof CatalogError &&

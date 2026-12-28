@@ -78,6 +78,9 @@ export function createDiscovery(
               ? query.collection
               : query.date;
           const range = dateRange(context.localDate, mode);
+          // The app opens a full list with the events of its Discover section,
+          // so discovery and search must filter and order alike.
+          // `pnpm test:integration` compares them.
           let filtered = areaEvents(trx, row.id);
           filtered = range
             ? withinDates(filtered, range)

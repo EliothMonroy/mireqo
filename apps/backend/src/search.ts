@@ -41,6 +41,9 @@ function matching(
   { q, category, price, time }: SearchCriteria,
   timezone: string,
 ): EventFilter {
+  // The app opens a full list with the events of its Discover section, so search
+  // and discovery must filter and order alike. `pnpm test:integration` compares
+  // them.
   let filtered = q === null ? events : matchingText(events, q);
   if (category.length)
     filtered = filtered.where(
