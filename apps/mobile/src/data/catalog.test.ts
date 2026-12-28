@@ -27,7 +27,9 @@ test('cursor errors ask for a refresh', async () => {
     ok: false,
     status: 400,
   })) as unknown as typeof fetch;
-  await expect(getEvents('coacalco', 'stale')).rejects.toThrow('Refresh');
+  await expect(getEvents('coacalco', 'stale')).rejects.toThrow(
+    'This list is out of date. Refresh to load it again.',
+  );
 });
 
 test('native transport and response-body errors become friendly recoverable failures', async () => {

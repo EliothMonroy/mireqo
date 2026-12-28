@@ -145,17 +145,79 @@ test('snapshot selection uses successful detail freshness without relabeling or 
     capturedAt: '2026-09-18T12:00:20.000Z',
   };
   const summary = { ...base, capturedAt: '2026-09-19T12:00:00Z' };
-  expect(newestEventSnapshot(base.event.id, older, newer, summary)).toBe(newer);
-  expect(newestEventSnapshot(base.event.id, newer, older)).toBe(newer);
-  expect(newestEventSnapshot(base.event.id, summary, older)).toBe(older);
+  expect(newestEventSnapshot(base.event.id, [older, newer, summary])).toBe(
+    newer,
+  );
+  expect(newestEventSnapshot(base.event.id, [newer, older])).toBe(newer);
+  expect(newestEventSnapshot(base.event.id, [summary, older])).toBe(older);
   expect(older.refreshedAt).toBe('2026-09-18T12:00:00Z');
+  expect(
+    newestEventSnapshot(base.event.id, [
+      { ...base, capturedAt: '2026-09-18T12:00:00Z' },
+      summary,
+    ]),
+  ).toBe(summary);
+  // Refreshed when the phone's clock was still ahead: older than it says.
   expect(
     newestEventSnapshot(
       base.event.id,
-      { ...base, capturedAt: '2026-09-18T12:00:00Z' },
-      summary,
+      [newer, older],
+      Date.parse('2026-09-18T12:00:10Z'),
     ),
-  ).toBe(summary);
-  expect(newestEventSnapshot('other', newer)).toBeUndefined();
-  expect(newestEventSnapshot(base.event.id, undefined)).toBeUndefined();
+  ).toBe(older);
+  expect(newestEventSnapshot('other', [newer])).toBeUndefined();
+  expect(newestEventSnapshot(base.event.id, [undefined])).toBeUndefined();
+});
+
+test('a newer date of the event is joined with the newest details, not hidden by them', () => {
+  const at = (date: string, capturedAt: string) => ({
+    ...base,
+    capturedAt,
+    event: {
+      ...base.event,
+      venue: 'Hall',
+      schedule: {
+        kind: 'date-only' as const,
+        date,
+        timezone: 'America/Mexico_City' as const,
+      },
+    },
+  });
+  const full = (snapshot: typeof base, refreshedAt: string) => ({
+    ...snapshot,
+    details: {
+      endsAt: '2026-10-02T04:00:00Z',
+      address: 'Street 1',
+      description: refreshedAt,
+      externalUrl: null,
+    },
+    refreshedAt,
+  });
+  const [noon, one, two] = [12, 13, 14].map(
+    (hour) => `2026-09-18T${hour}:00:00Z`,
+  ) as [string, string, string];
+  const pick = (...candidates: (typeof base | undefined)[]) =>
+    newestEventSnapshot(base.event.id, candidates);
+  const cached = full(at('2026-10-01', noon), noon);
+  const moved = at('2026-10-08', one);
+  const joined = pick(cached, moved)!;
+  expect(joined).toEqual({
+    ...moved,
+    details: { ...cached.details, endsAt: null },
+    refreshedAt: noon,
+  });
+  // Saved like that, it is not hidden by the cached details that it came from.
+  expect(pick(cached, joined)).toBe(joined);
+  // Details refreshed while it was not saved are the newest details.
+  const later = full(at('2026-10-01', '2026-09-18T12:30:00Z'), noon);
+  later.refreshedAt = later.capturedAt;
+  later.details.description = 'later';
+  const both = pick(later, joined)!;
+  expect(both.event).toEqual(moved.event);
+  expect(both.details!.description).toBe('later');
+  // The same answer again, so that a screen can keep it.
+  expect(pick(later, joined, both)).toBe(both);
+  // Details that are newer than the list bring their own date.
+  const latest = full(at('2026-10-09', two), two);
+  expect(pick(cached, moved, joined, latest)).toBe(latest);
 });

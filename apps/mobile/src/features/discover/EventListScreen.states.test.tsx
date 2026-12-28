@@ -90,11 +90,13 @@ function newClient() {
 async function setup(
   initial: Partial<DiscoveryScope> = {},
   client = newClient(),
+  storage: Partial<Parameters<typeof createSavedStore>[0]> = {},
 ) {
   const saved = createSavedStore({
     initialize: async () => {},
     read: async () => [],
     write: async () => {},
+    ...storage,
   });
   await saved.hydrate();
   // A second reader mounts in the same tree: a separate render() would make the
@@ -379,7 +381,9 @@ test('a next page that fails after the filter changed leaves no trace', async ()
   await waitFor(() => expect(pending).toHaveLength(2));
   screen.apply('Price: Free');
   await waitFor(() => expect(pending).toHaveLength(3));
-  await pending[1]!.reject(new Error('Network interrupted'));
+  await pending[1]!.reject(
+    new CatalogError('UNAVAILABLE', 'Network interrupted'),
+  );
   await pending[2]!.resolve();
   expect(screen.shows(/Network interrupted/)).toBe(false);
   expect(screen.rows()).toEqual(['any/all/free/any#1']);
@@ -625,7 +629,7 @@ test('the list shows the spinner for a pull only', async () => {
 
   for (const end of [
     () => finish(context('coacalco', 'pulled')),
-    () => fail(new Error('Catalog down')),
+    () => fail(new CatalogError('UNAVAILABLE', 'Catalog down')),
   ]) {
     act(() => control().onRefresh());
     await settled();
@@ -641,7 +645,7 @@ test('the list shows the spinner for a pull only', async () => {
 test('an error under a filter shows no rows, total or empty message and recovers', async () => {
   const screen = await setup();
   await screen.appears('2 events');
-  search.mockRejectedValueOnce(new Error('Catalog down'));
+  search.mockRejectedValueOnce(new CatalogError('UNAVAILABLE', 'Catalog down'));
   screen.apply('Price: Free');
   await screen.appears('Catalog down');
   expect(screen.rows()).toEqual([]);
@@ -754,7 +758,8 @@ test.each(['Search first', 'list first'])(
     const client = newClient();
     let fail = true;
     search.mockImplementation(async (scope, cursor) => {
-      if (cursor && fail) throw new Error('Network interrupted');
+      if (cursor && fail)
+        throw new CatalogError('UNAVAILABLE', 'Network interrupted');
       return answer(scope, cursor);
     });
     let tab: ReturnType<typeof searchTab>;
@@ -828,7 +833,7 @@ test('an empty list shows its error even when no scroll event says the header is
   const screen = await setup();
   await screen.appears('2 events');
   scrollList(screen.view, { offset: 900 });
-  search.mockRejectedValue(new Error('Catalog down'));
+  search.mockRejectedValue(new CatalogError('UNAVAILABLE', 'Catalog down'));
   screen.apply('Price: Free');
   await screen.appears('Catalog down');
   expect(screen.rows()).toEqual([]);
@@ -897,7 +902,9 @@ test('a failed next page is asked for again only by its button', async () => {
   near(screen);
   await waitFor(() => expect(pending).toHaveLength(2));
   await act(async () => {
-    void pending[1]!.reject(new Error('Network interrupted'));
+    void pending[1]!.reject(
+      new CatalogError('UNAVAILABLE', 'Network interrupted'),
+    );
     await Promise.resolve();
     // The failure may not be on screen yet.
     near(screen, 100);
@@ -1207,7 +1214,9 @@ test('a page that arrives after a retry does not start another before it is laid
   await deliver(0, 0);
   near(screen);
   await waitFor(() => expect(pending).toHaveLength(2));
-  await pending[1]!.reject(new Error('Network interrupted'));
+  await pending[1]!.reject(
+    new CatalogError('UNAVAILABLE', 'Network interrupted'),
+  );
   await settled();
   screen.press('Retry loading more');
   await waitFor(() => expect(pending).toHaveLength(3));
@@ -1219,4 +1228,59 @@ test('a page that arrives after a retry does not start another before it is laid
   expect(pending).toHaveLength(3);
   scrollList(screen.view, { left: 1500 }, 6580);
   expect(pending).toHaveLength(4);
+});
+
+test('a failed save is reported once, not on every card', async () => {
+  search.mockImplementation(async (scope) =>
+    searchPage(scope, ['one', 'two', 'three'], null, 3),
+  );
+  const screen = await setup({}, undefined, {
+    write: jest.fn().mockRejectedValueOnce(new Error('disk full')),
+  });
+  await screen.appears('two');
+  await act(async () => screen.press('Save two'));
+  await screen.appears(/could not be stored/);
+  expect(screen.view.getAllByText(/could not be stored/)).toHaveLength(1);
+  await act(async () => screen.press('Retry saving'));
+  expect(screen.shows(/could not be stored/)).toBe(false);
+});
+test('without saved events, no card says that they are still loading', async () => {
+  const screen = await setup({}, undefined, {
+    read: () => Promise.reject(new Error('locked')),
+  });
+  await screen.appears('2 events');
+  expect(screen.shows('Saving is not available')).toBe(true);
+  expect(screen.shows('Loading saved state…')).toBe(false);
+  expect(
+    screen.view.getAllByRole('button', { name: 'Retry loading' }),
+  ).toHaveLength(1);
+});
+test('a failed refresh of an empty list does not speak of loaded events', async () => {
+  search.mockImplementation(async (scope) => searchPage(scope, [], null, 0));
+  jest
+    .mocked(getDiscoveryContext)
+    .mockRejectedValue(new CatalogError('UNAVAILABLE', 'Catalog down'));
+  const screen = await setup();
+  await waitFor(() => expect(search).toHaveBeenCalled());
+  await act(async () =>
+    screen.view.UNSAFE_getByType(RefreshControl).props.onRefresh(),
+  );
+  await screen.appears('Catalog down');
+  expect(screen.shows(/previously loaded/)).toBe(false);
+});
+test('a first load and a refresh that both fail are one message', async () => {
+  const down = new CatalogError('UNAVAILABLE', 'Catalog down');
+  search.mockRejectedValue(down);
+  jest.mocked(getDiscoveryContext).mockRejectedValue(down);
+  const screen = await setup();
+  await screen.appears('Catalog down');
+  await act(async () =>
+    screen.view.UNSAFE_getByType(RefreshControl).props.onRefresh(),
+  );
+  await waitFor(() =>
+    expect(
+      screen.view.queryByRole('button', { name: 'Retry refresh' }),
+    ).toBeTruthy(),
+  );
+  expect(screen.view.getAllByText(/Catalog down/)).toHaveLength(1);
 });

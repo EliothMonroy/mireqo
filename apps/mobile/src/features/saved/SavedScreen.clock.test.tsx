@@ -92,7 +92,7 @@ async function saved(snapshots: EventSnapshot[], visible = true) {
     <SavedContext.Provider value={store}>
       <RemindersContext.Provider value={reminders}>
         <Profiler id="saved" onRender={() => commits.count++}>
-          <SavedScreen visible={visible} />
+          <SavedScreen onExplore={() => {}} visible={visible} />
         </Profiler>
       </RemindersContext.Provider>
     </SavedContext.Provider>

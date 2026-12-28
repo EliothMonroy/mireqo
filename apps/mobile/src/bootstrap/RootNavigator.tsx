@@ -8,6 +8,8 @@ import {
 import { Stack, useRouter } from 'expo-router';
 import { useAreaPreference } from '../data/preferences';
 import { useReminderTap } from '../data/reminder-notifications';
+import { closeSheets } from '../ui/Sheet';
+import { useOpenDiscover } from './open-discover';
 
 // Held for the whole process: the area chosen during onboarding is stored before
 // onboarding ends, so a recreated screen must not decide again.
@@ -67,18 +69,17 @@ export function RootNavigator({ launch = processLaunch }: { launch?: Launch }) {
 // A tapped reminder opens its event, with Discover behind it.
 function ReminderTaps() {
   const router = useRouter();
+  const openDiscover = useOpenDiscover();
   const { pending } = useOnboarding();
   useReminderTap(
     useCallback(
       (id: string) => {
+        closeSheets();
         // Onboarding has no Discover yet; its steps stay behind the event.
-        if (!pending) {
-          if (router.canDismiss()) router.dismissAll();
-          router.navigate('/');
-        }
+        if (!pending) openDiscover();
         router.push({ pathname: '/event', params: { id } });
       },
-      [router, pending],
+      [router, openDiscover, pending],
     ),
   );
   return null;

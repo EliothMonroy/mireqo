@@ -1,4 +1,4 @@
-import { formatPrice, formatSchedule } from './event-format';
+import { formatMoment, formatPrice, formatSchedule } from './event-format';
 test('exact dates retain Mexico City time across a UTC date boundary', () => {
   expect(
     formatSchedule({
@@ -35,4 +35,9 @@ test('only explicit free prices show Free; all monetary states preserve amounts'
       currency: 'MXN',
     }),
   ).toMatch(/50.*100/);
+});
+test('a moment is written like the other dates, whatever the language of the phone', () => {
+  expect(formatMoment(new Date(2026, 11, 27, 15, 45, 12).toISOString())).toBe(
+    'Dec 27, 2026, 3:45 PM',
+  );
 });

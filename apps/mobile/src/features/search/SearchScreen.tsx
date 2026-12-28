@@ -24,6 +24,7 @@ import type { DiscoverySession } from '../../data/discovery-session';
 import { useEventCard } from '../../data/event-card';
 import { useRecentSearches } from '../../data/recent-searches-context';
 import { useRetainedData } from '../../data/retained-data';
+import { useSavedProblem } from '../../data/saved-context';
 import { useSearchList } from '../../data/search-results';
 import { formatReferenceDate } from '../../domain/event-format';
 import {
@@ -45,6 +46,7 @@ import {
   useFilterSheet,
 } from '../../ui/FilterControls';
 import {
+  BottomNotice,
   EventCardPlaceholders,
   EventListFooter,
   EventListNotices,
@@ -61,15 +63,17 @@ function ResultCard({
   event,
   area,
   demo,
+  asOf,
   onLeave,
 }: {
   event: EventSummary;
   area?: Area;
   demo?: EventsResponse['demo'];
+  asOf?: string;
   onLeave: () => void;
 }) {
   const router = useRouter();
-  const { preview, ...card } = useEventCard(event, area, demo);
+  const { preview, ...card } = useEventCard(event, area, demo, asOf);
   return (
     <EventResultCard
       {...card}
@@ -166,6 +170,7 @@ export function SearchScreen({
   }
   const pull = usePullRefresh(renewal.refresh);
   const headerView = useHeaderInView();
+  const savedProblem = useSavedProblem();
   function openFilters() {
     dismiss();
     sheet.show();
@@ -315,7 +320,7 @@ export function SearchScreen({
               void result.refetch();
             }}
           />
-          {!items.length && contextError && (
+          {!items.length && !renewal.error && contextError && (
             <Notice
               message={contextError}
               label="Try again"
@@ -348,6 +353,7 @@ export function SearchScreen({
             event={item}
             area={first?.area}
             demo={first?.demo}
+            asOf={first?.context.asOf}
             onLeave={dismiss}
           />
         )}
@@ -421,6 +427,7 @@ export function SearchScreen({
           ) : null
         }
       />
+      {savedProblem && <BottomNotice {...savedProblem} />}
       <FilterModal
         sheet={sheet}
         applied={filters}

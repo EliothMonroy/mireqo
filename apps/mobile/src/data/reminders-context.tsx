@@ -21,6 +21,10 @@ export function useReminders() {
           onPress: store.retry,
         }
       : null,
+    settingsProblem:
+      state.settingsFailed && state.permission === 'denied'
+        ? 'Your phone’s settings could not be opened. Open them yourself and allow notifications for Mireqo.'
+        : null,
     choose: store.choose,
     turnOn: store.turnOn,
     retryScheduling: store.retryScheduling,

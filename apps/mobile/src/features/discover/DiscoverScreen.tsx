@@ -20,7 +20,11 @@ import {
 import { formatReferenceDate } from '../../domain/event-format';
 import { Action } from '../../ui/Action';
 import { useTheme } from '../../ui/theme';
-import { EventCardPlaceholders, Notice } from '../../ui/ListStates';
+import {
+  BottomNotice,
+  EventCardPlaceholders,
+  Notice,
+} from '../../ui/ListStates';
 import { screenStyles as styles } from '../../ui/screen-styles';
 import { usePullRefresh } from '../../ui/usePullRefresh';
 import { DateChoices } from './DiscoveryParts';
@@ -29,6 +33,7 @@ export function DiscoverScreen({
   data,
   interests,
   interestsProblem = null,
+  savedProblem = null,
   onChooseInterests,
   onChangeArea,
   onOpen,
@@ -36,6 +41,7 @@ export function DiscoverScreen({
   data: DiscoverySession;
   interests: DiscoveryCategory[];
   interestsProblem?: ComponentProps<typeof Notice> | null;
+  savedProblem?: ComponentProps<typeof Notice> | null;
   onChooseInterests: () => void;
   onChangeArea: () => void;
   onOpen: (scope: ScreenScope) => void;
@@ -210,6 +216,7 @@ export function DiscoverScreen({
           </View>
         )}
       </ScrollView>
+      {savedProblem && <BottomNotice {...savedProblem} />}
     </SafeAreaView>
   );
 }

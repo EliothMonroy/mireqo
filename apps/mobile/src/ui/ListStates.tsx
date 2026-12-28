@@ -1,4 +1,4 @@
-import { memo } from 'react';
+import { memo, type ComponentProps } from 'react';
 import { ActivityIndicator, StyleSheet, Text, View } from 'react-native';
 import { Action } from './Action';
 import { screenStyles } from './screen-styles';
@@ -20,6 +20,14 @@ export function Notice({
     >
       <Text style={[screenStyles.copy, { color: theme.text }]}>{message}</Text>
       {label && onPress && <Action secondary label={label} onPress={onPress} />}
+    </View>
+  );
+}
+// Below the content of a screen: always in view, and no row moves.
+export function BottomNotice(props: ComponentProps<typeof Notice>) {
+  return (
+    <View style={styles.bottom}>
+      <Notice {...props} />
     </View>
   );
 }
@@ -120,12 +128,13 @@ export const EventListNotices = memo(
         )}
         {refreshError && (
           <Notice
-            message={`Showing previously loaded events. ${refreshError}`}
+            message={`${hasItems ? 'Showing previously loaded events. ' : ''}${refreshError}`}
             label="Retry refresh"
             onPress={onRefresh}
           />
         )}
-        {message && (
+        {/* With nothing to show, the failed refresh is the same news again. */}
+        {message && (hasItems || !refreshError) && (
           <Notice
             message={`${hasItems ? 'Showing previously loaded events. ' : ''}${message}`}
             label={restart ? 'Restart list' : 'Try again'}
@@ -185,6 +194,12 @@ export function EventListFooter({
 }
 const styles = StyleSheet.create({
   notice: { borderRadius: 16, padding: 16, gap: 12, marginVertical: 8 },
+  bottom: {
+    width: '100%',
+    maxWidth: 680,
+    alignSelf: 'center',
+    paddingHorizontal: 24,
+  },
   loading: { padding: 24, gap: 12, alignItems: 'center' },
   placeholder: {
     borderWidth: 1,

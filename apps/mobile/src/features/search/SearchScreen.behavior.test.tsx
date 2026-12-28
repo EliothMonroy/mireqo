@@ -56,7 +56,9 @@ beforeEach(() => {
   jest.mocked(getDiscoveryContext).mockReset();
 });
 
-async function setup() {
+async function setup(
+  storage: Partial<Parameters<typeof createSavedStore>[0]> = {},
+) {
   const recents = createRecentSearches({
     initialize: async () => {},
     read: async () => null,
@@ -66,6 +68,7 @@ async function setup() {
     initialize: async () => {},
     read: async () => [],
     write: async () => {},
+    ...storage,
   });
   await Promise.all([recents.hydrate(), saved.hydrate()]);
   const client = new QueryClient({
@@ -569,4 +572,34 @@ test('another area starts from the top of the results', async () => {
   );
   expect(top).toHaveBeenCalledWith({ offset: 0, animated: false });
   top.mockRestore();
+});
+
+test('a failed save is reported once, not on every result', async () => {
+  search.mockImplementation(async (scope) =>
+    searchPage(scope, ['one', 'two', 'three']),
+  );
+  const screen = await setup({
+    write: async () => Promise.reject(new Error('disk full')),
+  });
+  screen.submit('jazz');
+  await screen.appears('two');
+  await act(async () => screen.press('Save two'));
+  await screen.appears(/could not be stored/);
+  expect(screen.view.getAllByText(/could not be stored/)).toHaveLength(1);
+});
+test('a catalog that cannot be reached is reported once', async () => {
+  jest.mocked(getDiscoveryContext).mockRejectedValue(unavailable());
+  const screen = await setup();
+  screen.update(
+    session({ context: undefined, contextError: unavailable().message }),
+  );
+  screen.submit('jazz');
+  await screen.appears(unavailable().message);
+  await act(async () =>
+    screen.view.UNSAFE_getByType(RefreshControl).props.onRefresh(),
+  );
+  await waitFor(() => expect(screen.has('Retry refresh')).toBe(true));
+  expect(
+    screen.view.getAllByText(new RegExp(unavailable().message)),
+  ).toHaveLength(1);
 });

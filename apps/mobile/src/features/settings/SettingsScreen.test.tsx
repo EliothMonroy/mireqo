@@ -208,3 +208,22 @@ test('a failed scheduling says so', async () => {
   await settle(() => fireEvent.press(row('Try again')!));
   expect(screen.queryByText(/could not be scheduled/)).toBeNull();
 });
+
+test('interests that could not be read are not called unchosen', async () => {
+  await settings(
+    {},
+    { read: jest.fn().mockRejectedValue(new Error('unavailable')) },
+  );
+  expect(row('Interests, Could not be loaded')).toBeTruthy();
+  expect(row('Interests, None chosen')).toBeNull();
+});
+test('phone settings that do not open are reported', async () => {
+  const phone = fakeScheduler('denied');
+  phone.phone.answer = 'denied';
+  phone.scheduler.openSettings.mockRejectedValueOnce(new Error('no activity'));
+  await settings({ reminders: '["1-day"]' }, {}, phone);
+  await settle(() => fireEvent.press(row('Open phone settings')!));
+  expect(screen.getByText(/settings could not be opened/i)).toBeTruthy();
+  await settle(() => fireEvent.press(row('Open phone settings')!));
+  expect(screen.queryByText(/settings could not be opened/i)).toBeNull();
+});

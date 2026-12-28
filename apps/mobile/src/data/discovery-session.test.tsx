@@ -6,13 +6,17 @@ import type { DiscoveryContextResponse } from '@mireqo/contracts';
 import { createAreaPreference } from './area-preference';
 import { AreaPreferenceContext } from './preferences';
 import {
+  discoveryError,
   DiscoverySessionProvider,
   useDiscoverySession,
 } from './discovery-session';
-import { getAreas } from './catalog';
+import { CatalogError, getAreas } from './catalog';
 import { getDiscoveryContext } from './discovery-catalog';
 import { areas, context } from '../test/discovery-fixtures';
-jest.mock('./catalog', () => ({ getAreas: jest.fn() }));
+jest.mock('./catalog', () => ({
+  ...jest.requireActual('./catalog'),
+  getAreas: jest.fn(),
+}));
 jest.mock('./discovery-catalog', () => ({ getDiscoveryContext: jest.fn() }));
 async function setup(initial = 'coacalco') {
   const write = jest.fn(async () => {});
@@ -78,7 +82,7 @@ test('failed clock refresh preserves previous context with explicit error and re
   await waitFor(() => expect(view.result.current.context).toBeDefined());
   jest
     .mocked(getDiscoveryContext)
-    .mockRejectedValueOnce(new Error('API unavailable'));
+    .mockRejectedValueOnce(new CatalogError('UNAVAILABLE', 'API unavailable'));
   act(() => {
     void view.result.current.refresh();
   });
@@ -164,6 +168,10 @@ test('selected-area midnight renews relative dates without clearing the date cho
     .spyOn(AppState, 'addEventListener')
     .mockReturnValue({ remove: jest.fn() });
   jest.useFakeTimers({ now: new Date('2026-09-19T05:59:50.000Z') });
+  jest.mocked(getDiscoveryContext).mockImplementation(async (id) => ({
+    ...context(id),
+    context: { ...context().context, asOf: '2026-09-19T05:59:50.000Z' },
+  }));
   const view = await setup();
   try {
     await waitFor(() => expect(view.result.current.context).toBeDefined());
@@ -198,4 +206,79 @@ test('selected-area midnight renews relative dates without clearing the date cho
     jest.useRealTimers();
     subscription.mockRestore();
   }
+});
+
+test.each([
+  ['ahead of', 5 * 60_000],
+  ['behind', -5 * 60_000],
+])(
+  'a phone clock %s the API asks once, after midnight there',
+  async (_, offset) => {
+    const subscription = jest
+      .spyOn(AppState, 'addEventListener')
+      .mockReturnValue({ remove: jest.fn() });
+    const midnight = Date.parse('2026-09-19T06:00:00.000Z');
+    jest.useFakeTimers({ now: midnight - 40_000 + offset });
+    jest.mocked(getDiscoveryContext).mockImplementation(async (id) => {
+      const asOf = new Date(Date.now() - offset).toISOString();
+      const localDate =
+        Date.parse(asOf) < midnight ? '2026-09-18' : '2026-09-19';
+      return {
+        ...context(id),
+        context: { ...context().context, token: asOf, asOf, localDate },
+      };
+    });
+    const view = await setup();
+    try {
+      await waitFor(() => expect(view.result.current.context).toBeDefined());
+      const day = () => view.result.current.context!.context.localDate;
+      expect(day()).toBe('2026-09-18');
+      await act(async () => {
+        await jest.advanceTimersByTimeAsync(5 * 60_000);
+      });
+      expect(day()).toBe('2026-09-19');
+      expect(getDiscoveryContext).toHaveBeenCalledTimes(2);
+    } finally {
+      view.unmount();
+      view.client.clear();
+      jest.useRealTimers();
+      subscription.mockRestore();
+    }
+  },
+);
+test('a renewal that fails at midnight is not repeated without end', async () => {
+  const subscription = jest
+    .spyOn(AppState, 'addEventListener')
+    .mockReturnValue({ remove: jest.fn() });
+  jest.useFakeTimers({ now: new Date('2026-09-19T05:59:50.000Z') });
+  jest.mocked(getDiscoveryContext).mockResolvedValueOnce({
+    ...context(),
+    context: { ...context().context, asOf: '2026-09-19T05:59:50.000Z' },
+  });
+  const view = await setup();
+  try {
+    await waitFor(() => expect(view.result.current.context).toBeDefined());
+    jest
+      .mocked(getDiscoveryContext)
+      .mockRejectedValue(new CatalogError('UNAVAILABLE', 'API unavailable'));
+    await act(async () => {
+      await jest.advanceTimersByTimeAsync(10 * 60_000);
+    });
+    expect(view.result.current.contextError).toBe('API unavailable');
+    expect(getDiscoveryContext).toHaveBeenCalledTimes(2);
+  } finally {
+    view.unmount();
+    view.client.clear();
+    jest.useRealTimers();
+    subscription.mockRestore();
+  }
+});
+test('only messages written for people are shown', () => {
+  expect(discoveryError(new CatalogError('UNAVAILABLE', 'Try later.'))).toBe(
+    'Try later.',
+  );
+  expect(discoveryError(new Error('Invalid search response'))).toBe(
+    'The catalog could not be loaded. Please try again.',
+  );
+  expect(discoveryError(null)).toBeNull();
 });

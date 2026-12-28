@@ -13,7 +13,7 @@ import { DiscoverExperience } from '../bootstrap/DiscoverExperience';
 import { createAppearance } from '../data/appearance';
 import { AppearanceContext } from '../data/appearance-context';
 import { createAreaPreference } from '../data/area-preference';
-import { getAreas } from '../data/catalog';
+import { CatalogError, getAreas } from '../data/catalog';
 import {
   getDiscoveryContext,
   getDiscoveryEvents,
@@ -196,11 +196,18 @@ test('Settings works without an area, and the selector can be closed', async () 
   expect(screen.queryByText('WHERE SHALL WE GO?')).toBeNull();
 });
 test('a chosen area that cannot be loaded is not reported as missing', async () => {
-  jest.mocked(getAreas).mockRejectedValue(new Error('No connection'));
+  jest
+    .mocked(getAreas)
+    .mockRejectedValue(new CatalogError('UNAVAILABLE', 'No connection'));
   await app('/settings');
   await appears('Location, Could not be loaded');
   await press('Location, Could not be loaded');
   await shows('No connection');
+  // Announced by TalkBack: the message appears without anybody touching it.
+  let region = screen.getByText('No connection').parent;
+  while (region && !region.props.accessibilityLiveRegion)
+    region = region.parent;
+  expect(region?.props.accessibilityLiveRegion).toBe('polite');
 });
 test('an area that cannot be kept is not dropped silently', async () => {
   const read = jest
@@ -232,4 +239,30 @@ test('About opened directly goes to Settings when done', async () => {
   await shows('Privacy');
   await press('Done');
   await appears('About Mireqo');
+});
+
+test('an area chosen while the stored one is read again is not lost silently', async () => {
+  let answer!: (areaId: string) => void;
+  const read = jest
+    .fn()
+    .mockRejectedValueOnce(new Error('unavailable'))
+    .mockImplementation(() => new Promise((done) => (answer = done)));
+  await app('/settings', null, { read });
+  await appears('Location, Could not be loaded');
+  await press('Location, Could not be loaded');
+  // The last one is on the sheet; the first is on Settings, under it.
+  await act(async () => {
+    fireEvent.press(
+      screen
+        .getAllByRole('button', { name: 'Retry local preferences' })
+        .at(-1)!,
+    );
+  });
+  await press(`Choose ${second.name}, ${second.administrativeContext}`);
+  // The choice cannot be kept yet, so the sheet stays and shows that it loads.
+  expect(screen.queryByText('WHERE SHALL WE GO?')).toBeTruthy();
+  expect(screen.getByLabelText('Loading supported areas')).toBeTruthy();
+  await act(async () => answer('coacalco'));
+  await press(`Choose ${second.name}, ${second.administrativeContext}`);
+  await appears(`Location, ${second.name}`);
 });

@@ -39,13 +39,15 @@ export function Card({
   event,
   area,
   demo,
+  asOf,
 }: {
   event: EventSummary;
   area?: Area;
   demo?: EventsResponse['demo'];
+  asOf?: string;
 }) {
   const router = useRouter();
-  const { preview, ...card } = useEventCard(event, area, demo);
+  const { preview, ...card } = useEventCard(event, area, demo, asOf);
   return (
     <EventResultCard
       {...card}

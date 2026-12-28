@@ -2,6 +2,7 @@ import {
   isReminderTime,
   planReminders,
   reminderLead,
+  reminderPrefix,
   startingSoon,
   type ReminderChoice,
   type ReminderTime,
@@ -53,6 +54,7 @@ export function createReminders(
   });
   let permission: ReminderPermission | null = null;
   let failed = false;
+  let settingsFailed = false;
   // While the phone's question is open, there is no answer to report.
   let asking = false;
   const listeners = new Set<() => void>();
@@ -66,6 +68,7 @@ export function createReminders(
       restored: list.restored(),
       permission: asking ? null : permission,
       failed,
+      settingsFailed,
     };
   }
   let state = read();
@@ -83,6 +86,14 @@ export function createReminders(
     return isReminderTime(choice) ? choice : null;
   };
 
+  // Off removes every reminder, which needs no saved events.
+  const applicable = () => known() || list.getSnapshot().items[0] === 'off';
+  // Unlike events that are still loading, these need another try.
+  const unloaded = () => {
+    const { ready, error } = saved.getSnapshot();
+    return !ready && error !== null;
+  };
+
   async function pass() {
     let problem = false;
     const attempt = (work: Promise<void>) =>
@@ -92,12 +103,24 @@ export function createReminders(
     try {
       permission = await scheduler.permission();
       const scheduled = await scheduler.scheduled();
+      // Turned on again meanwhile, without saved events: that change ran `sync`.
+      if (!applicable()) return;
       // Read after waiting, so that the latest choice and events win.
+      const { entries, unreadable } = saved.getSnapshot();
+      const wanted = permission === 'granted' ? time() : null;
+      // An event that could not be read is still saved: its reminder stays,
+      // also while saving it again has not succeeded.
+      const untouched = wanted ? unreadable : [];
       const changes = planReminders(
-        Object.values(saved.getSnapshot().entries),
-        permission === 'granted' ? time() : null,
+        Object.values(entries).filter(
+          ({ event }) => !untouched.includes(event.id),
+        ),
+        wanted,
         clock(),
-        scheduled,
+        scheduled.filter(
+          ({ id }) =>
+            !untouched.some((other) => id === `${reminderPrefix}${other}`),
+        ),
       );
       for (const id of changes.cancel) await attempt(scheduler.cancel(id));
       for (const reminder of changes.schedule)
@@ -120,7 +143,14 @@ export function createReminders(
   }
   // One run at a time; a change during a run causes one more.
   function sync() {
-    if (!known()) return Promise.resolve();
+    if (!applicable()) {
+      const stuck = time() !== null && unloaded();
+      if (failed !== stuck) {
+        failed = stuck;
+        publish();
+      }
+      return Promise.resolve();
+    }
     dirty = true;
     running ??= drain();
     return running;
@@ -146,6 +176,11 @@ export function createReminders(
     void sync();
     refreshSoonEvents();
   }
+  // Saved events that could not be loaded come first; loading them runs `sync`.
+  function retryScheduling() {
+    if (unloaded()) saved.retry();
+    else void sync();
+  }
   list.subscribe(() => {
     publish();
     changed();
@@ -164,6 +199,7 @@ export function createReminders(
     // At launch and on return to the app. Only reads the permission.
     open() {
       opened = true;
+      if (unloaded()) saved.retry();
       changed();
     },
     choose: (choice: ReminderChoice) => list.change(() => [choice]),
@@ -184,10 +220,16 @@ export function createReminders(
     },
     // Saves or loads the choice again after a failure.
     retry: list.retry,
-    retryScheduling: () => void sync(),
-    openSettings() {
-      // Nothing else to offer when the phone cannot open its own settings.
-      void scheduler.openSettings().catch(() => {});
+    retryScheduling,
+    async openSettings() {
+      settingsFailed = false;
+      publish();
+      try {
+        await scheduler.openSettings();
+      } catch {
+        settingsFailed = true;
+        publish();
+      }
     },
     settled: async () => {
       await list.settled();

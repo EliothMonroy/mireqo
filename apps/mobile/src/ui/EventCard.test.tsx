@@ -1,4 +1,6 @@
 import { render, fireEvent } from '@testing-library/react-native';
+import type { ComponentProps } from 'react';
+import { Image } from 'react-native';
 import { EventCard } from './EventCard';
 import { page } from '../test/discovery-fixtures';
 const event = page({ areaId: 'coacalco', context: 'x', date: 'default' }, 'one')
@@ -37,4 +39,43 @@ test('save and open controls are independent, selected and blocked until hydrati
   );
   fireEvent.press(view.getByRole('button', { name: 'Save one' }));
   expect(save).toHaveBeenCalledTimes(1);
+});
+const card = (props: Partial<ComponentProps<typeof EventCard>> = {}) => (
+  <EventCard
+    event={event}
+    schedule="Date to be announced"
+    price={null}
+    {...props}
+  />
+);
+test('without something to open, the card is text with a heading, not a disabled control', () => {
+  const view = render(card());
+  const heading = view.getByRole('header', { name: 'one' });
+  for (let node = heading.parent; node; node = node.parent)
+    if (typeof node.type === 'string')
+      expect([
+        node.props.accessible,
+        node.props.accessibilityState?.disabled,
+      ]).not.toContain(true);
+});
+test('an image that failed is tried again for a new address or connection', () => {
+  const remote = (url: string) => ({
+    ...event,
+    image: { kind: 'remote' as const, url, alt: null },
+  });
+  const shown = () => !!view.UNSAFE_queryByType(Image);
+  const fail = () => fireEvent(view.UNSAFE_getByType(Image), 'error');
+  const first = remote('https://images.example/a.jpg') as typeof event;
+  const second = remote('https://images.example/b.jpg') as typeof event;
+  const view = render(card({ event: first, offline: true }));
+  fail();
+  expect(shown()).toBe(false);
+  expect(view.getByText('Event image unavailable')).toBeTruthy();
+  view.rerender(card({ event: { ...first }, offline: true }));
+  expect(shown()).toBe(false);
+  view.rerender(card({ event: first, offline: false }));
+  expect(shown()).toBe(true);
+  fail();
+  view.rerender(card({ event: second, offline: false }));
+  expect(shown()).toBe(true);
 });

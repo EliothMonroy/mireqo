@@ -3,7 +3,11 @@ import {
   type SavedChange,
   type SavedStorage,
 } from './saved-store';
-import { summarySnapshot, type EventSnapshot } from '../domain/saved-event';
+import {
+  parseSnapshot,
+  summarySnapshot,
+  type EventSnapshot,
+} from '../domain/saved-event';
 import { context, page } from '../test/discovery-fixtures';
 const ctx = context();
 const snapshot = summarySnapshot(
@@ -87,7 +91,7 @@ test('stale refresh cannot resurrect removed membership or overwrite a resave', 
   expect(s.getSnapshot().entries[snapshot.event.id]).toEqual(rich);
   await s.settled();
 });
-test('hydration failure blocks writes and permits recovery; malformed persisted data is honest', async () => {
+test('hydration failure blocks writes and permits recovery', async () => {
   const d = disk();
   d.initialize.mockRejectedValueOnce(new Error('locked'));
   const s = createSavedStore(d);
@@ -97,10 +101,28 @@ test('hydration failure blocks writes and permits recovery; malformed persisted 
   expect(s.getSnapshot().ready).toBe(false);
   await s.hydrate();
   expect(s.getSnapshot().ready).toBe(true);
+});
+test('one unreadable row does not hide the others, stays on the phone and can be saved again', async () => {
+  const d = disk();
+  const other = named('other');
   d.rows.set('wrong', JSON.stringify(snapshot));
-  const broken = createSavedStore(d);
-  await broken.hydrate();
-  expect(broken.getSnapshot().error).toMatch('restored');
+  d.rows.set('broken', '{"event":');
+  d.rows.set('other', JSON.stringify(other));
+  const s = createSavedStore(d);
+  await s.hydrate();
+  expect(s.getSnapshot()).toMatchObject({
+    ready: true,
+    unreadable: ['wrong', 'broken'],
+    error: null,
+  });
+  expect({ ...s.getSnapshot().entries }).toEqual({ other });
+  s.toggle(other);
+  await s.settled();
+  expect([...d.rows.keys()]).toEqual(['wrong', 'broken']);
+  s.toggle(named('broken'));
+  await s.settled();
+  expect(s.getSnapshot().unreadable).toEqual(['wrong']);
+  expect(JSON.parse(d.rows.get('broken')!)).toEqual(named('broken'));
 });
 
 test('a summary resave never downgrades richer last-known details or refresh time', async () => {
@@ -224,4 +246,157 @@ test('a tap after a batch is written after it', async () => {
   await s.settled();
   expect([...d.rows.keys()]).toEqual(['b']);
   expect(Object.keys(s.getSnapshot().entries)).toEqual(['b']);
+});
+
+const dated = (
+  date: string,
+  venue: string | null = null,
+  capturedAt = '2026-09-18T13:00:00Z',
+): EventSnapshot => ({
+  ...snapshot,
+  capturedAt,
+  event: {
+    ...snapshot.event,
+    venue,
+    schedule: { kind: 'date-only', date, timezone: 'America/Mexico_City' },
+  },
+});
+const known: EventSnapshot = {
+  ...dated('2026-10-01', 'Old hall'),
+  details: {
+    endsAt: null,
+    address: 'Old street 1',
+    description: 'Full details',
+    externalUrl: null,
+  },
+  refreshedAt: noon,
+};
+const resave = async (summary: EventSnapshot) => {
+  const s = createSavedStore(disk());
+  await s.hydrate();
+  s.toggle(known);
+  s.toggle(known);
+  s.toggle(summary);
+  await s.settled();
+  return s.getSnapshot().entries[snapshot.event.id];
+};
+test('saving again from a newer list takes its date and place and keeps the details that still fit', async () => {
+  const moved = dated('2026-10-08', 'Old hall');
+  expect(await resave(moved)).toEqual({
+    ...known,
+    event: moved.event,
+  });
+  const elsewhere = dated('2026-10-01', 'New hall');
+  expect(await resave(elsewhere)).toEqual({
+    ...known,
+    event: elsewhere.event,
+    details: { ...known.details, address: null },
+  });
+  // A list loaded before the details were refreshed is the older one.
+  expect(
+    await resave(dated('2026-09-30', 'Old hall', '2026-09-18T11:00:00Z')),
+  ).toEqual(known);
+});
+test('a known end does not outlive the date it belongs to', async () => {
+  const at = (startsAt: string): EventSnapshot => ({
+    ...known,
+    capturedAt: later,
+    event: {
+      ...known.event,
+      schedule: { kind: 'exact', startsAt, timezone: 'America/Mexico_City' },
+    },
+  });
+  const full = at('2026-10-01T20:00:00Z');
+  full.details = { ...known.details!, endsAt: '2026-10-01T22:00:00Z' };
+  const s = createSavedStore(disk());
+  await s.hydrate();
+  s.toggle(full);
+  s.toggle(full);
+  s.toggle({
+    ...at('2026-10-02T20:00:00Z'),
+    details: null,
+    refreshedAt: null,
+  });
+  await s.settled();
+  const stored = s.getSnapshot().entries[snapshot.event.id]!;
+  expect(stored.details).toEqual({ ...full.details, endsAt: null });
+  // What was stored can be read back.
+  expect(parseSnapshot(JSON.stringify(stored))).toEqual(stored);
+});
+test('a removal that could not be stored survives a details refresh and its retry', async () => {
+  const { d, s, enrich } = await savedBatch(['a', 'b']);
+  d.write.mockRejectedValueOnce(new Error('full'));
+  s.toggle(named('a'));
+  await s.settled();
+  enrich(noon);
+  await s.settled();
+  expect(s.getSnapshot().entries['b']).toEqual(named('b', noon));
+  expect(s.getSnapshot().error).toMatch('could not be stored');
+  s.retry();
+  await s.settled();
+  expect(s.getSnapshot().error).toBeNull();
+  expect([...d.rows.keys()]).toEqual(['b']);
+});
+test('details refreshed under a clock since set back give way to new ones', async () => {
+  const future = named('a', new Date(Date.now() + 86_400_000).toISOString());
+  const d = disk();
+  d.rows.set('a', JSON.stringify(future));
+  const s = createSavedStore(d);
+  await s.hydrate();
+  const fresh = named('a', new Date().toISOString());
+  s.enrich(fresh, s.revision('a'));
+  await s.settled();
+  expect(s.getSnapshot().entries['a']).toEqual(fresh);
+  // Also when it is saved again.
+  s.toggle(fresh);
+  s.toggle(fresh);
+  await s.settled();
+  expect(s.getSnapshot().entries['a']).toEqual(fresh);
+});
+
+test('an unreadable row stays counted until something readable is stored in its place', async () => {
+  const d = disk();
+  d.rows.set('a', '{"event":');
+  const s = createSavedStore(d);
+  await s.hydrate();
+  d.write.mockRejectedValueOnce(new Error('full'));
+  s.toggle(named('a'));
+  expect(s.getSnapshot().entries['a']).toEqual(named('a'));
+  await s.settled();
+  expect(s.getSnapshot()).toMatchObject({ unreadable: ['a'], entries: {} });
+  expect(d.rows.get('a')).toBe('{"event":');
+  s.retry();
+  await s.settled();
+  expect(s.getSnapshot()).toMatchObject({ unreadable: [], error: null });
+  expect({ ...s.getSnapshot().entries }).toEqual({ a: named('a') });
+});
+test('a failed save is stored with the details that arrived meanwhile', async () => {
+  const d = disk();
+  const s = createSavedStore(d);
+  await s.hydrate();
+  d.write.mockRejectedValueOnce(new Error('full'));
+  s.toggle(named('a'));
+  await s.settled();
+  s.enrich(named('a', noon), s.revision('a'));
+  // Details save nothing by themselves.
+  expect({ ...s.getSnapshot().entries }).toEqual({});
+  expect(d.write).toHaveBeenCalledTimes(1);
+  s.retry();
+  await s.settled();
+  expect({ ...s.getSnapshot().entries }).toEqual({ a: named('a', noon) });
+  expect(JSON.parse(d.rows.get('a')!)).toEqual(named('a', noon));
+});
+test('details seen before never bring an old date back into a saved copy', async () => {
+  const s = createSavedStore(disk());
+  await s.hydrate();
+  s.toggle(known);
+  s.toggle(known);
+  const moved = dated('2026-10-08', 'Old hall', later);
+  s.toggle(moved);
+  s.toggle(moved);
+  s.toggle({ ...known, capturedAt: noon });
+  await s.settled();
+  expect(s.getSnapshot().entries[snapshot.event.id]?.event).toEqual(
+    moved.event,
+  );
 });

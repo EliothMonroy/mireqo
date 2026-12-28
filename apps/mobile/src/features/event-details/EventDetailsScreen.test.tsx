@@ -4,6 +4,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { EventDetailsScreen } from './EventDetailsScreen';
 import { SavedContext } from '../../data/saved-context';
 import { createSavedStore } from '../../data/saved-store';
+import { formatMoment } from '../../domain/event-format';
 import { summarySnapshot } from '../../domain/saved-event';
 import { context, page } from '../../test/discovery-fixtures';
 // Query boundary performs a real runtime-validated request with controlled transport.
@@ -40,7 +41,7 @@ test('offline saved summary remains usable, and save failure does not erase it',
   await waitFor(() =>
     expect(view.getByText(/Could not refresh event details/)).toBeTruthy(),
   );
-  expect(view.getByText(/Summary saved or viewed/)).toBeTruthy();
+  expect(view.getByText(/Last-known summary only. Summary from /)).toBeTruthy();
   expect(view.queryByText('Open demo page')).toBeNull();
   fireEvent.press(view.getByRole('button', { name: 'Remove one from Saved' }));
   await act(() => store.settled());
@@ -181,7 +182,7 @@ test.each([404, 503])(
       expect(view.getByText('Newer saved content')).toBeTruthy();
       expect(view.queryByText('Old cached content')).toBeNull();
       expect(view.getByText(/Last-known details/).props.children).toContain(
-        new Date(latest.refreshedAt).toLocaleString(),
+        formatMoment(latest.refreshedAt),
       );
       expect(store.getSnapshot().entries[snapshot.event.id]).toEqual(latest);
     } finally {

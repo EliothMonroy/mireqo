@@ -2,6 +2,7 @@ import { act, renderHook, waitFor } from '@testing-library/react-native';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import type { PropsWithChildren } from 'react';
 import { numbered, pagedSearch, searchPage } from '../test/discovery-fixtures';
+import { CatalogError } from './catalog';
 import { getSearchEvents, searchKey, type SearchScope } from './search-catalog';
 import { getFirstSearchEvents, useSearchList } from './search-results';
 
@@ -54,7 +55,7 @@ test('a combined first page stops at the end of the list', async () => {
 test('a combined first page fails as a whole', async () => {
   const paged = pagedSearch(100);
   search.mockImplementation(async (value, cursor, limit) => {
-    if (cursor) throw new Error('Catalog down');
+    if (cursor) throw new CatalogError('UNAVAILABLE', 'Catalog down');
     return paged(value, cursor, limit);
   });
   await expect(getFirstSearchEvents(scope, 40)).rejects.toThrow('Catalog down');
@@ -167,7 +168,7 @@ test('a failed reload keeps the rows, and a much later one restores them all', a
   jest.useFakeTimers();
   const hook = setup();
   await hook.load(3);
-  search.mockRejectedValue(new Error('Catalog down'));
+  search.mockRejectedValue(new CatalogError('UNAVAILABLE', 'Catalog down'));
   hook.rerender({ context: 'second' });
   await waitFor(() => expect(hook.list().isError).toBe(true));
   expect(hook.ids()).toEqual(numbered(18));

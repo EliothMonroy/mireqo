@@ -32,7 +32,7 @@ async function readAnswer(response: Response): Promise<unknown> {
           ? 'INVALID_REQUEST'
           : 'UNAVAILABLE',
       response.status === 400
-        ? 'This demo catalog changed. Refresh to start again.'
+        ? 'This list is out of date. Refresh to load it again.'
         : 'We could not reach the event catalog. Please try again.',
       response.status === 404 ? await errorCode(response) : undefined,
     );

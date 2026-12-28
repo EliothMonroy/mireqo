@@ -147,6 +147,7 @@ function Preview({
           event={event}
           area={result.data!.area}
           demo={result.data!.demo}
+          asOf={result.data!.context.asOf}
         />
       ))}
       {emptyRecovery &&

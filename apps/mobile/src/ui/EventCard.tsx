@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useState, type ReactNode } from 'react';
 import { Image, Pressable, StyleSheet, Text, View } from 'react-native';
 import type { EventSummary } from '@mireqo/contracts';
 import { useTheme } from './theme';
@@ -16,6 +16,8 @@ export function EventCard({
   onSave,
   saved = false,
   saveReady = true,
+  saveFailed = false,
+  offline = false,
 }: {
   event: EventSummary;
   schedule: string;
@@ -24,15 +26,20 @@ export function EventCard({
   onSave?: () => void;
   saved?: boolean;
   saveReady?: boolean;
+  // Saved events could not be loaded, and nothing is loading them now.
+  saveFailed?: boolean;
+  offline?: boolean;
 }) {
   const theme = useTheme();
-  const [failed, setFailed] = useState(false);
   const source =
     event.image?.kind === 'artwork'
       ? artwork[event.image.key]
       : event.image?.kind === 'remote'
         ? { uri: event.image.url }
         : undefined;
+  // A new address, or a connection that came or went, is worth another try.
+  const attempt = `${JSON.stringify(event.image)} ${offline}`;
+  const [failed, setFailed] = useState<string | null>(null);
   const location = [event.venue, event.neighborhood]
     .filter(Boolean)
     .join(' · ');
@@ -43,29 +50,23 @@ export function EventCard({
         { backgroundColor: theme.surface, borderColor: theme.border },
       ]}
     >
-      <Pressable
-        accessibilityRole={onOpen ? 'button' : undefined}
-        accessibilityLabel={onOpen ? `Open ${event.title}` : undefined}
-        accessibilityHint={
-          onOpen
-            ? [
-                schedule,
-                location || 'Venue to be announced',
-                price || 'Price to be announced',
-                event.status !== 'scheduled' ? event.status : null,
-              ]
-                .filter(Boolean)
-                .join('. ')
-            : undefined
-        }
-        onPress={onOpen}
-        disabled={!onOpen}
+      <Content
+        onOpen={onOpen}
+        label={`Open ${event.title}`}
+        hint={[
+          schedule,
+          location || 'Venue to be announced',
+          price || 'Price to be announced',
+          event.status !== 'scheduled' ? event.status : null,
+        ]
+          .filter(Boolean)
+          .join('. ')}
       >
         <View style={[styles.visual, { backgroundColor: theme.imageFallback }]}>
-          {source && !failed ? (
+          {source && failed !== attempt ? (
             <Image
               source={source}
-              onError={() => setFailed(true)}
+              onError={() => setFailed(attempt)}
               style={[
                 StyleSheet.absoluteFill,
                 { width: '100%', height: '100%' },
@@ -123,7 +124,7 @@ export function EventCard({
             </View>
           )}
         </View>
-      </Pressable>
+      </Content>
       {onSave && (
         <Pressable
           accessibilityRole="button"
@@ -143,7 +144,9 @@ export function EventCard({
             style={{ color: theme.accent, fontSize: 16, fontWeight: '600' }}
           >
             {!saveReady
-              ? 'Loading saved state…'
+              ? saveFailed
+                ? 'Saving is not available'
+                : 'Loading saved state…'
               : saved
                 ? '♥ Saved · Remove'
                 : '♡ Save event'}
@@ -151,6 +154,32 @@ export function EventCard({
         </Pressable>
       )}
     </View>
+  );
+}
+// Without something to open, it is not a control: a disabled one would be read
+// as a single dimmed item, and its title not found as a heading.
+function Content({
+  onOpen,
+  label,
+  hint,
+  children,
+}: {
+  onOpen?: () => void;
+  label: string;
+  hint: string;
+  children: ReactNode;
+}) {
+  return onOpen ? (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={label}
+      accessibilityHint={hint}
+      onPress={onOpen}
+    >
+      {children}
+    </Pressable>
+  ) : (
+    <View>{children}</View>
   );
 }
 const styles = StyleSheet.create({

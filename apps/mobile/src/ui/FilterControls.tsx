@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Modal, Pressable, StyleSheet, Text, View } from 'react-native';
+import { Pressable, StyleSheet, Text, View } from 'react-native';
 import {
   countFilters,
   filterChips,
@@ -8,6 +8,7 @@ import {
 import { Chip, chipStyles } from './Chip';
 import { FilterSheet } from './FilterSheet';
 import { Notice } from './ListStates';
+import { Sheet } from './Sheet';
 import { useTheme } from './theme';
 
 export function useFilterSheet() {
@@ -99,12 +100,7 @@ export function FilterModal({
   onApply: (filters: SearchFilters) => void;
 }) {
   return (
-    <Modal
-      visible={sheet.open}
-      animationType="slide"
-      presentationStyle="pageSheet"
-      onRequestClose={sheet.close}
-    >
+    <Sheet visible={sheet.open} onClose={sheet.close}>
       <FilterSheet
         key={sheet.id}
         applied={applied}
@@ -116,7 +112,7 @@ export function FilterModal({
           sheet.close();
         }}
       />
-    </Modal>
+    </Sheet>
   );
 }
 const styles = StyleSheet.create({

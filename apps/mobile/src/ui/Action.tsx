@@ -5,26 +5,35 @@ export function Action({
   onPress,
   secondary = false,
   disabled = false,
+  busy,
   maxFontSizeMultiplier,
 }: {
   label: string;
   onPress: () => void;
   secondary?: boolean;
   disabled?: boolean;
+  // For work that a tap started: `Refreshing…` replaces the label meanwhile.
+  busy?: boolean;
   maxFontSizeMultiplier?: number;
 }) {
   const theme = useTheme();
+  const off = disabled || !!busy;
+  const text = busy ? 'Refreshing…' : label;
   return (
     <Pressable
       accessibilityRole="button"
-      accessibilityState={{ disabled }}
-      disabled={disabled}
+      // Without it, Android names the button `busy`, also when it no longer is.
+      accessibilityLabel={text}
+      accessibilityState={{ disabled: off, busy }}
+      // Says the new label where nothing else announces it.
+      accessibilityLiveRegion={busy === undefined ? undefined : 'polite'}
+      disabled={off}
       onPress={onPress}
       style={({ pressed }) => [
         styles.button,
         {
           backgroundColor: secondary ? theme.accentSoft : theme.accent,
-          opacity: disabled ? 0.45 : pressed ? 0.75 : 1,
+          opacity: off ? 0.45 : pressed ? 0.75 : 1,
         },
       ]}
     >
@@ -35,7 +44,7 @@ export function Action({
           { color: secondary ? theme.text : theme.background },
         ]}
       >
-        {label}
+        {text}
       </Text>
     </Pressable>
   );

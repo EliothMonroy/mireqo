@@ -13,7 +13,7 @@ import OnboardingInterestsRoute from '../app/onboarding/interests';
 import { DiscoverExperience } from '../bootstrap/DiscoverExperience';
 import { createLaunch, RootNavigator } from '../bootstrap/RootNavigator';
 import { createAreaPreference } from '../data/area-preference';
-import { getAreas } from '../data/catalog';
+import { CatalogError, getAreas } from '../data/catalog';
 import {
   getDiscoveryContext,
   getDiscoveryEvents,
@@ -355,7 +355,9 @@ test('a failed save keeps the session and offers a retry on the last step', asyn
   expect(device.data.areaId).toBe('coacalco');
 });
 test('areas that fail to load can be retried on the area step', async () => {
-  jest.mocked(getAreas).mockRejectedValueOnce(new Error('No connection'));
+  jest
+    .mocked(getAreas)
+    .mockRejectedValueOnce(new CatalogError('UNAVAILABLE', 'No connection'));
   await start(phone());
   await shows(welcome);
   await press('Get Started');
