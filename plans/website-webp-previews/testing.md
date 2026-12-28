@@ -1,44 +1,53 @@
 # Website WebP previews testing
 
-Independent verification on 2026-12-28. **Required verification passes.** Tested state, without documents: `f4e4223cadc80b68e6e3d21e01b31dd27cbcbff4`, the same as in the implementer's full check, which is therefore cited and not repeated. The 10 website tests were run again and pass.
+Independent verification on 2026-12-28 of the version with the PNG fallback. **Required verification passes.** Tested state, without documents: `4890df428293009a1dc3891243dd7a82594febb0`, the same as in the implementer's full check, which is therefore cited and not repeated. The 10 website tests were run again and pass.
 
 ## Files
 
-- The three full-size PNG files are byte for byte those of `953ff46`. In `public`, only `index.html` and the previews differ.
-- Running the documented `cwebp` command on the old previews gives byte-identical WebP files: 910,045 → 155,804 bytes together.
-- No file outside the historical plan in `plans/mireqo-webpage/` names a deleted file.
+- The three preview PNG files and the three full-size PNG files are byte for byte those of `953ff46`.
+- The WebP files are those of `8a5e70e`. Running the documented `cwebp` command on the PNG previews gave identical files: 910,045 → 155,804 bytes together.
+- Compared with `953ff46`, the page only gets a `<picture>` with a WebP source around each unchanged `<img>`. Otherwise only `serve.mjs`, the two test files and these records change.
 
-## Page under a sub-path, like GitHub Pages
+## Which format is downloaded
 
-A temporary server gave the page at `/mireqo/`, answered 404 outside it and compressed text. Bytes received by headless Chrome with an empty cache, headers included, one run each:
+Taken from the requests that a temporary server received. It gave the page at `/mireqo/`, like GitHub Pages, answered 404 outside it and compressed text.
 
-| Page                                 | Before  | After   | Less |
-| ------------------------------------ | ------- | ------- | ---- |
-| Desktop 1440 × 900                   | 917,265 | 163,026 | 82%  |
-| Phone 390 × 844 @3, before scrolling | 555,363 | 106,680 | 81%  |
-| Phone, all three previews seen       | 917,265 | 163,026 | 82%  |
+| Browser                                             | Requested previews |
+| --------------------------------------------------- | ------------------ |
+| Chrome at 320, 390, 820, 1440 and 2560 px           | Three WebP, no PNG |
+| WebKit (this Mac's version) at 390 and 1440 px      | Three WebP, no PNG |
+| Firefox at 1440 px                                  | Three WebP, no PNG |
+| Chrome with WebP switched off, at the same 5 widths | Three PNG, no WebP |
+| WebKit and Firefox, source with an unknown type     | Three PNG, no WebP |
 
-The implementer's totals are about 12 KB higher on both sides, because `serve.mjs` does not compress. There were 7 requests each time, no 404 and no console message. The three links open the full-size PNG files.
+The last row uses a copy of the page: these two browsers have no working switch for WebP, so it tests the step that an old Safari relies on, which is to skip a source with a type it does not know. All pictures loaded each time. For Firefox, `loading="lazy"` was left out in a copy, because its screenshot command never loads lazy pictures, on the old page either.
+
+Bytes received by headless Chrome with an empty cache, headers included, one run each:
+
+| Page                                 | Before  | After   | Less | Without WebP |
+| ------------------------------------ | ------- | ------- | ---- | ------------ |
+| Desktop 1440 × 900                   | 917,265 | 163,076 | 82%  | 917,317      |
+| Phone 390 × 844 @3, before scrolling | 555,363 | 106,730 | 81%  | 555,415      |
+| Phone, all three previews seen       | 917,265 | 163,076 | 82%  | 917,317      |
+
+`<picture>` costs 50 bytes when the server compresses, and 648 when it does not. The implementer's totals are about 12 KB higher on both sides, because `serve.mjs` does not compress. There was no 404 and no console message.
+
+## Layout
+
+At all five widths, the position and size of the 46 elements on the page equal `953ff46`, also when the pictures cannot be loaded. With WebP switched off, the picture of the whole page is identical to `953ff46`, pixel for pixel. In WebKit the previews have the same place and size as before at 390 and 1440 px.
 
 ## Can a visitor see a difference?
 
-No. Before and after were compared side by side at full size and as drawn by Chrome at 1x, 2x and 3x desktop, a 2x tablet and a 3x phone. The page shows a preview up to 382 px wide, so 2x and 3x screens enlarge the 600 px files, before as well as after. Text, edges and illustration look the same there.
+No. The WebP files and what Chrome draws are the same as in the first verification, where before and after were compared side by side at full size and on 1x, 2x and 3x screens.
 
-- Enlarging the pixels of a 2x screen twice more shows the faint pale marks near "MIREQO" and "Tomorrow", and a slightly smoother paper texture. They are not visible at the size shown.
-- Mean colour difference on the page (CIE76): 0.7 for discover and 1.1 for the other two. The larger values are in the illustration's texture and along edges.
-- The flat brand red changes from 148,66,40 to 146,68,44. Chrome drew the old PNG, which has a colour profile, slightly off; the new value is closer to the real `#93442C` (147,68,44).
+- Enlarging the pixels of a 2x screen twice more shows faint pale marks near "MIREQO" and "Tomorrow", and a slightly smoother paper texture. They are not visible at the size shown.
+- Mean colour difference on the page (CIE76): 0.7 for discover and 1.1 for the other two.
+- The flat brand red changes from 148,66,40 to 146,68,44, slightly closer to the real `#93442C` (147,68,44).
 
-## Other edge cases
+## Faults put into a copy
 
-- **WebKit (this Mac's version):** all three pictures load and look right.
-- **Firefox:** all three pictures are drawn. Its screenshot command leaves out lazy pictures, with the old page as well, so they were checked in a copy without `loading="lazy"`.
-- **A server that does not know the WebP type** (`application/octet-stream`): Chrome draws the same pixels.
-- **Faults put into a copy:** a missing WebP file, a `src` with the deleted PNG, a lost `image/webp` type, a link to the preview instead of the original, and a wrong preview. The tests noticed all five. The deployment runs `page.test.mjs` first, which finds all of them except the type of the local server.
-
-## Correction to the records
-
-"Only Safari before 14" was incomplete. According to caniuse, Safari 14 to 15.6 also needs macOS 11 Big Sur or later. `decisions.md` and `implementation.md` now say so; `plan.md` stays as approved.
+A missing WebP file, a missing PNG fallback, a source without its type, WebP also as the fallback, and a source with the wrong picture: the tests noticed all five. The deployment runs `page.test.mjs` first, which is where they fail.
 
 ## Not verified
 
-The deployed site, a real phone, and an old Safari. Loading time was not measured.
+The deployed site, a real phone, and a real old Safari. Loading time was not measured.

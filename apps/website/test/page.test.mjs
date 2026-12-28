@@ -7,7 +7,7 @@ const read = (file) => readFileSync(new URL(file, publicDir), 'utf8');
 const html = read('index.html').replace(/\s+/g, ' ');
 
 test('every file that the page and its manifest use exists', () => {
-  const links = [...html.matchAll(/ (?:href|src)="([^"]+)"/g)]
+  const links = [...html.matchAll(/ (?:href|src|srcset)="([^"]+)"/g)]
     .map(([, link]) => link)
     .filter((link) => !/^(#|[a-z]+:)/.test(link));
   const icons = JSON.parse(read('site.webmanifest')).icons;
@@ -73,7 +73,7 @@ test('each feature preview shows and opens its own screenshot, and the demo is d
     assert.match(
       html,
       new RegExp(
-        `<a href="screenshots/${file}\\.png" aria-label="[^"]*${screen}[^"]*full-size[^"]*" ?> <img src="screenshots/${file}-preview\\.webp" alt="[^"]+"`,
+        `<a href="screenshots/${file}\\.png" aria-label="[^"]*${screen}[^"]*full-size[^"]*" ?> <picture> <source type="image/webp" srcset="screenshots/${file}-preview\\.webp" /> <img src="screenshots/${file}-preview\\.png" alt="[^"]+"[^>]*> </picture>`,
       ),
     );
 });
