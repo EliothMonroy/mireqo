@@ -1,19 +1,20 @@
 # Development environment and builds
 
-Mireqo uses local Expo development builds for Android and iOS. The workspace provides the commands below, including the first Discover slice and its explicit local demo catalog. Application boundaries are in [architecture.md](architecture.md), and code-change responsibilities are in [implement_new_feature.md](implement_new_feature.md).
+Mireqo uses local Expo development builds for Android and iOS. The workspace provides the commands below. Application boundaries are in [architecture.md](architecture.md), and code-change responsibilities are in [implement_new_feature.md](implement_new_feature.md).
 
 ## Toolchain and installation
 
 Install [mise 2026.9.1](https://mise.jdx.dev/getting-started.html) once at user level and put its executable on PATH. No system-wide Node, pnpm, Expo CLI, Ruby gems, or JDK installation is required. Mise stores runtimes in its managed user directory; package and gem dependencies live in the checkout. Do not use global project-tool installations or commands that implicitly download unpinned tools.
 
-| Tool                                                         | Version authority                                        |
-| ------------------------------------------------------------ | -------------------------------------------------------- |
-| Node 24.20.0, Ruby 3.4.8, Temurin JDK 17.0.18+8              | `mise.toml`                                              |
-| pnpm 12.3.4                                                  | `package.json` `packageManager`, read by mise            |
-| Expo 57.0.20, React Native 0.86.3, React 19.2.3              | `apps/mobile/package.json` and root `pnpm-lock.yaml`     |
-| TypeScript 6.0.3, ESLint, Prettier, Jest and Testing Library | `apps/mobile/package.json` and root `pnpm-lock.yaml`     |
-| CocoaPods 1.16.2 and its dependencies                        | `Gemfile` and `Gemfile.lock`                             |
-| Bundler 2.6.9                                                | Bundled with the pinned Ruby; recorded in `Gemfile.lock` |
+| Tool                                               | Version authority                                        |
+| -------------------------------------------------- | -------------------------------------------------------- |
+| Node 24.20.0, Ruby 3.4.8, Temurin JDK 17.0.18+8    | `mise.toml`                                              |
+| pnpm 12.3.4                                        | `package.json` `packageManager`, read by mise            |
+| Expo, React Native and React                       | `apps/mobile/package.json` and root `pnpm-lock.yaml`     |
+| TypeScript 6.0.3, ESLint, Jest and Testing Library | `apps/mobile/package.json` and root `pnpm-lock.yaml`     |
+| Prettier                                           | Root `package.json` and `pnpm-lock.yaml`                 |
+| CocoaPods 1.16.2 and its dependencies              | `Gemfile` and `Gemfile.lock`                             |
+| Bundler 2.6.9                                      | Bundled with the pinned Ruby; recorded in `Gemfile.lock` |
 
 From the repository root:
 
@@ -38,7 +39,7 @@ Keep mise on PATH during native extension builds. No shell activation is require
 - **Android SDK path:** set `ANDROID_HOME` (or `ANDROID_SDK_ROOT`) when needed. Native commands default to `~/Library/Android/sdk` on this macOS setup. Other hosts must configure their SDK path explicitly.
 - **Java:** mise selects JDK 17 and provides `JAVA_HOME`; no manual system JDK symlink is necessary.
 - **iOS:** macOS, Xcode 26.4 or newer, command-line tools selected for that Xcode, completed first-launch setup, and an installed simulator runtime compatible with Xcode. The validation host uses Xcode 27.3 with iOS SDK 27.3. Xcode's installed SDK and an entry under “Other Installed Platforms” are not sufficient if Platform Support is missing. In Xcode Settings > Components, install the iOS entry under **Platform Support**. `xcodebuild -downloadPlatform` may install only the runtime; verify Platform Support if destinations remain ineligible.
-- **iOS 27:** an app built with Xcode 27 must adopt the UIScene life cycle, or iOS 27 stops it at launch. `ios.enableSceneSupport` of `expo-build-properties` in `apps/mobile/app.json` turns this on. An `ios/` project generated before this setting must be regenerated clean: `mise exec -- pnpm --filter @mireqo/mobile exec expo prebuild --platform ios --no-install`, then the `pod install` command below. Remove the setting when upgrading to Expo SDK 58 or later.
+- **iOS 27:** an app built with Xcode 27 must adopt the UIScene life cycle, or iOS 27 stops it at launch. `ios.enableSceneSupport` of `expo-build-properties` in `apps/mobile/app.json` turns this on. An `ios/` project generated before this setting must be regenerated clean, as described under [Native configuration](#native-configuration-and-environment). Remove the setting when upgrading to Expo SDK 58 or later.
 - **Physical devices:** may require signing, trust, developer mode, or USB debugging. Simulator/emulator validation does not establish physical-device signing readiness.
 
 Initial setup downloads runtimes, dependencies, native artifacts, and possibly emulator images. Subsequent local builds reuse caches. Cloud builds and Expo accounts are not prerequisites.
@@ -66,7 +67,7 @@ Run commands through `mise exec --`, for example `mise exec -- pnpm run check`.
 
 GitHub Actions runs the full `check` on every pull request and push to `main` through `.github/workflows/check.yml`, installing only Node and pnpm from the repository pins with the mise release above; database integration tests and native builds are not part of that job.
 
-`check` needs no simulator. Passing it does not prove native compilation or launch. Doctor never installs, repairs, regenerates, or changes shell configuration. It checks basic executable/SDK prerequisites, not Xcode Platform Support registration, every native build failure, or device availability. An iOS basic-prerequisite pass still requires the manual Platform Support check above.
+`check` needs no simulator, device or database. Passing it does not prove native compilation or launch. Doctor never installs, repairs, regenerates, or changes shell configuration. It checks basic executable/SDK prerequisites, not Xcode Platform Support registration, every native build failure, or device availability. An iOS basic-prerequisite pass still requires the manual Platform Support check above.
 
 Native commands forward arguments to Expo, for example:
 
@@ -80,7 +81,7 @@ With `--no-bundler`, start Metro separately. For an Android emulator, `adb rever
 
 ### Reusing native builds
 
-`apps/mobile/build-cache.cjs` is an Expo build cache provider. After a Debug build for a simulator or an Android device, `pnpm ios` and `pnpm android` keep a copy in `~/Library/Caches/mireqo-native-builds` (`~/.cache/mireqo-native-builds` outside macOS). Later runs in any worktree with the same native inputs install that copy instead of compiling. The key is Expo's fingerprint of `app.json`, the app icons and autolinking (Android's one-color icon is added here, because Expo leaves it out), every installed package version, and the Xcode version for iOS or the device architecture for Android. The app's own JavaScript is not part of it because Metro serves it. The two most recently used builds are kept for each platform.
+`apps/mobile/build-cache.cjs` is an Expo build cache provider. After a Debug build for a simulator or an Android device, `pnpm ios` and `pnpm android` keep a copy in `~/Library/Caches/mireqo-native-builds` (`~/.cache/mireqo-native-builds` outside macOS). Later runs in any worktree with the same native inputs install that copy instead of compiling. The key is Expo's fingerprint of `app.json`, the app icons and autolinking (Android's one-color icon and notification icon are added here, because Expo leaves them out), every installed package version, and the Xcode version for iOS or the device architecture for Android. The app's own JavaScript is not part of it because Metro serves it. The two most recently used builds are kept for each platform.
 
 - `--no-build-cache` ignores the copy and compiles. Use it after editing generated native files by hand.
 - Release builds and `--scheme` builds always compile.
@@ -111,27 +112,31 @@ mise exec -- pnpm --filter @mireqo/mobile exec expo prebuild --no-clean --no-ins
 
 SDK 57 `expo prebuild` cleans native directories by default. Omit `--no-clean` only deliberately after checking for manual native changes; the default deletes and regenerates native directories. Represent required changes in configuration/plugins first. Generated Podfiles/Gradle files are not the place for lasting edits.
 
-`apps/mobile/.env.example` documents the optional public API URL; root `.env.example` documents backend settings. No credentials or provider configuration are required to launch. Local environment files are ignored. Anything bundled into the mobile app is public; private provider credentials belong on a future backend. Never commit caches, downloaded tools, build artifacts, `.bundle/`, `vendor/bundle/`, or secrets.
+After pulling an added or changed native dependency, or a change to `app.json`, a config plugin or the list of native modules left out, regenerate an older native folder clean before the next build, and run `pod install` for iOS. The development build must be made again too, unless the only change is a [longer list](#native-modules-left-out):
+
+```sh
+mise exec -- pnpm --filter @mireqo/mobile exec expo prebuild --platform <ios|android> --no-install
+```
+
+`apps/mobile/.env.example` documents the optional public API URL; root `.env.example` documents backend settings. No credentials or provider configuration are required to launch. Local environment files are ignored. Anything bundled into the mobile app is public; private provider credentials belong on the backend. Never commit caches, downloaded tools, build artifacts, `.bundle/`, `vendor/bundle/`, or secrets.
 
 ## Verification policy
 
-Tests cover diagnostic readiness/mismatch handling, import boundaries, shared catalog validation, local preference serialization and recovery, Query area races/refresh/pagination, truthful event formatting and Discover recovery actions. Native verification remains separate from host tests.
-
 ESLint enforces feature isolation and shared-layer imports. TypeScript uses strict mode and checked indexed access. Prettier excludes generated files and pre-existing guidance/specification documents to avoid unrelated formatting changes.
 
-Native verification must record the actual emulator/simulator, OS, build command, launch result, and light/dark and enlarged-text checks. Device tests remain separate from host `check`. Physical-device, store signing, release distribution are outside local foundation scope. Current feature-specific results live in [implementation notes](plans/project-foundation/implementation.md) and independent testing records when available.
+Native verification must record the actual emulator/simulator, OS, build command, launch result, and light/dark and enlarged-text checks. Device tests remain separate from host `check`. Physical-device, store signing, release distribution are outside local foundation scope. Record the results in the `plans/` folder of the change.
 
 ## Workspace and backend
 
-The workspace contains `apps/mobile`, `apps/backend`, `apps/website`, and `packages/contracts`. Root mobile commands forward arguments to Expo from its application directory. Gemfile and the local bundle stay at root; native wrappers set BUNDLE_GEMFILE explicitly. Install from root with the frozen lockfile. `pnpm build` compiles contracts before backend and does not build the website. `pnpm check` builds, lints, checks types/format, and runs tooling, contracts, mobile, backend HTTP, and website page tests. Its build already type-checks contracts and backend with the same compiler options, so its typecheck step covers only the other packages; `pnpm typecheck` still covers all of them. The format check reuses Prettier's content-keyed cache in `node_modules/.cache/prettier`.
+The workspace contains `apps/mobile`, `apps/backend`, `apps/website`, and `packages/contracts`. Root mobile commands forward arguments to Expo from its application directory. Gemfile and the local bundle stay at root; native wrappers set BUNDLE_GEMFILE explicitly. Install from root with the frozen lockfile. `pnpm build` compiles only contracts; Node runs the backend's TypeScript directly. `pnpm check` builds, lints, checks types/format, and runs tooling, contracts, mobile, backend HTTP, and website page tests. The typecheck step also covers the tests of contracts and backend. The format check reuses Prettier's content-keyed cache in `node_modules/.cache/prettier`.
+
+Package versions are pinned in the manifests. TypeBox must stay inside the peer range of its Fastify provider. Expo packages must match the versions that the installed Expo release expects. Contracts export their source to Metro and built JavaScript to Node, so build contracts before standalone backend commands.
 
 `pnpm check` records each step that passes, keyed by the content of the files it reads, the Node version and the installed packages, in `node_modules/.cache/mireqo-check`. Running it again on the same files repeats only the build and names the steps it did not run, with the time they passed. A change to Markdown repeats only the format check; any other change repeats every step. The record belongs to one worktree, so CI and new worktrees always run everything. Use `pnpm run check --force` to run every step, for example when looking for an unreliable test. Quote a skipped step as an earlier pass, not as a new run.
 
 ### Product website
 
-`apps/website` is a static introduction page. Preview it with `mise exec -- pnpm run website` and open `http://127.0.0.1:4173/`. Website tests read the delivered HTML, CSS, and copied assets and do not require the API, database, or a native app. GitHub Pages publishes only `apps/website/public` through `.github/workflows/static.yml` after those page tests pass. Do not treat local `pnpm run website` as a production deploy.
-
-Backend packages are pinned in their manifests: Fastify 5.12.3, Kysely 0.29.5 with pg 8.23.0, TypeBox 0.33.24 (compatible with the provider peer range), its Fastify provider 5.2.0, and Swagger 9.8.1. TypeScript remains 6.0.3. The pinned image currently reports PostgreSQL 17.5 and PostGIS 3.5.2. Node's built-in TypeScript stripping runs development commands; `pnpm build` produces executable JavaScript in package-local ignored dist directories. Contracts export platform-neutral source for Metro and built JavaScript for Node. Build contracts before standalone backend commands.
+`apps/website` is a static introduction page. Preview it with `mise exec -- pnpm run website` and open `http://127.0.0.1:4173/`. Website tests read the delivered HTML, CSS, and copied assets, start the preview server once on a free port, and do not require the API, database, or a native app. GitHub Pages publishes only `apps/website/public` through `.github/workflows/static.yml` after those page tests pass. Do not treat local `pnpm run website` as a production deploy.
 
 ### Local services
 
@@ -144,7 +149,6 @@ mise exec -- pnpm db:up
 mise exec -- pnpm db:test:up
 mise exec -- pnpm build
 mise exec -- pnpm db:migrate
-mise exec -- pnpm db:seed
 ```
 
 `infrastructure/compose.yaml` pins official PostGIS 17-3.5 by immutable digest, using linux/amd64 and VZ/Rosetta on this host. Ports bind loopback only. Development uses port 54329 and persistent volume `mireqo_development`; isolated tests use port 54330, separate credentials/database, and disposable tmpfs storage. Example credentials are local development values only.
@@ -157,25 +161,22 @@ Two running databases use about 0.5 GB inside the VM, so 2 GB is enough. An exis
 | `pnpm db:test:up`                               | Start isolated integration database                                                                   |
 | `pnpm db:test:stop`                             | Stop the integration database; its data is disposable                                                 |
 | `pnpm db:migrate`                               | Apply versioned Kysely migrations explicitly                                                          |
-| `pnpm db:seed`                                  | Insert deterministic operational fixture seed if absent                                               |
 | `pnpm db:reset --delete-local-development-data` | Destructively remove the fixed local development container and volume; recreate and migrate afterward |
 | `pnpm api`                                      | Start API with optional root .env                                                                     |
 | `pnpm worker`                                   | Start worker with optional root .env; no live sources                                                 |
 | `pnpm test:integration`                         | Reset only allowlisted test schema; run real PostGIS/migration/import tests                           |
 
-Copy `.env.example` to `.env` if overrides are needed. API defaults to 127.0.0.1:3000. `/v1/health` is database-independent, `/v1/ready` returns 503 until the database and migrations are ready, and `/v1/openapi.json` serves schema-generated OpenAPI. Common errors contain `error.code` and `error.message`; internal details are not returned. The local demo catalog exposes `/v1/areas` and `/v1/events?areaId=coacalco&limit=6`; responses include explicit demo provenance/reference date. Event limits default to 6 and cap at 30. Cursors bind area, order boundary and dataset version. Malformed/stale/cross-area cursors return 400, unknown areas 404 and catalog/database unavailability 503.
+Copy `.env.example` to `.env` if overrides are needed. API defaults to 127.0.0.1:3000. `/v1/health` is database-independent, `/v1/ready` returns 503 until the database and migrations are ready, and `/v1/openapi.json` serves schema-generated OpenAPI. Common errors contain `error.code` and `error.message`; internal details are not returned, and the log of a 503 or 500 holds only the type, code and place of the original error. The local demo catalog exposes `/v1/areas` and the endpoints below; responses with events include explicit demo provenance/reference date. Event limits default to 6 and cap at 30. Malformed or stale cursors return 400, unknown areas 404 and catalog/database unavailability 503.
 
 For mobile API use, iOS simulator reaches host localhost, Android emulator uses 10.0.2.2 or `adb reverse tcp:3000 tcp:3000`, and physical devices need a reachable host address plus deliberately configured HOST binding. Discover validates and consumes this API; it never replaces failures with local fake events. `EXPO_PUBLIC_API_URL` defaults to `http://localhost:3000`. EXPO_PUBLIC values are public; provider secrets never belong there.
 
-The worker uses an empty source registry by default. Set WORKER_FIXTURE=success or fail deliberately to exercise a synthetic job; WORKER_INTERVAL_MS controls its local loop, not production provider policy. Session advisory locks serialize each source across worker processes; connection loss releases ownership and the next owner marks abandoned runs interrupted. Job writes are transactional and failures recorded without exception details. Graceful signals stop scheduling and close connections after active work.
+The worker's source registry is empty until a live source exists; it looks at it once a minute, which is not production provider policy. The integration tests run a synthetic job. Session advisory locks serialize each source across worker processes; connection loss releases ownership and the next owner marks abandoned runs interrupted. Job writes are transactional and failures recorded without exception details. Graceful signals stop scheduling and close connections after active work.
 
 ### Schema and verification
 
-Kysely migrations are authoritative; never edit applied migrations. Keep explicit database interfaces synchronized and verify real selected/inserted columns. Migrations and seeds never run implicitly on API/worker startup. Migration003 adds browse areas, catalog events and stable demo source records alongside existing operational import records/fixture counters. Explicit catalog seeding is separate from the operational seed and never runs on API or worker startup.
+Kysely migrations are authoritative; never edit applied migrations. Keep explicit database interfaces synchronized and verify real selected/inserted columns. Migrations and seeds never run implicitly on API/worker startup. Migration003 adds browse areas, catalog events and stable demo source records alongside existing operational import records/fixture counters.
 
-Start both databases, migrate/seed development, then run integration tests. Tests refuse non-loopback, wrong port/user/database, and URL override parameters before destructive SQL. They verify fresh and repeated migrations, upgrade preservation, spatial distance, transactional failure, independent source work, cross-process exclusion and crash recovery, readiness, and unchanged development records. Their connections allow 60 seconds per statement instead of the API's 2, so a busy machine slows them down without failing them. Test database reset destroys only test schema data; development reset requires the separate explicit flag above.
-
-`pnpm check` does not require containers or devices; `pnpm test:integration` does require running databases. Native compilation and launch remain separate checks after workspace/native changes. Real integration tests cover exact area membership and tied cursor pages, invalid/stale cursors, migration upgrades, demo repeatability and rollback, unrelated-row preservation, contract/OpenAPI and catalog outage responses. Live providers and production hosting remain unverified and outside this slice.
+Start both databases, migrate/seed development, then run integration tests. Tests refuse non-loopback, wrong port/user/database, and URL override parameters before destructive SQL. They verify fresh and repeated migrations, upgrade preservation, transactional failure, independent source work, cross-process exclusion and crash recovery, readiness, and unchanged development records. Their connections allow 60 seconds per statement instead of the API's 2, so a busy machine slows them down without failing them. Test database reset destroys only test schema data; development reset requires the separate explicit flag above.
 
 ## References
 
@@ -196,46 +197,26 @@ mise exec -- pnpm db:seed:demo 2026-09-18
 mise exec -- pnpm api
 ```
 
-The optional ISO reference date makes fixtures reproducible. Omitting it uses the Mexico City local date at this explicit invocation. API reads never reseed or move dates. Same-date reseeding preserves stable identities/content; changing the date invalidates old cursors so mobile can refresh. Only allowlisted loopback development54329 and test54330 database identities are accepted, with `NODE_ENV` other than production. Catalog routes return503 on other/production configurations. These are synthetic demonstration events, never production/live listings.
+The optional ISO reference date makes fixtures reproducible. Omitting it uses the Mexico City local date at this explicit invocation. API reads never reseed or move dates. Same-date reseeding preserves stable identities/content; changing the date invalidates old cursors so mobile can refresh. Only allowlisted loopback development54329 and test54330 database identities are accepted, with `NODE_ENV` other than production. Catalog routes return503 on other/production configurations. Demo event IDs contain colons, so encode them in URLs, for example `/v1/events/demo%3Acoacalco%3A01`. These are synthetic demonstration events, never production/live listings.
 
-TanStack Query5.102.8, Expo SQLite57.0.2 and Expo Network57.0.1 are exactly pinned; SQLite/network versions match Expo57.0.20 bundled compatibility data. Rebuild both native apps after installing these additions. AppState focus and native connectivity are wired centrally; an HTTP failure alone never claims device offline. SQLite uses `mireqo.db` with a namespaced versioned migration and selected-area preference; catalog content persists only for the session. Artwork origins and native verification are recorded in [feature implementation](plans/discover-area-browsing/implementation.md) and [artwork notes](plans/discover-area-browsing/artwork.md).
+An HTTP failure alone never claims that the device is offline. The origins of the catalog artwork are in the [artwork notes](plans/discover-area-browsing/artwork.md).
 
 ### Discover collections and date-filter development
 
-Stage 2 adds `/v1/discovery/context?areaId=coacalco` and `/v1/discovery/events?areaId=coacalco&context=<token>&date=default`. Discovery events accept optional category or collection, plus limit/cursor. Context responses provide the backend reference instant/local date and expiry; obtain one context and reuse it for all section/list calls in a browsing generation. Date values are `default`, `today`, `tomorrow`, `weekend` and `week`; initial categories are `music`, `market`, `art`, `outdoors`; collections are `today`, `weekend`, `free`, `music`. Category and collection are exclusive, and temporal collections require default date. The legacy `/v1/events` endpoint remains unchanged. Generated OpenAPI documents both interfaces.
+Discover uses `/v1/discovery/context?areaId=coacalco` and `/v1/discovery/events?areaId=coacalco&context=<token>&date=default`. Discovery events accept optional category or collection, plus limit/cursor. Context responses provide the backend reference instant and local date, and a token that expires after 24 hours; obtain one context and reuse it for all section/list calls in a browsing generation. Date values are `default`, `today`, `tomorrow`, `weekend` and `week`; initial categories are `music`, `market`, `art`, `outdoors`; collections are `today`, `weekend`, `free`, `music`. Category and collection are exclusive, and temporal collections require default date. Generated OpenAPI documents the interface.
 
-The explicit demo seed now creates 198 records (66 per area) spanning a 14-day horizon, plus the original schedule/price/status variants. Reseed explicitly with a suitable reference date for native relative-date testing; old fixture dates do not roll with API reads. A refreshed context is required after reseeding or restarting the API, or after 24 hours. Mobile provides recovery while retaining loaded same-context content. Existing workspace install and native binaries remain compatible because this slice adds no dependency or native configuration changes.
-
-`pnpm check` includes mobile session/filter/section/navigation-context tests and deterministic backend calendar/contract checks. `pnpm test:integration` also covers actual PostgreSQL combined filtering before pagination, context-bound cursors, exact/day/undated eligibility, expiry/clock changes, stable preview-to-list ordering, legacy compatibility and existing operational safeguards. See [implementation evidence](plans/discover-collections/implementation.md) for the native verification performed for this change.
+The demo seed creates 198 events (66 per area) over 14 days, with every kind of schedule, price and status; one event per area has no date. To test relative dates, reseed with a suitable reference date and refresh the app. A context stops working after a reseed with another date, an API restart or 24 hours. When the API then refuses a request, the app keeps the loaded events and shows a `Refresh discovery` or `Restart list` button, which asks for a new context.
 
 ### Search API development
 
-`GET /v1/search/events?areaId=coacalco&context=<token>` accepts a context from `/v1/discovery/context`. Optional `q` (at most 80 characters with at least 2 letters or digits), `date` (`any`, `today`, `tomorrow`, `weekend`, `week`, `next-week`, or `custom` with `from` and `to` covering at most 366 days), repeated `category`, `price` (`any`, `free`, `paid`), `time` (`any`, `morning`, `afternoon`, `evening`, `night`), `limit` and `cursor`. Responses add `total` and the normalized `query`. Each query word must start a word of the title, venue, neighborhood, category or description, ignoring case and accents; only ASCII digits count as digits. Matching needs a UTF8 database with PostgreSQL 17's builtin `pg_c_utf8` collation, which the pinned image provides.
+`GET /v1/search/events?areaId=coacalco&context=<token>` accepts a context from `/v1/discovery/context`; `/v1/openapi.json` lists its other parameters. The text `q` needs at least 2 letters or digits. `from` and `to` are required with `date=custom`, refused with any other date, and cover at most 366 days. Each query word must start a word of the title, venue, neighborhood, category or description, ignoring case and accents; only ASCII digits count as digits. Matching needs a UTF8 database with PostgreSQL 17's builtin `pg_c_utf8` collation, which the pinned image provides.
 
 PostgreSQL keeps each event's normalized words in the generated column `catalog_events.search_text` (migration005), so apply `pnpm db:migrate` before starting the API; readiness checks the column. A text search compares the stored words of the events left by the area and date conditions. There is no text index: with about 40,000 upcoming events in one area (100,000 in the catalog) a search took 0.1 to 0.3 seconds, but on a very busy machine some passed the 2-second statement timeout. Near that size, consider a GIN index on stored words, which makes rare words fast at the price of more storage and slower writes (see [measurements](plans/search-index/implementation.md)). Migration005 rewrites the table and blocks its reads and writes meanwhile: the catalog answers 503 for less than a second with the demo events and for 21 to 46 seconds with 100,000. It also waits for, and then holds up, anything that is reading the table, so run it at a quiet moment. `pnpm db:migrate` therefore allows 10 minutes per statement instead of the API's 2 seconds.
 
 The stored words follow the Unicode rules of the PostgreSQL version that wrote them. `normalize()` and `pg_c_utf8` belong to PostgreSQL itself and may change in a major version; `pg_upgrade` copies the old values, while a dump and restore computes them again. After a major upgrade with `pg_upgrade`, run `update catalog_events set summary = summary; vacuum analyze catalog_events;` and then the integration tests, which compare the stored words with the shared rule. A change to `normalizeSearchText` needs a new migration that replaces the column in the same release.
 
-The mobile Search tab and Discover's full event lists consume this endpoint. It adds no dependency or native configuration, so an installed development build only needs Metro to serve the new JavaScript. Host tests cover its filter, calendar, recent-search, response-matching, screen-state and tab-navigation behavior; see [Search testing](plans/search-and-filters/testing.md) for the native results.
-
-### Event Details and Saved Events development
-
-Stage 3 adds `GET /v1/events/:eventId`, with colon-containing demo IDs URL-encoded, for example `/v1/events/demo%3Acoacalco%3A01`. Apply migration004 explicitly with `pnpm db:migrate` before API startup; readiness checks its new nullable details column. Existing rows remain readable with null details. Explicit `pnpm db:seed:demo 2026-09-18` supplies v3 synthetic metadata while preserving all198 IDs; reads never seed. Old cursors invalidate on deliberate v3 reseed. No dependency, lockfile or native configuration change requires a shell rebuild.
-
-The mobile app now includes Discover and Saved tabs and `/event?id=...`. Saved uses namespaced `mireqo_saved_migrations` and `mireqo_saved_events` tables alongside selected-area preferences in `mireqo.db`. Core host checks cover temporal rules, saved write ordering/failure/retry, stale enrichment, detail/offline screens, control independence and safe native-action adapters. The saved refresh uses `GET /v1/event-details?id=<id>&id=<id>` for up to 50 IDs, so it needs an API that has that endpoint. Real SQL integration covers additive migration preservation and all198 detail responses, strict legacy compatibility and404/400/503 boundaries. Native persistence, tab/back behavior, share sheets and external launch remain separate checks recorded in [stage3 implementation](plans/event-details-saved/implementation.md).
-
-### App icon
-
-`apps/mobile/app.json` takes the app icons from `assets/brand/`; there are no copies in `apps/mobile`. Both development builds have to be made again once. A native folder generated before this change must be regenerated clean (`expo prebuild --platform <ios|android> --no-install`).
-
-### Event reminders development
-
-`expo-notifications` is a native dependency and `app.json` sets its Android icon and color, so both development builds have to be made again once. iOS needs no push capability: `apps/mobile/without-push.cjs` removes it, and no Firebase file is used. A native folder generated before this change must be regenerated clean (`expo prebuild --platform <ios|android> --no-install`). Jest replaces the native module in `apps/mobile/jest.setup.cjs`.
-
 ### Native modules left out
 
-`expo.autolinking` in `apps/mobile/package.json` leaves unused native modules out of the app (see [architecture.md](architecture.md#unused-native-modules)). A development build made before a change to that list keeps working as long as the list only grew; after removing a package from it, make the build again. A native folder generated before the change must be regenerated clean (`expo prebuild --platform <ios|android> --no-install`), then `pod install` for iOS.
+`expo.autolinking` in `apps/mobile/package.json` leaves unused native modules out of the app (see [architecture.md](architecture.md#unused-native-modules)). A development build made before a change to that list keeps working as long as the list only grew. After removing a package from it, make the build again. In both cases, regenerate an older native folder before the next build, as described under [Native configuration](#native-configuration-and-environment).
 
 After upgrading Expo, React Native or a native dependency, check that the packages on the list are still unused. CI neither bundles nor builds the app, so make both bundles (`mise exec -- pnpm --filter @mireqo/mobile exec expo export --platform ios --platform android`) and both native builds, and open the main screens.
-
-Archived helper handoff documents are excluded from formatting so historical evidence remains unchanged; all current source and feature records remain checked.

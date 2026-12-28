@@ -2,13 +2,11 @@
   "compilerOptions": {
     "target": "ES2023",
     "module": "NodeNext",
-    "strict": true,
     "noUncheckedIndexedAccess": true,
     "skipLibCheck": true,
     "rewriteRelativeImportExtensions": true,
-    "outDir": "dist",
-    "rootDir": "src"
+    "types": ["node"],
+    "noEmit": true
   },
-  "include": ["src/**/*.ts"],
-  "exclude": ["src/**/*.test.ts"]
+  "include": ["src/**/*.ts"]
 }

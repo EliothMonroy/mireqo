@@ -4,7 +4,6 @@
     "slug": "mireqo",
     "version": "0.1.0",
     "scheme": "mireqo",
-    "orientation": "default",
     "userInterfaceStyle": "automatic",
     "buildCacheProvider": { "plugin": "./build-cache.cjs" },
     "icon": "../../assets/brand/mireqo-app-icon.png",
@@ -26,7 +25,6 @@
     },
     "plugins": [
       "expo-router",
-      "expo-system-ui",
       ["expo-build-properties", { "ios": { "enableSceneSupport": true } }],
       "./without-push.cjs",
       [

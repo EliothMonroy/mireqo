@@ -1,5 +1,9 @@
 import { useRef } from 'react';
-import { searchCriteria, type SearchEventsResponse } from '@mireqo/contracts';
+import {
+  searchCriteria,
+  type SearchEventsResponse,
+  type SearchRequest,
+} from '@mireqo/contracts';
 import {
   onlineManager,
   useInfiniteQuery,
@@ -13,7 +17,6 @@ import {
   sameCriteria,
   searchIdentity,
   searchKey,
-  type SearchRequest,
   type SearchScope,
 } from './search-catalog';
 

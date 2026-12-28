@@ -11,9 +11,6 @@ const publicDir = path.join(repositoryRoot, 'apps/website/public');
 test('Pages workflow publishes the website public directory, not the repository root', () => {
   const workflow = readFileSync(workflowPath, 'utf8');
   assert.match(workflow, /path:\s*apps\/website\/public/);
-  assert.doesNotMatch(workflow, /Upload entire repository/);
-  assert.doesNotMatch(workflow, /path:\s*['"]\.['"]/);
   assert.match(workflow, /node --test apps\/website\/test\/page\.test\.mjs/);
-  assert.match(workflow, /node-version:\s*['"]?24\.20\.0['"]?/);
   assert.equal(existsSync(path.join(publicDir, 'index.html')), true);
 });

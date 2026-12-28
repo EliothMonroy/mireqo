@@ -15,12 +15,11 @@
     "format": "prettier --write .",
     "test": "node --test scripts/*.test.mjs && pnpm -r --if-present test",
     "check": "node scripts/check.mjs",
-    "build": "pnpm --filter @mireqo/contracts build && pnpm --filter @mireqo/backend build",
+    "build": "pnpm --filter @mireqo/contracts build",
     "test:integration": "pnpm --filter @mireqo/backend test:integration",
     "api": "pnpm --filter @mireqo/backend api",
     "worker": "pnpm --filter @mireqo/backend worker",
     "db:migrate": "pnpm --filter @mireqo/backend db:migrate",
-    "db:seed": "pnpm --filter @mireqo/backend db:seed",
     "db:up": "docker compose -f infrastructure/compose.yaml up -d --wait db",
     "db:stop": "docker compose -f infrastructure/compose.yaml stop db",
     "db:test:up": "docker compose -f infrastructure/compose.yaml --profile test up -d --wait test-db",
@@ -31,7 +30,6 @@
   },
   "devDependencies": {
     "eslint": "9.39.1",
-    "prettier": "3.9.6",
-    "typescript": "6.0.3"
+    "prettier": "3.9.6"
   }
 }

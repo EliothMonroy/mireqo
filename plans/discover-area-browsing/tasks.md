@@ -32,7 +32,7 @@ Runtime has only three usable active slots including coordinator. Mobile UI help
 
 ## Current execution status
 
-DAB-02 through DAB-07 complete; integrated host, database and both native-platform evidence is available. DAB-08 independent verification passed on 2026-09-08; see testing.md. DAB-09 awaits independent reviewer assessment using reviewer-current.md.
+DAB-02 through DAB-07 complete; integrated host, database and both native-platform evidence is available. DAB-08 independent verification passed on 2026-09-08; see testing.md. DAB-09 awaits independent reviewer assessment.
 
 Final status2026-09-08: DAB-07 complete with current-tree host/integration and both native platform evidence. DAB-08 independently passed; ready for DAB-09 reviewer. No commits/pushes. Authoritative implementation.md and native notes define actual coverage.
 

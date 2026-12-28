@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
+import { fileURLToPath } from 'node:url';
 import { ESLint } from 'eslint';
 import config from '../apps/mobile/metro.config.cjs';
 
@@ -8,7 +9,6 @@ const resolve = (moduleName, platform) =>
   config.resolver.resolveRequest(
     {
       originModulePath: '/app/Importer.tsx',
-      unstable_conditionNames: ['require', 'import'],
       resolveRequest: (_context, name) => ({
         type: 'sourceFile',
         filePath: `/node_modules/${name}/index.js`,
@@ -45,7 +45,7 @@ test('optional requires stay optional, so Expo UI works without Worklets', () =>
 });
 
 const linter = new ESLint({
-  cwd: new URL('../apps/mobile/', import.meta.url).pathname,
+  cwd: fileURLToPath(new URL('../apps/mobile/', import.meta.url)),
 });
 async function violations(code) {
   const [result] = await linter.lintText(code, {

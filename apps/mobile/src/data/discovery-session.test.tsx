@@ -167,7 +167,6 @@ test('selected-area midnight renews relative dates without clearing the date cho
       token: 'next-local-day',
       asOf: '2026-09-19T06:00:05.000Z',
       localDate: '2026-09-19',
-      expiresAt: '2026-09-20T06:00:05.000Z',
     },
   });
   await act(async () => {

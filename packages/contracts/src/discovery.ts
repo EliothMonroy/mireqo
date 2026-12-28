@@ -1,11 +1,13 @@
 import { Type, type Static } from '@sinclair/typebox';
 import { Value } from '@sinclair/typebox/value';
 import {
+  AreaIdSchema,
   AreaSchema,
+  checkEvents,
   DemoSchema,
   EventsResponseSchema,
-  parseEventsResponse,
   validDate,
+  validInstant,
 } from './catalog.ts';
 const object = { additionalProperties: false };
 export const DiscoveryDateSchema = Type.Union([
@@ -15,9 +17,7 @@ export const DiscoveryDateSchema = Type.Union([
   Type.Literal('weekend'),
   Type.Literal('week'),
 ]);
-// Explicit literal unions keep the inferred contract narrow for consumers.
-export type DiscoveryDate =
-  'default' | 'today' | 'tomorrow' | 'weekend' | 'week';
+export type DiscoveryDate = Static<typeof DiscoveryDateSchema>;
 export const DiscoveryCategorySchema = Type.Union([
   Type.Literal('music'),
   Type.Literal('market'),
@@ -32,21 +32,19 @@ export const DiscoveryCollectionSchema = Type.Union([
 ]);
 export type DiscoveryCategory = Static<typeof DiscoveryCategorySchema>;
 export type DiscoveryCollection = Static<typeof DiscoveryCollectionSchema>;
-const instant = Type.String({
-  pattern: '^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}\\.\\d{3}Z$',
-});
 export const DiscoveryContextSchema = Type.Object(
   {
     token: Type.String({ minLength: 1, maxLength: 2048 }),
-    asOf: instant,
+    asOf: Type.String({
+      pattern: '^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}\\.\\d{3}Z$',
+    }),
     localDate: Type.String({ pattern: '^\\d{4}-\\d{2}-\\d{2}$' }),
-    expiresAt: instant,
   },
   object,
 );
 export type DiscoveryContext = Static<typeof DiscoveryContextSchema>;
 export const DiscoveryContextQuerySchema = Type.Object(
-  { areaId: Type.String({ minLength: 1, maxLength: 80 }) },
+  { areaId: AreaIdSchema },
   object,
 );
 export const DiscoveryContextResponseSchema = Type.Object(
@@ -64,13 +62,10 @@ export const DiscoveryFiltersSchema = Type.Object(
   },
   object,
 );
-export type DiscoveryFilters = Omit<
-  Static<typeof DiscoveryFiltersSchema>,
-  'date'
-> & { date: DiscoveryDate };
+export type DiscoveryFilters = Static<typeof DiscoveryFiltersSchema>;
 export const DiscoveryEventsQuerySchema = Type.Object(
   {
-    areaId: Type.String({ minLength: 1, maxLength: 80 }),
+    areaId: AreaIdSchema,
     context: Type.String({ minLength: 1, maxLength: 2048 }),
     date: DiscoveryDateSchema,
     category: Type.Optional(DiscoveryCategorySchema),
@@ -80,10 +75,7 @@ export const DiscoveryEventsQuerySchema = Type.Object(
   },
   object,
 );
-export type DiscoveryEventsQuery = Omit<
-  Static<typeof DiscoveryEventsQuerySchema>,
-  'date'
-> & { date: DiscoveryDate };
+export type DiscoveryEventsQuery = Static<typeof DiscoveryEventsQuerySchema>;
 export const DiscoveryEventsResponseSchema = Type.Object(
   {
     ...EventsResponseSchema.properties,
@@ -93,23 +85,14 @@ export const DiscoveryEventsResponseSchema = Type.Object(
   },
   object,
 );
-export type DiscoveryEventsResponse = Omit<
-  Static<typeof DiscoveryEventsResponseSchema>,
-  'filters'
-> & { filters: DiscoveryFilters };
-export function isValidDiscoveryFilters(filters: {
-  date: string;
-  category?: string | null;
-  collection?: string | null;
-}): boolean {
+export type DiscoveryEventsResponse = Static<
+  typeof DiscoveryEventsResponseSchema
+>;
+// The rules between filters, which the schemas cannot express.
+export function isValidDiscoveryFilters(
+  filters: Pick<DiscoveryFilters, 'date'> & Partial<DiscoveryFilters>,
+): boolean {
   return (
-    ['default', 'today', 'tomorrow', 'weekend', 'week'].includes(
-      filters.date,
-    ) &&
-    (!filters.category ||
-      ['music', 'market', 'art', 'outdoors'].includes(filters.category)) &&
-    (!filters.collection ||
-      ['today', 'weekend', 'free', 'music'].includes(filters.collection)) &&
     !(filters.category && filters.collection) &&
     !(
       filters.date !== 'default' &&
@@ -117,14 +100,9 @@ export function isValidDiscoveryFilters(filters: {
     )
   );
 }
-function checkContext(value: DiscoveryContext, timezone: string) {
+export function checkContext(value: DiscoveryContext, timezone: string) {
   if (
-    !validDate(value.localDate) ||
-    !Number.isFinite(Date.parse(value.asOf)) ||
-    !Number.isFinite(Date.parse(value.expiresAt)) ||
-    new Date(value.asOf).toISOString() !== value.asOf ||
-    new Date(value.expiresAt).toISOString() !== value.expiresAt ||
-    value.expiresAt <= value.asOf ||
+    !validInstant(value.asOf) ||
     new Intl.DateTimeFormat('en-CA', {
       timeZone: timezone,
       year: 'numeric',
@@ -154,12 +132,6 @@ export function parseDiscoveryEventsResponse(
   )
     throw new Error('Invalid discovery events response');
   checkContext(value.context, value.area.timezone);
-  // Reuse legacy semantic checks without passing additive fields to its strict parser.
-  parseEventsResponse({
-    area: value.area,
-    items: value.items,
-    nextCursor: null,
-    demo: value.demo,
-  });
-  return value as DiscoveryEventsResponse;
+  checkEvents(value);
+  return value;
 }

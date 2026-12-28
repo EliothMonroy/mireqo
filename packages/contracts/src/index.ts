@@ -1,5 +1,4 @@
-import { Type, type Static } from '@sinclair/typebox';
-import { Value } from '@sinclair/typebox/value';
+import { Type } from '@sinclair/typebox';
 export const HealthSchema = Type.Object(
   { status: Type.Literal('ok') },
   { additionalProperties: false },
@@ -13,12 +12,6 @@ export const ErrorSchema = Type.Object(
   },
   { additionalProperties: false },
 );
-export type Health = Static<typeof HealthSchema>;
-export function parseHealth(value: unknown): Health {
-  if (!Value.Check(HealthSchema, value))
-    throw new Error('Invalid health response');
-  return value;
-}
 export * from './catalog.ts';
 
 export * from './discovery.ts';

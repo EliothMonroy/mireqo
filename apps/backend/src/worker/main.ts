@@ -1,10 +1,10 @@
 import { config } from '../config.ts';
 import { connect, ready } from '../db/database.ts';
-import { fixtureJob, runJob } from './jobs.ts';
-const settings = config();
-const db = connect(settings.databaseUrl);
-const jobs =
-  settings.fixture === 'off' ? [] : [fixtureJob(settings.fixture === 'fail')];
+import { runJob, type Job } from './jobs.ts';
+const db = connect(config().databaseUrl);
+// No live source exists yet.
+const jobs: Job[] = [];
+const interval = 60_000;
 let stopping = false;
 let wake: (() => void) | undefined;
 for (const signal of ['SIGINT', 'SIGTERM'])
@@ -32,7 +32,7 @@ try {
     }
     if (!stopping)
       await new Promise<void>((resolve) => {
-        const timer = setTimeout(resolve, settings.interval);
+        const timer = setTimeout(resolve, interval);
         wake = () => {
           clearTimeout(timer);
           resolve();

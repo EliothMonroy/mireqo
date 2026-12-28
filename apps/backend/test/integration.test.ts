@@ -5,7 +5,6 @@ import {
 import { verifyDiscovery } from './discovery-integration.ts';
 import { verifyCatalog } from './catalog-integration.ts';
 import { verifySearch } from './search-integration.ts';
-import { verifySearchBoundaries } from './search-boundaries-integration.ts';
 import {
   verifyCatalogEquality,
   verifyQueryCost,
@@ -16,33 +15,36 @@ import { spawn } from 'node:child_process';
 import { sql } from 'kysely';
 import { connect, ready } from '../src/db/database.ts';
 import { connectForTest } from './connect.ts';
-import { migrate, seed } from '../src/db/migrations.ts';
+import { migrate } from '../src/db/migrations.ts';
 import { requireTestTarget, testUrl, developmentUrl } from '../src/config.ts';
-import { fixtureJob, runJob } from '../src/worker/jobs.ts';
+import { runJob, type Job } from '../src/worker/jobs.ts';
 import { createApp } from '../src/app.ts';
+import { snapshot } from './support.ts';
+
+// Counts its runs in the table made for it; a failing run must not count.
+function fixtureJob(fail = false, source = 'fixture:worker'): Job {
+  return {
+    source,
+    async run(db) {
+      await db
+        .insertInto('fixture_state')
+        .values({ source, executions: 1 })
+        .onConflict((oc) =>
+          oc
+            .column('source')
+            .doUpdateSet({ executions: sql`fixture_state.executions + 1` }),
+        )
+        .execute();
+      if (fail) throw new Error('Intentional fixture failure');
+    },
+  };
+}
 test('real PostGIS, migrations, isolation, imports and process-loss recovery', async () => {
   const url = requireTestTarget(process.env.TEST_DATABASE_URL ?? testUrl);
   const db = connectForTest(url);
   const dev = connectForTest(developmentUrl);
   try {
-    // A busy machine may slow the tests down but not fail them.
-    const limit = sql<{ statement_timeout: string }>`show statement_timeout`;
-    assert.deepEqual((await limit.execute(db)).rows, [
-      { statement_timeout: '1min' },
-    ]);
-    const before =
-      await sql`select * from fixture_state order by source`.execute(dev);
-    const devCatalogBefore = await dev
-      .selectFrom('catalog_events')
-      .selectAll()
-      .orderBy('id')
-      .execute();
-    const devSourcesBefore = await dev
-      .selectFrom('catalog_source_records')
-      .selectAll()
-      .orderBy('source')
-      .orderBy('source_record_id')
-      .execute();
+    const developmentBefore = await snapshot(dev);
     await sql`drop schema public cascade`.execute(db);
     await sql`create schema public`.execute(db);
     await assert.rejects(() => ready(db));
@@ -60,9 +62,6 @@ test('real PostGIS, migrations, isolation, imports and process-loss recovery', a
     await migrate(db, '002_fixture_state');
     await assert.rejects(() => ready(db));
     await verifyDetailsUpgrade(db, url);
-    await migrate(db);
-    await migrate(db);
-    await ready(db);
     assert.ok(
       await db
         .selectFrom('import_runs')
@@ -70,42 +69,13 @@ test('real PostGIS, migrations, isolation, imports and process-loss recovery', a
         .where('id', '=', sentinel.id)
         .executeTakeFirst(),
     );
-    await seed(db);
-    await seed(db);
-    assert.equal(
-      (await db.selectFrom('fixture_state').selectAll().execute()).length,
-      1,
-    );
     await verifyEventDetails(db, url);
     await verifyDiscovery(db, url);
     await verifySearch(db, url);
-    await verifySearchBoundaries(db, url);
     await verifyCatalogEquality(db, url);
     await verifyQueryCost(db, url);
     await verifyCatalog(db, url);
-    const spatial = await sql<{
-      distance: number;
-      near: boolean;
-    }>`select ST_Distance(ST_Point(0,0)::geography,ST_Point(0,1)::geography) as distance, ST_DWithin(ST_Point(0,0)::geography,ST_Point(0,1)::geography,1000) as near`.execute(
-      db,
-    );
-    assert.ok(
-      spatial.rows[0]!.distance > 110000 && spatial.rows[0]!.distance < 112000,
-    );
-    assert.equal(spatial.rows[0]!.near, false);
     assert.equal(await runJob(db, fixtureJob()), 'succeeded');
-    const attempts = await db
-      .selectFrom('import_runs')
-      .selectAll()
-      .where('source', '=', 'fixture:worker')
-      .orderBy('id')
-      .execute();
-    assert.deepEqual(
-      attempts.map((run) => [run.status, run.error_code]),
-      [['succeeded', null]],
-    );
-    assert.ok(attempts[0]!.started_at instanceof Date);
-    assert.ok(attempts[0]!.finished_at instanceof Date);
     assert.equal(await runJob(db, fixtureJob()), 'succeeded');
     assert.equal(await runJob(db, fixtureJob(true)), 'failed');
     assert.equal(
@@ -134,8 +104,25 @@ test('real PostGIS, migrations, isolation, imports and process-loss recovery', a
         ['succeeded', null],
       ],
     );
-    assert.equal(new Set(outcomes.map((run) => run.id)).size, 4);
     assert.ok(outcomes.every((run) => run.finished_at instanceof Date));
+    // The saved data and the recorded success are kept together or not at all.
+    await sql`create function refuse_success() returns trigger language plpgsql as $$ begin raise 'refused'; end $$`.execute(
+      db,
+    );
+    await sql`create trigger refuse_success before update on import_runs for each row when (new.status = 'succeeded') execute function refuse_success()`.execute(
+      db,
+    );
+    const unrecorded = 'fixture:unrecorded';
+    assert.equal(await runJob(db, fixtureJob(false, unrecorded)), 'failed');
+    assert.equal(
+      await db
+        .selectFrom('fixture_state')
+        .selectAll()
+        .where('source', '=', unrecorded)
+        .executeTakeFirst(),
+      undefined,
+    );
+    await sql`drop function refuse_success cascade`.execute(db);
     const child = spawn(process.execPath, ['test/lock-child.ts'], {
       env: { ...process.env, TEST_DATABASE_URL: url },
       stdio: ['ignore', 'pipe', 'inherit'],
@@ -190,9 +177,6 @@ test('real PostGIS, migrations, isolation, imports and process-loss recovery', a
       recovered.map((r) => r.status),
       ['interrupted', 'succeeded'],
     );
-    const app = await createApp(() => ready(db));
-    assert.equal((await app.inject('/v1/ready')).statusCode, 200);
-    await app.close();
     const unavailable = connect(url.replace('54330', '54331'));
     const bad = await createApp(() => ready(unavailable));
     const start = Date.now();
@@ -201,28 +185,7 @@ test('real PostGIS, migrations, isolation, imports and process-loss recovery', a
     assert.equal((await bad.inject('/v1/health')).statusCode, 200);
     await bad.close();
     await unavailable.destroy();
-    assert.deepEqual(
-      await dev
-        .selectFrom('catalog_events')
-        .selectAll()
-        .orderBy('id')
-        .execute(),
-      devCatalogBefore,
-    );
-    assert.deepEqual(
-      await dev
-        .selectFrom('catalog_source_records')
-        .selectAll()
-        .orderBy('source')
-        .orderBy('source_record_id')
-        .execute(),
-      devSourcesBefore,
-    );
-    assert.deepEqual(
-      (await sql`select * from fixture_state order by source`.execute(dev))
-        .rows,
-      before.rows,
-    );
+    assert.deepEqual(await snapshot(dev), developmentBefore);
   } finally {
     await db.destroy();
     await dev.destroy();

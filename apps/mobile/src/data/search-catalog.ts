@@ -2,10 +2,10 @@ import {
   parseSearchEventsResponse,
   searchCriteria,
   type SearchCriteria,
+  type SearchRequest,
 } from '@mireqo/contracts';
 import { request } from './catalog';
 
-export type SearchRequest = Parameters<typeof searchCriteria>[0];
 export interface SearchScope {
   areaId: string;
   context: string;

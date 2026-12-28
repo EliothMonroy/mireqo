@@ -1,9 +1,10 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
+import { fileURLToPath } from 'node:url';
 import { ESLint } from 'eslint';
 
 const linter = new ESLint({
-  cwd: new URL('../apps/mobile/', import.meta.url).pathname,
+  cwd: fileURLToPath(new URL('../apps/mobile/', import.meta.url)),
 });
 async function violations(code, filePath) {
   const [result] = await linter.lintText(code, { filePath });

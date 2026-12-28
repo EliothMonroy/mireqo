@@ -20,23 +20,12 @@ const isDocument = (file) => file.endsWith('.md');
 export const steps = [
   { name: 'build' },
   { name: 'lint', reads: (file) => !isDocument(file) },
-  {
-    name: 'typecheck',
-    reads: (file) => !isDocument(file),
-    // The build step already type-checks these two with the same options.
-    command: [
-      '-r',
-      '--filter=!@mireqo/contracts',
-      '--filter=!@mireqo/backend',
-      '--if-present',
-      'typecheck',
-    ],
-  },
+  { name: 'typecheck', reads: (file) => !isDocument(file) },
   { name: 'format:check', reads: () => true },
   { name: 'test', reads: (file) => !isDocument(file) },
 ];
 
-export function listFiles(root) {
+function listFiles(root) {
   const result = spawnSync(
     'git',
     ['ls-files', '-z', '--cached', '--others', '--exclude-standard'],
@@ -48,7 +37,7 @@ export function listFiles(root) {
 
 // Content of every file the step reads, plus the runtime and the packages
 // actually installed, which can differ from the lockfile.
-export function fingerprint(root, step, files = listFiles(root)) {
+function fingerprint(root, step) {
   const hash = createHash('sha256');
   const add = (label, content) =>
     hash.update(`${label}\0${content.length}\0`).update(content);
@@ -56,7 +45,7 @@ export function fingerprint(root, step, files = listFiles(root)) {
   add('node', process.version);
   const installed = path.join(root, 'node_modules/.pnpm/lock.yaml');
   add('installed', existsSync(installed) ? readFileSync(installed) : 'none');
-  for (const file of files.filter(step.reads)) {
+  for (const file of listFiles(root).filter(step.reads)) {
     const full = path.join(root, file);
     const stat = lstatSync(full, { throwIfNoEntry: false });
     if (!stat) add(file, 'deleted');
@@ -77,7 +66,7 @@ export function runCheck({ root, force = false, run, log = console.log }) {
       );
       continue;
     }
-    const status = run(step.name, step.command);
+    const status = run(step.name);
     if (status !== 0) {
       // With --force, the same files may have an older pass that no longer holds.
       if (record) rmSync(record, { force: true });
@@ -92,7 +81,9 @@ export function runCheck({ root, force = false, run, log = console.log }) {
   return 0;
 }
 
-if (process.argv[1] === fileURLToPath(import.meta.url)) {
+// A Node older than the pinned one has no import.meta.main. Without the fallback
+// this would do nothing there and exit with 0.
+if (import.meta.main ?? process.argv[1] === fileURLToPath(import.meta.url)) {
   const root = fileURLToPath(new URL('../', import.meta.url));
   const unknown = process.argv.slice(2).filter((arg) => arg !== '--force');
   if (unknown.length) throw new Error(`Unknown option: ${unknown.join(' ')}`);
@@ -100,8 +91,8 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
     runCheck({
       root,
       force: process.argv.includes('--force'),
-      run: (name, command = ['run', name]) => {
-        const result = spawnSync('pnpm', command, {
+      run: (name) => {
+        const result = spawnSync('pnpm', ['run', name], {
           cwd: root,
           stdio: 'inherit',
         });

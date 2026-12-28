@@ -1,16 +1,6 @@
-node_modules
-.pnpm-store
-.expo
-android
-ios
-coverage
-dist
-.worktrees
-vendor
-.bundle
 pnpm-lock.yaml
-Gemfile.lock
-# Existing guidance stays outside foundation formatting scope.
+
+# Guidance and specifications stay unformatted, to avoid unrelated changes.
 spec
 AGENTS.md
 implement_new_feature.md
@@ -19,7 +9,3 @@ implementer.md
 tester.md
 reviewer.md
 architecture.md
-
-# Historical handoff evidence is preserved byte-for-byte.
-plans/discover-collections/helper-archive
-plans/event-details-saved/helper-archive

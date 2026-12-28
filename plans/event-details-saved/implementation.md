@@ -1,5 +1,7 @@
 # Event Details and Saved implementation
 
+The checksum list `source-manifest.json`, `helper-archive/`, `native-readiness.md` and the `-current.md` files named in this record were removed on 2026-12-28. They are in Git at `6771e47`.
+
 Status: implemented and verified; ready for independent tester. Current combined host checks, real database integration and bounded Android/iOS native journeys passed. This is not the final feature-success verdict. No commits or pushes.
 
 ## Authoritative state and ownership
@@ -8,7 +10,7 @@ Status: implemented and verified; ready for independent tester. Current combined
 - Authoritative branch/worktree: codex/event-details-saved at /Users/eliothmonroy/Documents/Github/mireqo/.worktrees/event-details-saved. Planning documents were copied here before source changes; this is the current durable record.
 - Lead implementer owns mobile, integration, architecture/build updates and this record.
 - Backend helper branch/worktree: codex/event-details-backend at /Users/eliothmonroy/Documents/Github/mireqo/.worktrees/event-details-backend, same base; no commits. Its reviewed13-file manifest was copied into the authoritative worktree. See [backend integration evidence](backend-implementation.md). Source patch remains /tmp/mireqo-event-details-backend.patch.
-- Coordinator owns native devices/API/Metro and [native readiness/evidence](native-readiness.md). No native dependency/configuration change; existing installed native shells are reused, not freshly compiled app binaries.
+- Coordinator owns native devices/API/Metro. No native dependency/configuration change; existing installed native shells are reused, not freshly compiled app binaries.
 
 ## Implemented behavior
 
@@ -29,7 +31,7 @@ Saved defaults Upcoming, separates undated entries, and sorts dated events chron
 - Mobile persistence/rules: data/{saved-store,saved-sqlite,saved-context,local-io,event-details,event-actions}, domain/saved-event, area-sqlite queue integration and tests.
 - Mobile presentation: EventDetailsScreen, SavedScreen, EventCard callbacks/accessibility, EventStates placeholders/notices, Discover card composition, persistent tab/Discover stack routes.
 - Bootstrap: shared saved provider alongside Query/area/session providers.
-- Documentation: architecture.md and build.md distinguish implemented stage3 from deferred work. Historical helper-archive Markdown is preserved byte-for-byte and excluded from formatting; current source/records remain checked.
+- Documentation: architecture.md and build.md distinguish implemented stage3 from deferred work.
 
 ## Verification to date
 
@@ -39,7 +41,7 @@ Commands use /Users/eliothmonroy/.local/bin/mise exec -- and pinned pnpm. Frozen
 - Integrated pnpm test:integration passed (5.545seconds total) against allowlisted test54330, comparing development54329 data unchanged. Includes all198 ID detail lookups, additive migration003→004 and repeat migration preservation, null old-row detail reads, strict legacy list/discovery compatibility, malformed/status/404/503 cases, seed rollback/ownership, spatial checks and worker/process recovery.
 - Host tests cover end equality, event-local midnight/year/leap-day, undated/status independence, completed-order sorting, snapshot validation, rapid save/remove/save and restart, older/latest write failure/retry, stale refresh after removal, richness preservation, unsafe URL/real native adapter contracts, offline summary details, missing direct details, Saved default groups/order and card action independence. These are controlled host tests, not native persistence proof.
 - The current transport boundary passed actual Android API-off cold launch with a friendly recovery message; Android and iOS refresh recovery retained membership and advanced only successful refresh timestamps.
-- git diff --check passed at integration review. Current source SHA-256 fingerprint: 4cc4e87a46cd8badf5d923c20a5d25899e15ccb8e8cd11887ac8f72249b35d56; full file hashes are in source-manifest.json. Native verification must match this state or a superseding manifest.
+- git diff --check passed at integration review. Current source SHA-256 fingerprint: 4cc4e87a46cd8badf5d923c20a5d25899e15ccb8e8cd11887ac8f72249b35d56; full file hashes were in source-manifest.json, and all 109 match commit `63e1306`. Native verification must match this state or a superseding manifest.
 
 ## Native and remaining workflow
 
@@ -49,9 +51,7 @@ Implementation verification is complete. Detailed passing coverage and honest li
 
 ## Handoff to independent tester
 
-Use the actual authoritative working tree including untracked files. Read plan.md, decisions.md, tasks.md, this implementation record, backend-implementation.md, platform-native records and source-manifest.json. Next owner is the independent tester. No application changes remain pending; no observed current defect remains. Services/device inventory is in native-readiness.md and workspace-current.md. Preserve snapshots and unrelated devices; no implementer commits/pushes were made.
-
-For later reviewer input, use implementation-current.md and tester-curated passing evidence rather than historical execution sections.
+Use the actual authoritative working tree including untracked files. Read plan.md, decisions.md, tasks.md, this implementation record, backend-implementation.md, platform-native records and source-manifest.json. Next owner is the independent tester. No application changes remain pending; no observed current defect remains. Preserve snapshots and unrelated devices; no implementer commits/pushes were made.
 
 ## Tester-return AC07 correction
 

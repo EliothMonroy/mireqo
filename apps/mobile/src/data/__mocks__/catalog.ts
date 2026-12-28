@@ -1,3 +1,3 @@
-export const { CatalogError, getEvents, request } =
+export const { CatalogError, request } =
   jest.requireActual<typeof import('../catalog')>('../catalog');
 export const getAreas = jest.fn();

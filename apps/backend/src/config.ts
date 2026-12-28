@@ -28,15 +28,10 @@ export function positiveInteger(
   return Number(value);
 }
 export function config(env = process.env) {
-  const fixture = env.WORKER_FIXTURE ?? 'off';
-  if (!['off', 'success', 'fail'].includes(fixture))
-    throw new Error('WORKER_FIXTURE must be off, success, or fail');
   return {
     databaseUrl: databaseUrl(env.DATABASE_URL),
     port: positiveInteger(env.PORT, 3000, 65535),
     host: env.HOST || '127.0.0.1',
-    interval: positiveInteger(env.WORKER_INTERVAL_MS, 60000, 86400000),
-    fixture,
   };
 }
 export function requireTestTarget(value: string): string {

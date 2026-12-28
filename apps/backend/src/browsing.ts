@@ -19,12 +19,14 @@ export function requireDemoCatalog(enabled: boolean) {
       'Demo catalog is available only in local development',
     );
 }
+// The areas that the app offers.
+export const areaIds = ['coacalco', 'tultitlan', 'mexico-city'];
 export async function areaRow(trx: Kysely<Database>, id: string) {
   const row = await trx
     .selectFrom('browse_areas')
     .selectAll()
     .where('id', '=', id)
-    .where('id', 'in', ['coacalco', 'tultitlan', 'mexico-city'])
+    .where('id', 'in', areaIds)
     .executeTakeFirst();
   if (!row) throw new CatalogError(404, 'AREA_NOT_FOUND', 'Area not found');
   return row;
@@ -53,12 +55,7 @@ export function readContext(
     Date.parse(raw.expiresAt) <= now.getTime()
   )
     throw invalidContext();
-  return {
-    token,
-    asOf: raw.asOf,
-    localDate: raw.localDate,
-    expiresAt: raw.expiresAt,
-  };
+  return { token, asOf: raw.asOf, localDate: raw.localDate };
 }
 export function areaEvents(trx: Kysely<Database>, areaId: string) {
   return trx.selectFrom('catalog_events').where('area_id', '=', areaId);

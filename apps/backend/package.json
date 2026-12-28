@@ -4,13 +4,11 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "build": "tsc",
-    "typecheck": "tsc --noEmit",
+    "typecheck": "tsc",
     "lint": "eslint src test",
     "api": "node --env-file-if-exists=../../.env src/server.ts",
     "worker": "node --env-file-if-exists=../../.env src/worker/main.ts",
     "db:migrate": "node --env-file-if-exists=../../.env src/db/cli.ts migrate",
-    "db:seed": "node --env-file-if-exists=../../.env src/db/cli.ts seed",
     "test": "node --test test/unit.test.ts",
     "test:integration": "node --env-file-if-exists=../../.env --test test/integration.test.ts",
     "db:seed:demo": "node --env-file-if-exists=../../.env src/db/cli.ts seed-demo"

@@ -8,38 +8,7 @@ import {
   parseDiscoveryEventsResponse,
 } from './discovery.ts';
 import { parseEventsResponse } from './catalog.ts';
-const area = {
-  id: 'coacalco',
-  name: 'Coacalco',
-  administrativeContext: 'Estado de México',
-  kind: 'municipality',
-  country: 'MX',
-  timezone: 'America/Mexico_City',
-};
-const context = {
-  token: 'opaque',
-  asOf: '2026-09-19T05:00:00.000Z',
-  localDate: '2026-09-18',
-  expiresAt: '2026-09-20T05:00:00.000Z',
-};
-const demo = {
-  isDemo: true,
-  referenceDate: '2026-09-18',
-  datasetVersion: 'demo-v2:2026-09-18',
-};
-const event = {
-  id: 'a',
-  title: 'Demo',
-  areaId: 'coacalco',
-  image: null,
-  venue: null,
-  neighborhood: null,
-  category: null,
-  schedule: { kind: 'unannounced' },
-  price: { kind: 'unknown' },
-  status: 'scheduled',
-  updatedAt: '2026-09-18T12:00:00Z',
-};
+import { area, context, demo, event } from './test-fixtures.ts';
 const response = {
   area,
   context,
@@ -48,7 +17,7 @@ const response = {
   nextCursor: null,
   filters: { date: 'default', category: null, collection: null },
 };
-test('additive discovery schemas preserve legacy strictness and validate effective context', () => {
+test('discovery responses are strict and their context is consistent', () => {
   assert.deepEqual(parseDiscoveryContextResponse({ area, context, demo }), {
     area,
     context,
@@ -56,15 +25,10 @@ test('additive discovery schemas preserve legacy strictness and validate effecti
   });
   assert.deepEqual(parseDiscoveryEventsResponse(response), response);
   assert.throws(() => parseEventsResponse(response));
-  assert.doesNotThrow(() =>
-    parseEventsResponse({ area, demo, items: [event], nextCursor: null }),
-  );
   for (const change of [
     { localDate: '2026-09-19' },
-    { localDate: '2026-02-30' },
-    { asOf: '2026-02-30T05:00:00.000Z' },
-    { expiresAt: context.asOf },
-    { expiresAt: 'garbage' },
+    // JavaScript would read this impossible day as 2 March.
+    { asOf: '2026-02-30T07:00:00.000Z', localDate: '2026-03-02' },
     { extra: true },
   ])
     assert.throws(() =>

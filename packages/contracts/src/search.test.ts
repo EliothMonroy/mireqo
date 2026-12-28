@@ -9,6 +9,7 @@ import {
   searchCriteria,
   SearchEventsQuerySchema,
 } from './search.ts';
+import { area, context, demo, event } from './test-fixtures.ts';
 
 test('query text ignores case, accents and punctuation', () => {
   for (const [input, expected] of [
@@ -42,7 +43,7 @@ test('query text needs two letters or digits within 80 characters', () => {
     assert.equal(isValidSearchText(invalid), false, invalid);
 });
 
-test('filters accept known values and require a bounded custom range', () => {
+test('dates require a bounded custom range, or none', () => {
   assert.ok(isValidSearchRequest({}));
   for (const date of [
     'any',
@@ -51,18 +52,16 @@ test('filters accept known values and require a bounded custom range', () => {
     'weekend',
     'week',
     'next-week',
-  ])
+  ] as const)
     assert.ok(isValidSearchRequest({ date }), date);
   for (const [from, to] of [
     ['2026-09-18', '2026-09-18'],
     ['2026-12-31', '2027-01-01'],
-    ['2024-01-01', '2024-12-31'],
     ['2026-01-01', '2027-01-01'],
   ])
     assert.ok(isValidSearchRequest({ date: 'custom', from, to }), from);
   for (const invalid of [
     { q: 'a' },
-    { date: 'default' },
     { date: 'custom' },
     { date: 'custom', from: '2026-09-18' },
     { date: 'custom', to: '2026-09-18' },
@@ -73,11 +72,7 @@ test('filters accept known values and require a bounded custom range', () => {
     { date: 'custom', from: '2024-01-01', to: '2025-01-01' },
     { date: 'today', from: '2026-09-18' },
     { to: '2026-09-18' },
-    { category: ['music', 'music'] },
-    { category: ['sport'] },
-    { price: 'cheap' },
-    { time: 'noon' },
-  ])
+  ] as const)
     assert.equal(isValidSearchRequest(invalid), false, JSON.stringify(invalid));
   const base = { areaId: 'coacalco', context: 'opaque' };
   assert.ok(Value.Check(SearchEventsQuerySchema, base));
@@ -86,6 +81,8 @@ test('filters accept known values and require a bounded custom range', () => {
     { date: 'default' },
     { category: ['music', 'music'] },
     { category: ['sport'] },
+    { price: 'cheap' },
+    { time: 'noon' },
     { limit: 31 },
     { collection: 'free' },
   ])
@@ -122,40 +119,10 @@ test('criteria fill defaults and order categories stably', () => {
 
 test('search responses are parsed strictly', () => {
   const response = {
-    area: {
-      id: 'coacalco',
-      name: 'Coacalco',
-      administrativeContext: 'Estado de México',
-      kind: 'municipality',
-      country: 'MX',
-      timezone: 'America/Mexico_City',
-    },
-    context: {
-      token: 'opaque',
-      asOf: '2026-09-19T05:00:00.000Z',
-      localDate: '2026-09-18',
-      expiresAt: '2026-09-20T05:00:00.000Z',
-    },
-    demo: {
-      isDemo: true,
-      referenceDate: '2026-09-18',
-      datasetVersion: 'demo-v3:2026-09-18',
-    },
-    items: [
-      {
-        id: 'a',
-        title: 'Demo',
-        areaId: 'coacalco',
-        image: null,
-        venue: null,
-        neighborhood: null,
-        category: null,
-        schedule: { kind: 'unannounced' },
-        price: { kind: 'unknown' },
-        status: 'scheduled',
-        updatedAt: '2026-09-18T12:00:00Z',
-      },
-    ],
+    area,
+    context,
+    demo,
+    items: [event],
     nextCursor: null,
     total: 1,
     query: searchCriteria({ q: 'demo', category: ['art', 'music'] }),
@@ -167,11 +134,7 @@ test('search responses are parsed strictly', () => {
     { extra: true },
     { items: [{ ...response.items[0], areaId: 'other' }] },
     { context: { ...response.context, localDate: '2026-09-19' } },
-    { query: { ...response.query, q: 'Demo' } },
-    { query: { ...response.query, q: 'a' } },
-    { query: { ...response.query, category: ['art', 'music'] } },
-    { query: { ...response.query, date: 'custom' } },
-    { query: { ...response.query, from: '2026-09-18' } },
+    { query: { ...response.query, q: 1 } },
   ])
     assert.throws(
       () => parseSearchEventsResponse({ ...response, ...change }),

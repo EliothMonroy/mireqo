@@ -38,6 +38,7 @@ Native Android/iOS, PostgreSQL, and `pnpm check` were not required for this stat
 ## Limitations recorded, not failures
 
 - Default documented preview port 4173 was occupied by an unrelated site on this host; verification used 4280.
+- `assets/screenshots/` was removed on 2026-12-28, because its three files were equal to those in `apps/website/public/screenshots/`.
 - Automated click of a screenshot link inside the nested strip did not always navigate; the file was verified by direct URL and matching checksums.
 
 Passing verification. Ready for independent review of this worktree.

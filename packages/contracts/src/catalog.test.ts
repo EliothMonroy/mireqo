@@ -5,37 +5,16 @@ import {
   parseAreasResponse,
   validDate,
 } from './catalog.ts';
-const area = {
-  id: 'coacalco',
-  name: 'Coacalco',
-  administrativeContext: 'Estado de México',
-  kind: 'municipality',
-  country: 'MX',
-  timezone: 'America/Mexico_City',
-};
+import { area, demo, event as undated } from './test-fixtures.ts';
 const event = {
-  id: 'a',
-  title: 'Demo',
-  areaId: 'coacalco',
-  image: null,
-  venue: null,
-  neighborhood: null,
-  category: null,
+  ...undated,
   schedule: {
     kind: 'date-only',
     date: '2026-09-07',
     timezone: 'America/Mexico_City',
   },
-  price: { kind: 'unknown' },
-  status: 'scheduled',
-  updatedAt: '2026-09-07T12:00:00Z',
 };
-const response = {
-  area,
-  items: [event],
-  nextCursor: null,
-  demo: { isDemo: true, referenceDate: '2026-09-07', datasetVersion: 'v1' },
-};
+const response = { area, items: [event], nextCursor: null, demo };
 test('catalog parsers reject impossible dates, dishonest price ranges, membership and unexpected fields', () => {
   assert.equal(validDate('2026-02-29'), false);
   assert.equal(validDate('2028-02-29'), true);

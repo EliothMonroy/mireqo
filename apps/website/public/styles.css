@@ -5,7 +5,6 @@
   --text: #292923;
   --muted: #67665e;
   --accent: #93442c;
-  --accent-soft: #f4dfd0;
   --border: #ded8cc;
   --shadow: 0 8px 24px rgb(41 41 35 / 8%);
   --space: clamp(1rem, 4vw, 1.5rem);
@@ -49,16 +48,13 @@ a {
   color: var(--accent);
 }
 
-a:focus-visible,
-.preview-strip:focus-visible,
-.button:focus-visible {
+a:focus-visible {
   outline: 0.125rem solid var(--accent);
   outline-offset: 0.1875rem;
 }
 
 .wrap {
   width: min(100% - 2 * var(--space), var(--max));
-  max-width: 1120px;
   margin-inline: auto;
 }
 
@@ -77,16 +73,8 @@ a:focus-visible,
 
 .logo {
   display: inline-flex;
-  flex-shrink: 0;
   min-height: 2.75rem;
   align-items: center;
-}
-
-.logo img {
-  width: 160px;
-  max-width: 100%;
-  height: auto;
-  aspect-ratio: 4 / 1;
 }
 
 .site-nav {
@@ -185,10 +173,7 @@ h1 {
   overflow-x: auto;
   overscroll-behavior-x: contain;
   scroll-snap-type: x mandatory;
-  scroll-padding-inline: 0;
-  padding-inline: 0;
   padding-bottom: 0.4rem;
-  -webkit-overflow-scrolling: touch;
 }
 
 .preview-card {
@@ -207,11 +192,15 @@ h1 {
   box-shadow: var(--shadow);
 }
 
+/* The strip clips on narrow screens, so the ring stays inside the link. */
+.preview-card a:focus-visible {
+  outline-offset: -0.125rem;
+}
+
 .preview-card img {
   width: 100%;
   aspect-ratio: 1206 / 2622;
   object-fit: contain;
-  background: var(--surface);
 }
 
 .preview-card figcaption {
@@ -256,7 +245,6 @@ h1 {
 .footer-mark {
   width: 2rem;
   height: 2rem;
-  flex-shrink: 0;
 }
 
 .footer-inner p {
@@ -278,12 +266,9 @@ h1 {
     justify-content: start;
     gap: 1.25rem;
     overflow: visible;
-    scroll-snap-type: none;
-    width: 100%;
   }
 
   .preview-card {
-    flex: none;
     max-width: none;
   }
 }
@@ -306,13 +291,7 @@ h1 {
   }
 
   .wrap {
-    width: min(100% - clamp(2rem, 5vw, 4rem), 100%);
-    max-width: none;
-  }
-
-  .intro.wrap {
-    width: min(100% - clamp(2rem, 5vw, 4rem), 78rem);
-    max-width: 78rem;
+    width: calc(100% - clamp(2rem, 5vw, 4rem));
   }
 
   .intro {
@@ -320,7 +299,7 @@ h1 {
     flex-direction: column;
     align-items: center;
     gap: clamp(2rem, 4vh, 3rem);
-    padding-block: 0;
+    max-width: 78rem;
   }
 
   .hero {
@@ -347,8 +326,7 @@ h1 {
 
   .features h2,
   .disclosure,
-  .coverage,
-  .footer-inner {
+  .coverage {
     text-align: center;
   }
 
@@ -358,7 +336,6 @@ h1 {
 
   .preview-strip {
     grid-template-columns: repeat(3, minmax(0, 1fr));
-    justify-content: center;
     gap: 1.5rem;
   }
 
@@ -387,13 +364,5 @@ h1 {
 @media (prefers-reduced-motion: reduce) {
   html {
     scroll-behavior: auto;
-  }
-
-  *,
-  *::before,
-  *::after {
-    animation: none !important;
-    transition: none !important;
-    scroll-behavior: auto !important;
   }
 }

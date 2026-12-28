@@ -1,5 +1,7 @@
 # Backend foundation implementation
 
+The screenshots named in this record were removed on 2026-12-28. They are in Git at `6771e47`.
+
 ## Handoff
 
 Implemented and implementer-verified; ready for independent tester. This is not the reviewer success verdict. Authoritative worktree: `/Users/eliothmonroy/Documents/Github/mireqo/.worktrees/backend-foundation`, branch `codex/backend-foundation`, base main `acbb0babd6efd18910bfe36492a92f1ffa7b236d`. No commits or pushes made. Seven approved dirty root guidance docs and planning records deliberately copied; root originals untouched.
@@ -25,7 +27,7 @@ Node/pnpm/Expo/React/RN/Ruby/JDK pins unchanged. Backend uses Fastify5.12.3, Kys
 - `/tmp/mireqo-backend-smoke.py`: PASS compiled API/worker startup and SIGTERM exit within5s, API three endpoints, invalid configuration failure, unconfirmed reset refusal, dev Compose stop/start preserving fixture seed. `/tmp/mireqo-backend-smoke.log`. Processes exited; no API/worker smoke process retained.
 - `pnpm ios --device C588ADDD-FC8A-48E8-BA7D-B14D9093962D --no-bundler`: PASS Xcode26.6/iOS26.5 iPhone17Pro, zero errors/two upstream script warnings. `/tmp/mireqo-backend-ios.log`.
 - `pnpm android --device Medium_Phone --no-bundler`: PASS455 Gradle tasks48s, Android17/API37 emulator-5554. `/tmp/mireqo-backend-android.log`.
-- Both installed apps reopened after Metro was ready; coordinator inspected screenshots showing unchanged Mireqo foundation screen. Evidence [iOS](evidence/ios-launch.png), [Android](evidence/android-launch.png). Use `adb reverse tcp:8081 tcp:8081` and open `exp+mireqo://expo-development-client/?url=http%3A%2F%2F127.0.0.1%3A8081`; initial pre-Metro launch retained its connection-error page until reopened.
+- Both installed apps reopened after Metro was ready; coordinator inspected screenshots showing unchanged Mireqo foundation screen. Evidence iOS (`evidence/ios-launch.png`), Android (`evidence/android-launch.png`). Use `adb reverse tcp:8081 tcp:8081` and open `exp+mireqo://expo-development-client/?url=http%3A%2F%2F127.0.0.1%3A8081`; initial pre-Metro launch retained its connection-error page until reopened.
 - Metro GET `/apps/mobile/src/data/health.bundle?platform=ios&dev=true&minify=false` and equivalent Android URL: both200, ~955KB bundles. `/tmp/mireqo-backend-contract-{ios,android}.bundle`. No temporary imports added to app.
 - `git diff --check`: PASS. Generated native projects/dependencies/env ignored. Contracts test does not assert live provider connectivity.
 
