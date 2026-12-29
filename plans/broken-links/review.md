@@ -30,4 +30,6 @@ The tests for broken links, the launch screen and tapped reminders pass again (2
 
 ## Delivery
 
-Successful work is committed on `feat/broken-links` and proposed as a PR against `main`; it is not merged. The branch and the worktree stay while the PR is open.
+- Commit: `85c45b6`, pushed to `feat/broken-links`.
+- PR: https://github.com/EliothMonroy/mireqo/pull/66, open and not merged.
+- Cleanup: open. The branch and the worktree stay while the PR is open.
