@@ -13,35 +13,117 @@ concurrency:
   group: check-${{ github.event_name == 'pull_request' && github.ref || github.run_id }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
+env:
+  # Only native builds need these; the checks use Node and pnpm.
+  MISE_DISABLE_TOOLS: ruby,java
+
+# Together these jobs run every step of `pnpm run check`, as
+# scripts/check-workflow.test.mjs verifies. They wait for nothing but a runner.
 jobs:
-  check:
-    name: check
+  static:
+    name: ${{ matrix.checks }}
     runs-on: ubuntu-latest
-    timeout-minutes: 15
-    env:
-      # Only native builds need these; check uses Node and pnpm.
-      MISE_DISABLE_TOOLS: ruby,java
+    timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      matrix:
+        # Scripts of package.json. Those in one entry run at once on one runner.
+        checks: ['lint format:check', 'typecheck test:packages']
     steps:
-      - name: Checkout
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-      - name: Setup mise, Node and pnpm
+      # The repository is public, so Git needs no credentials. A fetch takes a second,
+      # but about one in fifty hangs for a minute, and a new one then works at once.
+      - &checkout
+        name: Checkout
+        run: |
+          git init -q .
+          git remote add origin "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY.git"
+          fetch() { timeout -k 5 "$1" git fetch -q --no-tags --depth=1 origin "$GITHUB_SHA"; }
+          fetch 5 || fetch 15 || { sleep 5 && fetch 90; }
+          git checkout -q --detach FETCH_HEAD
+      - &setup
+        name: Setup mise, Node and pnpm
         uses: jdx/mise-action@7e2b3c3d1450331892809a84e22e30e3f52c1e92 # v5.5.0
         with:
           # The mise release documented in build.md.
           version: 2026.9.1
-      - name: Install dependencies
+      - &install
+        name: Install dependencies
         run: pnpm install --frozen-lockfile
-      # Files already translated for Jest and already formatted. Both tools compare
-      # content, and the key covers their versions, so an old entry is never used.
-      - name: Keep the Jest and Prettier caches
-        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        with:
-          path: |
-            apps/mobile/node_modules/.cache/jest
-            node_modules/.cache/prettier
-          key: check-${{ runner.os }}-${{ hashFiles('pnpm-lock.yaml', 'mise.toml') }}-${{ github.run_id }}
-          restore-keys: check-${{ runner.os }}-${{ hashFiles('pnpm-lock.yaml', 'mise.toml') }}-
+      # The backend and its tests read the built contracts.
+      - name: Build
+        run: pnpm run build
+      # These only read the checkout, so they run at once. A check added here must
+      # not write a file that another one reads.
       - name: Check
-        run: pnpm run check
+        env:
+          CHECKS: ${{ matrix.checks }}
+        run: |
+          log_dir=$(mktemp -d)
+          read -ra names <<< "$CHECKS"
+          pids=()
+          for name in "${names[@]}"; do
+            pnpm run "$name" > "$log_dir/$name" 2>&1 &
+            pids+=("$!")
+          done
+          # Waits for each PID, because a bare `wait` succeeds even when a check failed.
+          failed=0
+          for i in "${!pids[@]}"; do
+            status=0
+            wait "${pids[$i]}" || status=$?
+            echo "::group::${names[$i]} (exit $status)"
+            cat "$log_dir/${names[$i]}"
+            echo "::endgroup::"
+            if [ "$status" -ne 0 ]; then
+              echo "::error::${names[$i]} failed with exit code $status"
+              failed=1
+            fi
+          done
+          exit "$failed"
+
+  mobile:
+    name: mobile ${{ matrix.shard }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      matrix:
+        # More shards end no sooner: the longest test files decide.
+        shard: [1, 2]
+    steps:
+      - *checkout
+      - *setup
+      - *install
+      # Files already translated for Jest, which compares their content.
+      - name: Restore the Jest cache
+        id: cache
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: apps/mobile/node_modules/.cache/jest
+          key: mobile-${{ matrix.shard }}-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('pnpm-lock.yaml', 'mise.toml') }}-${{ github.run_id }}
+          restore-keys: mobile-${{ matrix.shard }}-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('pnpm-lock.yaml', 'mise.toml') }}-
+      - name: Test the mobile app
+        run: pnpm --filter @mireqo/mobile test --shard=${{ matrix.shard }}/${{ strategy.job-total }}
+      # Pull requests start from what main saved. They save only when nothing was
+      # found, which is after a change of the lockfile or a tool.
+      - name: Save the Jest cache
+        if: github.event_name == 'push' || steps.cache.outputs.cache-matched-key == ''
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: apps/mobile/node_modules/.cache/jest
+          key: ${{ steps.cache.outputs.cache-primary-key }}
+
+  # Branch protection of main requires only this job, by its name. `always()`,
+  # because GitHub counts a skipped job as a success. List every other job in `needs`.
+  check:
+    name: check
+    if: ${{ always() }}
+    needs: [static, mobile]
+    runs-on: ubuntu-slim
+    timeout-minutes: 5
+    steps:
+      - name: Require every job to pass
+        env:
+          RESULTS: ${{ toJSON(needs.*.result) }}
+        run: |
+          echo "$RESULTS"
+          jq -e 'length > 0 and all(. == "success")' <<< "$RESULTS"
