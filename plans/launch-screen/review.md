@@ -26,4 +26,6 @@ The launch screen and `AppearanceGate` tests pass again (4 of 4), and `pnpm run 
 
 ## Delivery
 
-Pending.
+- Commit: `fb48a0e`, pushed to `feat/launch-screen`.
+- PR: https://github.com/EliothMonroy/mireqo/pull/65, open and not merged.
+- Cleanup: open. The coordinator removes the worktree, its DerivedData and temporary files; the branch stays while the PR is open.
