@@ -24,7 +24,7 @@
       }
     },
     "plugins": [
-      "expo-router",
+      ["expo-router", { "sitemap": false }],
       ["expo-build-properties", { "ios": { "enableSceneSupport": true } }],
       "./without-push.cjs",
       [

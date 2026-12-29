@@ -9,8 +9,7 @@ SplashScreen.setOptions({ duration: 0 });
 
 export default function RootLayout() {
   // Expo Router would hide the launch screen before the stored settings are read.
-  // RootNavigator does it instead. Not done while loading this file, because the
-  // router's own pages, such as /_sitemap, are drawn without RootNavigator.
+  // RootNavigator does it instead.
   useEffect(() => {
     void SplashScreen.preventAutoHideAsync();
   }, []);
