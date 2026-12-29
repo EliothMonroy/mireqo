@@ -368,7 +368,7 @@ Recommendations are an ordinary category filter on `/v1/search/events`; the API 
 
 ## Onboarding
 
-`bootstrap/RootNavigator` owns the root stack and decides once per process which routes it has. It draws nothing until the stored area has been read. A successful read that finds no area makes the person new; a failed read does not, so the existing area selector and its retry are shown, and a later successful retry decides. The decision is kept outside React until onboarding ends, because step 2 stores the area while step 3 is still to come.
+`bootstrap/RootNavigator` owns the root stack and decides once per process which routes it has. It draws nothing until the stored area has been read; until then the phone shows the launch screen, which the root layout keeps (`expo-splash-screen`) and `RootNavigator` hides once the first screen is drawn. A successful read that finds no area makes the person new; a failed read does not, so the existing area selector and its retry are shown, and a later successful retry decides. The decision is kept outside React until onboarding ends, because step 2 stores the area while step 3 is still to come.
 
 `Stack.Protected` gives a new person the `onboarding` stack (Welcome, area, interests) in place of the tabs, `/interests` and `/about`, and removes it from history when onboarding ends. `/event` is not protected, so event links open first; leaving one returns to Welcome. The steps reuse the location selector and the interests screen (`bootstrap/OnboardingExperience`); Welcome is in `features/onboarding`.
 

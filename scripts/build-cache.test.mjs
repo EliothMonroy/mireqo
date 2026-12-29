@@ -153,22 +153,30 @@ const { expo } = JSON.parse(readFileSync(path.join(mobile, 'app.json')));
 const notifications = expo.plugins.find(
   ([name]) => name === 'expo-notifications',
 );
+const splash = expo.plugins.find(([name]) => name === 'expo-splash-screen');
+const splashImages = [splash?.[1]?.image, splash?.[1]?.dark?.image];
 const { light, dark } = expo.ios.icon;
 const { foregroundImage, monochromeImage } = expo.android.adaptiveIcon;
 for (const [platform, files, skip] of [
   [
     'ios',
-    [light, dark],
+    [light, dark, ...splashImages],
     process.platform !== 'darwin' && 'the fingerprint for iOS needs Xcode',
   ],
   [
     'android',
-    [expo.icon, foregroundImage, monochromeImage, notifications[1].icon],
+    [
+      expo.icon,
+      foregroundImage,
+      monochromeImage,
+      notifications[1].icon,
+      ...splashImages,
+    ],
     false,
   ],
 ])
   test(
-    `a change to any ${platform} icon file changes the fingerprint`,
+    `a change to any ${platform} icon or launch image changes the fingerprint`,
     { skip },
     async (t) => {
       const root = mkdtempSync(path.join(tmpdir(), 'mireqo-icons-'));
@@ -190,7 +198,14 @@ for (const [platform, files, skip] of [
       writeFileSync(
         path.join(projectRoot, 'app.json'),
         JSON.stringify({
-          expo: { name, slug, icon, ios, android, plugins: [notifications] },
+          expo: {
+            name,
+            slug,
+            icon,
+            ios,
+            android,
+            plugins: [notifications, splash],
+          },
         }),
       );
       for (const file of files) {
