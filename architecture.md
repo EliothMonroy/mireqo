@@ -240,6 +240,7 @@ Root navigation
 
 - Event Details is one shared route opened above the current browsing context. Back restores the originating screen, query, filters, and browsing position.
 - A direct event link without browsing history has Discover as a fallback destination. Public link hosting and domain configuration remain undecided.
+- A link that leads to no page shows `src/app/+not-found.tsx`, which is inside the root layout and so has Mireqo's colors and state. Expo Router's own list of pages, `/_sitemap`, is turned off in `app.json` because it closes a release build.
 - Pass event IDs rather than complete event objects in routes. Validate incoming parameters and handle invalid or unavailable events gracefully.
 - Preserve each tab's browsing state independently. State preservation must be implemented and tested, not assumed from the router.
 - Keep filter selections in a draft until Apply. Dismissing the filter surface discards unapplied changes.

@@ -73,29 +73,29 @@ async function start(initialUrl: string) {
       interests: () => null,
       about: () => null,
       event: () => null,
+      '+not-found': () => <Text>Broken link</Text>,
     },
     { initialUrl },
   );
   await wait();
 }
 
-// Expo Router's list of pages. It never hides the launch screen itself. First,
-// because the app's layout is loaded only once.
-test('a page drawn without the app’s layout does not keep the launch screen', async () => {
-  // The page shows the address of the development server.
-  Object.assign(globalThis, { location: { origin: 'http://localhost:8081' } });
-  await start('/_sitemap');
-  expect(screen.getByTestId('expo-router-sitemap')).toBeTruthy();
-  expect(phone.shown).toBe(false);
-});
-
-// Before the next test: the app remembers that a person is new until it closes.
+// Before the other tests: the app remembers that a person is new until it closes.
 test('the launch screen also leaves when the area cannot be read', async () => {
   await start('/');
   expect(phone.shown).toBe(true);
   mockArea.fail();
   await wait();
   expect(screen.getByText('Discover')).toBeTruthy();
+  expect(phone.shown).toBe(false);
+});
+
+test('the launch screen leaves when a broken link starts the app', async () => {
+  await start('/nowhere');
+  expect(phone.shown).toBe(true);
+  mockArea.finish();
+  await wait();
+  expect(screen.getByText('Broken link')).toBeTruthy();
   expect(phone.shown).toBe(false);
 });
 
