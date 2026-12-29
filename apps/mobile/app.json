@@ -30,6 +30,18 @@
       [
         "expo-notifications",
         { "icon": "./assets/notification-icon.png", "color": "#93442C" }
+      ],
+      [
+        "expo-splash-screen",
+        {
+          "image": "../../assets/brand/mireqo-splash-light.png",
+          "imageWidth": 200,
+          "backgroundColor": "#F7F3EB",
+          "dark": {
+            "image": "../../assets/brand/mireqo-splash-dark.png",
+            "backgroundColor": "#1E211E"
+          }
+        }
       ]
     ]
   }

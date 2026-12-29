@@ -25,3 +25,10 @@ jest.mock('expo-notifications', () => {
     clearLastNotificationResponse: jest.fn(),
   };
 });
+
+// The real one takes Jest for Expo Go and warns that it does nothing there.
+jest.mock('expo-splash-screen', () => ({
+  setOptions: jest.fn(),
+  preventAutoHideAsync: jest.fn(async () => true),
+  hide: jest.fn(),
+}));

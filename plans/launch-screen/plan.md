@@ -1,6 +1,6 @@
 # Launch screen plan
 
-Status: waiting for the user's answers to Q01 to Q03 in [decisions.md](decisions.md). Tasks are in [tasks.md](tasks.md). Nothing is implemented.
+Status: approved on 2026-12-28 (Q01 to Q03 in [decisions.md](decisions.md)). Tasks are in [tasks.md](tasks.md).
 
 ## Goal
 
@@ -31,7 +31,7 @@ References: ui-spec section 94 (keep the path to useful content short) and the [
 
 - Add `expo-splash-screen` 57.0.12, the version Expo names for SDK 57, to `apps/mobile`. It is the only new dependency.
 - Add its plugin to `apps/mobile/app.json`, with the two brand files, the two colors and `imageWidth` 200. The files have wide margins, so the visible "m" is about 120 points wide. No copies of the images.
-- No JavaScript change: Expo Router controls when it goes away, and also removes it when the app fails with an error.
+- The root layout keeps the launch screen, and `RootNavigator` hides it once the first screen is drawn (D04 to D06, corrected during implementation). Expo Router still removes it after an error outside drawing. After an error while drawing, a release build closes, as before.
 - No change to `build-cache.cjs`: Expo's fingerprint already includes this plugin's images. AC05 checks it.
 - Update `build.md`, `assets/brand/brand-guide.md` and `changelog.md`.
 - Backend, contracts, database, worker and permissions are not affected.

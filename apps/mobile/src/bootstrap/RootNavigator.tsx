@@ -6,6 +6,7 @@ import {
   useState,
 } from 'react';
 import { Stack, useRouter } from 'expo-router';
+import * as SplashScreen from 'expo-splash-screen';
 import { useAreaPreference } from '../data/preferences';
 import { useReminderTap } from '../data/reminder-notifications';
 import { closeSheets } from '../ui/Sheet';
@@ -40,6 +41,12 @@ export function RootNavigator({ launch = processLaunch }: { launch?: Launch }) {
   useEffect(() => {
     launch.keep(onboarding);
   }, [launch, onboarding]);
+  useEffect(() => {
+    if (!open) return;
+    // One frame later, when the first screen has been drawn.
+    const frame = requestAnimationFrame(() => SplashScreen.hide());
+    return () => cancelAnimationFrame(frame);
+  }, [open]);
   // No screen is drawn before it is known which one comes first.
   if (!open) return null;
   return (

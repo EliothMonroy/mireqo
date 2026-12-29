@@ -1,3 +1,4 @@
+2026-12-28 — Show the Mireqo logo on Mireqo's own background, light or dark like the phone, while the app opens on iPhone and Android, until the first screen is drawn. Before, the iPhone showed an empty view and Android the app icon on white. After pulling, run `pnpm install` and make the development build again; the launch screen is part of the native app.
 2026-12-28 — Publish the website 10 to 20 seconds sooner after a merge: its test and the deployment share one computer on GitHub instead of waiting for two. The website does not change.
 2026-12-28 — Run the checks of pull requests on GitHub's ARM machines, which finish them sooner. The app does not change.
 2026-12-28 — Check pull requests in smaller jobs that run at the same time on GitHub instead of one after the other. The same checks and tests run, and `pnpm run check` works as before. The app does not change.
