@@ -6,19 +6,21 @@ export function Action({
   secondary = false,
   disabled = false,
   busy,
+  busyLabel = 'Refreshing…',
   maxFontSizeMultiplier,
 }: {
   label: string;
   onPress: () => void;
   secondary?: boolean;
   disabled?: boolean;
-  // For work that a tap started: `Refreshing…` replaces the label meanwhile.
+  // For work that a tap started: `busyLabel` replaces the label meanwhile.
   busy?: boolean;
+  busyLabel?: string;
   maxFontSizeMultiplier?: number;
 }) {
   const theme = useTheme();
   const off = disabled || !!busy;
-  const text = busy ? 'Refreshing…' : label;
+  const text = busy ? busyLabel : label;
   return (
     <Pressable
       accessibilityRole="button"
