@@ -1,3 +1,4 @@
+2026-12-28 — Publish the website 10 to 20 seconds sooner after a merge: its test and the deployment share one computer on GitHub instead of waiting for two. The website does not change.
 2026-12-28 — Run the checks of pull requests on GitHub's ARM machines, which finish them sooner. The app does not change.
 2026-12-28 — Check pull requests in smaller jobs that run at the same time on GitHub instead of one after the other. The same checks and tests run, and `pnpm run check` works as before. The app does not change.
 2026-12-28 — Check pull requests faster: the mobile tests run three files at a time on GitHub. Node goes from 24.20.0 to 24.24.0, because the old version sometimes crashed while the tests ran, so run `mise install` once. 34 of 731 tests that proved nothing extra are gone. The app does not change.
