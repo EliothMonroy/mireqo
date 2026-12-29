@@ -34,5 +34,6 @@ The state is the one that the full check passed on. The five test files of this 
 
 ## Delivery
 
-- Commit, push and PR: in progress.
+- Commit: `2db756d`, pushed to `feat/current-location`.
+- PR: https://github.com/EliothMonroy/mireqo/pull/67, open and not merged.
 - Cleanup: open. The branch and the worktree stay while the PR is open.
