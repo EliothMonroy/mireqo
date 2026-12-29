@@ -12,21 +12,28 @@ import type { DiscoverySession } from '../../data/discovery-session';
 import { useTheme } from '../../ui/theme';
 import { Notice } from '../../ui/ListStates';
 import { screenStyles } from '../../ui/screen-styles';
+import { MyLocation } from './MyLocation';
+import { useMyLocation } from './useMyLocation';
 export function LocationSelector({
   data,
   title,
+  open = true,
   onChosen,
   onClose,
 }: {
   data: DiscoverySession;
   // Replaces the picture, the heading and the question under it.
   title?: string;
+  // False while a closed sheet slides away.
+  open?: boolean;
   onChosen: () => void;
   onClose?: () => void;
 }) {
   const theme = useTheme();
   const { areaProblem, selectedArea } = data;
+  const myLocation = useMyLocation(data.areas, open, select);
   function select(id: string) {
+    myLocation.stop();
     data.selectArea(id);
     // A choice is not kept until the stored area has been read: stay here,
     // with the message and its retry when the reading failed.
@@ -89,6 +96,9 @@ export function LocationSelector({
           />
         )}
         {areaProblem && <Notice {...areaProblem} />}
+        {data.areas.length > 0 && (
+          <MyLocation {...myLocation} onExplore={select} />
+        )}
         {data.areas.map((area, index) => (
           <Pressable
             key={area.id}

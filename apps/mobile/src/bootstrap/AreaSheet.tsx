@@ -13,7 +13,12 @@ export function AreaSheet({
 }) {
   return (
     <Sheet visible={visible} onClose={onClose}>
-      <LocationSelector data={data} onChosen={onClose} onClose={onClose} />
+      <LocationSelector
+        data={data}
+        open={visible}
+        onChosen={onClose}
+        onClose={onClose}
+      />
     </Sheet>
   );
 }

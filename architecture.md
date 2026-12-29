@@ -373,6 +373,12 @@ Recommendations are an ordinary category filter on `/v1/search/events`; the API 
 
 `Stack.Protected` gives a new person the `onboarding` stack (Welcome, area, interests) in place of the tabs, `/interests` and `/about`, and removes it from history when onboarding ends. `/event` is not protected, so event links open first; leaving one returns to Welcome. The steps reuse the location selector and the interests screen (`bootstrap/OnboardingExperience`); Welcome is in `features/onboarding`.
 
+## Current location
+
+`Use My Location` is part of `LocationSelector`, so it is on every screen where an area is chosen. `data/device-location` is the only user of `expo-location`: after a tap it asks for permission while the app is in use, looks once and gives up after 10 seconds. `domain/area-finder` compares the place with the boundaries in `domain/area-boundaries.json`, on the phone. The location must not be stored, logged or sent anywhere, because About promises that. An area found this way is chosen like one from the list; outside every area, the closest one is only offered.
+
+`scripts/area-boundaries.mjs` writes the boundaries from INEGI's web service, simplified to within 50 meters. A new area in the backend's `areaIds` needs a line there too; `scripts/area-boundaries.test.mjs` fails until it has one. INEGI asks for credit, which About gives.
+
 ## Settings and appearance
 
 `features/settings` holds the Settings tab and the About screen, behind the thin `/(tabs)/settings` and `/about` routes. The tabs are Discover, Search, Saved and Settings. Settings is not behind the area gate, so it works without an area or connection; `bootstrap/SettingsExperience` gives it the area sheet (`bootstrap/AreaSheet`) that `AreaGate` uses too, and interests open the `/interests` route. Its Notifications group is for event reminders (below).

@@ -32,6 +32,15 @@
         { "icon": "./assets/notification-icon.png", "color": "#93442C" }
       ],
       [
+        "expo-location",
+        {
+          "locationWhenInUsePermission": "Mireqo uses your location to find the area you are in.",
+          "locationAlwaysAndWhenInUsePermission": false,
+          "locationAlwaysPermission": false,
+          "motionUsagePermission": false
+        }
+      ],
+      [
         "expo-splash-screen",
         {
           "image": "../../assets/brand/mireqo-splash-light.png",
