@@ -2,6 +2,7 @@ import { isValidSearchText } from '@mireqo/contracts';
 import { addRecentSearch, removeRecentSearch } from '../domain/search-filters';
 import { createPreferenceList } from './preference-list';
 import type { PreferenceStorage } from './preference-sqlite';
+import { t } from '../text';
 
 const KEY = 'recent-searches';
 
@@ -18,10 +19,8 @@ export function createRecentSearches(storage: PreferenceStorage) {
   const list = createPreferenceList(storage, {
     key: KEY,
     parse: parseRecentSearches,
-    saveError:
-      'Your recent searches could not be saved for next time. Retry saving.',
-    restoreError:
-      'Your recent searches could not be restored. You can still search.',
+    saveError: t.problems.recentNotSaved,
+    restoreError: t.problems.recentNotRestored,
   });
   return {
     ...list,

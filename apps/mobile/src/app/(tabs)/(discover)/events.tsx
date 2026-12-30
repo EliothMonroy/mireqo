@@ -4,6 +4,7 @@ import { parseDiscoveryRoute } from '../../../domain/discovery-filters';
 import { EventListScreen } from '../../../features/discover/EventListScreen';
 import { Action } from '../../../ui/Action';
 import { useTheme } from '../../../ui/theme';
+import { t } from '../../../text';
 export default function EventsRoute() {
   const params = useLocalSearchParams();
   const scope = parseDiscoveryRoute(params);
@@ -21,11 +22,8 @@ export default function EventsRoute() {
           backgroundColor: theme.background,
         }}
       >
-        <Text style={{ color: theme.text }}>
-          This event selection is no longer available. Choose a new selection
-          from Discover.
-        </Text>
-        <Action label="Back to Discover" onPress={back} />
+        <Text style={{ color: theme.text }}>{t.eventList.invalid}</Text>
+        <Action label={t.common.backToDiscover} onPress={back} />
       </View>
     );
   return (

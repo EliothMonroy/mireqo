@@ -1,4 +1,5 @@
 import { boundaries } from './area-boundaries.json';
+import { locale, t } from '../text';
 
 /** Where the phone is, give or take `accuracy` meters. */
 export interface Place {
@@ -77,10 +78,10 @@ export function findArea(place: Place, areaIds: string[]): FoundArea | null {
   return found.kilometers <= margin ? { ...found, kilometers: 0 } : found;
 }
 export function formatDistance(kilometers: number) {
-  if (kilometers < 1) return 'less than 1 km away';
+  if (kilometers < 1) return t.location.lessThanOneKilometer;
   const rounded =
     kilometers < 100
       ? Math.round(kilometers)
       : Math.round(kilometers / 10) * 10;
-  return `about ${rounded.toLocaleString('en-US')} km away`;
+  return t.location.kilometers(rounded.toLocaleString(locale));
 }

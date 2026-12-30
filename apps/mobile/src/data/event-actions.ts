@@ -1,6 +1,8 @@
 import { Linking, Share } from 'react-native';
 import type { EventSnapshot } from '../domain/saved-event';
+import { areaName } from '../domain/names';
 import { formatSchedule } from '../domain/event-format';
+import { t } from '../text';
 export function safeHttps(value: string | null | undefined): string | null {
   if (!value) return null;
   try {
@@ -23,8 +25,8 @@ export function shareText(snapshot: EventSnapshot) {
   return [
     snapshot.event.title,
     formatSchedule(snapshot.event.schedule),
-    [snapshot.event.venue, snapshot.area.name].filter(Boolean).join(' · '),
-    'Mireqo demo event — imagined, not a real listing.',
+    [snapshot.event.venue, areaName(snapshot.area)].filter(Boolean).join(' · '),
+    t.event.share,
     safeHttps(snapshot.details?.externalUrl),
   ]
     .filter(Boolean)

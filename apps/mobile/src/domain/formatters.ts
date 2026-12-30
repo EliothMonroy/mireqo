@@ -1,3 +1,5 @@
+import { locale } from '../text';
+
 /**
  * Keeps what `build` makes for each key, such as an Intl formatter for each time
  * zone: on a phone, making one takes about 500 times as long as using it. Only
@@ -13,7 +15,12 @@ export function reuse<T>(build: (key: string) => T): (key: string) => T {
 }
 
 /** One formatter for each time zone. Call this once, outside any function. */
-export const zonedFormat = (options: Intl.DateTimeFormatOptions) =>
+export const zonedFormat = (
+  options: Intl.DateTimeFormatOptions,
+  // Set for formats that are read back as numbers.
+  fixedLocale = locale,
+) =>
   reuse(
-    (timeZone) => new Intl.DateTimeFormat('en-US', { ...options, timeZone }),
+    (timeZone) =>
+      new Intl.DateTimeFormat(fixedLocale, { ...options, timeZone }),
   );

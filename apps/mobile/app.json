@@ -13,7 +13,8 @@
       "icon": {
         "light": "../../assets/brand/mireqo-app-icon.png",
         "dark": "../../assets/brand/mireqo-app-icon-dark.png"
-      }
+      },
+      "infoPlist": { "CFBundleAllowMixedLocalizations": true }
     },
     "android": {
       "package": "com.mireqo.app",
@@ -23,7 +24,9 @@
         "backgroundColor": "#93442C"
       }
     },
+    "locales": { "es": "./locales/es.json" },
     "plugins": [
+      ["expo-localization", { "supportedLocales": ["en", "es"] }],
       ["expo-router", { "sitemap": false }],
       ["expo-build-properties", { "ios": { "enableSceneSupport": true } }],
       "./without-push.cjs",

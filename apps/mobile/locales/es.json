@@ -1,0 +1,5 @@
+{
+  "ios": {
+    "NSLocationWhenInUseUsageDescription": "Mireqo usa tu ubicación para encontrar la zona en la que estás."
+  }
+}

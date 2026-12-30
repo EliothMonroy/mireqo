@@ -1,4 +1,5 @@
 import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { spoken } from './spoken';
 import { useTheme } from './theme';
 
 /** A row to choose: one of several (`radio`) or any number (`checkbox`). */
@@ -20,9 +21,8 @@ export function Choice({
   ];
   return (
     <Pressable
-      accessibilityRole={role}
+      {...spoken({ accessibilityRole: role, accessibilityState: { checked } })}
       accessibilityLabel={label}
-      accessibilityState={{ checked }}
       onPress={onPress}
       style={[
         rowStyles.row,

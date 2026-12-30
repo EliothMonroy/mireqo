@@ -35,7 +35,7 @@ const boundaryRule = {
             (to === 'features' && feature !== targetFeature))) ||
         (from === 'domain' &&
           (target
-            ? to !== 'domain'
+            ? !['domain', 'text'].includes(to)
             : /^(react($|\/)|react-native($|[-\/])|expo($|[-\/])|@expo\/|@react-native\/|@tanstack\/react-query|node:)/.test(
                 value,
               ))) ||
@@ -61,6 +61,80 @@ const boundaryRule = {
   },
 };
 
+// What a person reads or hears is in src/text, once for each language.
+const textProps =
+  /^(accessibilityHint|accessibilityLabel|aria-label|busyLabel|doneLabel|label|message|placeholder|subtitle|title)$/;
+const textRule = {
+  meta: {
+    type: 'problem',
+    schema: [],
+    messages: {
+      text: 'Put "{{text}}" into src/text, in every language, and use it from there.',
+    },
+  },
+  create(context) {
+    const reported = new Set();
+    function report(node, text) {
+      if (reported.has(node)) return;
+      reported.add(node);
+      context.report({ node, messageId: 'text', data: { text: text.trim() } });
+    }
+    // The parts of an expression that can become its text.
+    function check(node) {
+      if (!node) return;
+      if (node.type === 'JSXExpressionContainer') check(node.expression);
+      else if (node.type === 'ConditionalExpression') {
+        check(node.consequent);
+        check(node.alternate);
+      } else if (node.type === 'LogicalExpression') {
+        check(node.left);
+        check(node.right);
+      } else if (node.type === 'AssignmentPattern') check(node.right);
+      else if (node.type === 'Identifier') {
+        // A constant that was given its text above.
+        let scope = context.sourceCode.getScope(node);
+        while (scope && !scope.set.has(node.name)) scope = scope.upper;
+        const definition = scope?.set.get(node.name).defs[0]?.node;
+        if (
+          definition?.type === 'VariableDeclarator' &&
+          definition.id.type === 'Identifier'
+        )
+          check(definition.init);
+      } else if (node.type === 'TemplateLiteral') {
+        const text = node.quasis.map(({ value }) => value.cooked).join('…');
+        if (/\p{L}/u.test(text)) report(node, text);
+      } else if (typeof node.value === 'string' && /\p{L}/u.test(node.value))
+        report(node, node.value);
+    }
+    // Elsewhere, a sentence. Errors for developers and SQL are not texts.
+    function sentence(node, text) {
+      const { parent } = node;
+      if (
+        /^[A-Z“¡¿][\p{Ll}’]*,? \p{L}/u.test(text) &&
+        !(parent.type === 'NewExpression' && parent.callee.name === 'Error') &&
+        // These have been checked above.
+        !textProps.test(parent.key?.name ?? parent.name?.name)
+      )
+        report(node, text);
+    }
+    return {
+      JSXText: (node) =>
+        /\p{L}/u.test(node.value) &&
+        node.value.trim() !== 'MIREQO' &&
+        report(node, node.value),
+      // What stands between two tags.
+      JSXExpressionContainer: (node) =>
+        node.parent.type !== 'JSXAttribute' && check(node),
+      JSXAttribute: (node) =>
+        textProps.test(node.name.name) && check(node.value),
+      Property: (node) => textProps.test(node.key.name) && check(node.value),
+      Literal: (node) =>
+        typeof node.value === 'string' && sentence(node, node.value),
+      TemplateLiteral: (node) => sentence(node, node.quasis[0].value.cooked),
+    };
+  },
+};
+
 module.exports = defineConfig([
   expo,
   {
@@ -68,7 +142,9 @@ module.exports = defineConfig([
   },
   {
     files: ['src/**/*.{ts,tsx}'],
-    plugins: { mireqo: { rules: { boundaries: boundaryRule } } },
+    plugins: {
+      mireqo: { rules: { boundaries: boundaryRule, text: textRule } },
+    },
     rules: {
       'mireqo/boundaries': 'error',
       // metro.config.cjs leaves react-native-worklets out of the app. Metro stops
@@ -82,5 +158,10 @@ module.exports = defineConfig([
         },
       ],
     },
+  },
+  {
+    files: ['src/**/*.{ts,tsx}'],
+    ignores: ['src/text/**', 'src/test/**', '**/*.test.*', '**/__mocks__/**'],
+    rules: { 'mireqo/text': 'error' },
   },
 ]);

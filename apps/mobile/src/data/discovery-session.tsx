@@ -21,13 +21,12 @@ import { CatalogError, getAreas } from './catalog';
 import { getDiscoveryContext } from './discovery-catalog';
 import { useAreaPreference } from './preferences';
 import { localDay } from '../domain/saved-event';
+import { t } from '../text';
 export function discoveryError(error: unknown): string | null {
   // A cancelled request made way for another one; nothing went wrong.
   if (!error || error instanceof CancelledError) return null;
   // Any other message is technical, such as that of an unreadable answer.
-  return error instanceof CatalogError
-    ? error.message
-    : 'The catalog could not be loaded. Please try again.';
+  return error instanceof CatalogError ? error.message : t.problems.catalog;
 }
 export function useIsOffline() {
   return !useSyncExternalStore(onlineManager.subscribe, () =>
@@ -141,7 +140,7 @@ function useSession() {
     areaProblem: preference.error
       ? {
           message: preference.error,
-          label: 'Retry local preferences',
+          label: t.problems.retryPreferences,
           onPress: preference.retry,
         }
       : null,

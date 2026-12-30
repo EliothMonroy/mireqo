@@ -1,7 +1,9 @@
 import { useState, type ReactNode } from 'react';
 import { Image, Pressable, StyleSheet, Text, View } from 'react-native';
 import type { EventSummary } from '@mireqo/contracts';
+import { eventCategory } from '../domain/names';
 import { useTheme } from './theme';
+import { t } from '../text';
 const artwork = {
   music: require('../../assets/catalog/music.jpg'),
   market: require('../../assets/catalog/market.jpg'),
@@ -42,7 +44,8 @@ export function EventCard({
   const [failed, setFailed] = useState<string | null>(null);
   const location =
     [event.venue, event.neighborhood].filter(Boolean).join(' · ') ||
-    'Venue to be announced';
+    t.event.venueUnknown;
+  const status = event.status === 'scheduled' ? null : t.event[event.status];
   return (
     <View
       style={[
@@ -52,12 +55,12 @@ export function EventCard({
     >
       <Content
         onOpen={onOpen}
-        label={`Open ${event.title}`}
+        label={t.event.open(event.title)}
         hint={[
           schedule,
           location,
-          price || 'Price to be announced',
-          event.status !== 'scheduled' ? event.status : null,
+          price || t.event.priceUnknown,
+          status?.toLowerCase(),
         ]
           .filter(Boolean)
           .join('. ')}
@@ -78,14 +81,14 @@ export function EventCard({
             <View style={styles.fallback}>
               <View style={[styles.orbit, { borderColor: theme.muted }]} />
               <Text style={[styles.fallbackText, { color: theme.muted }]}>
-                Event image unavailable
+                {t.event.noImage}
               </Text>
             </View>
           )}
           {event.category && (
             <View style={[styles.category, { backgroundColor: theme.surface }]}>
               <Text style={[styles.categoryText, { color: theme.text }]}>
-                {event.category}
+                {eventCategory(event.category)}
               </Text>
             </View>
           )}
@@ -103,16 +106,16 @@ export function EventCard({
           <Text style={[styles.location, { color: theme.muted }]}>
             {location}
           </Text>
-          {(price || event.status !== 'scheduled') && (
+          {(price || status) && (
             <View style={styles.bottom}>
               {price && (
                 <Text style={[styles.price, { color: theme.text }]}>
                   {price}
                 </Text>
               )}
-              {event.status !== 'scheduled' && (
+              {status && (
                 <Text style={[styles.status, { color: theme.danger }]}>
-                  {event.status === 'cancelled' ? 'Cancelled' : 'Postponed'}
+                  {status}
                 </Text>
               )}
             </View>
@@ -121,7 +124,9 @@ export function EventCard({
       </Content>
       <Pressable
         accessibilityRole="button"
-        accessibilityLabel={`${saved ? 'Remove' : 'Save'} ${event.title}${saved ? ' from Saved' : ''}`}
+        accessibilityLabel={(saved ? t.event.remove : t.event.save)(
+          event.title,
+        )}
         accessibilityState={{ selected: saved, disabled: !saveReady }}
         disabled={!saveReady}
         onPress={onSave}
@@ -136,11 +141,11 @@ export function EventCard({
         <Text style={{ color: theme.accent, fontSize: 16, fontWeight: '600' }}>
           {!saveReady
             ? saveFailed
-              ? 'Saving is not available'
-              : 'Loading saved state…'
+              ? t.event.savingUnavailable
+              : t.event.loadingSaved
             : saved
-              ? '♥ Saved · Remove'
-              : '♡ Save event'}
+              ? t.event.removeButton
+              : t.event.saveButton}
         </Text>
       </Pressable>
     </View>

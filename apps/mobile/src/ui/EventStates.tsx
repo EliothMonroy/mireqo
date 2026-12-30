@@ -1,7 +1,9 @@
 import type { ComponentProps } from 'react';
 import { View } from 'react-native';
 import { Notice } from './ListStates';
+import { spoken } from './spoken';
 import { useTheme } from './theme';
+import { t } from '../text';
 /** For a screen that already leaves a gap between its parts. */
 export function EventNotice(props: ComponentProps<typeof Notice>) {
   return <Notice {...props} style={{ marginVertical: 0 }} />;
@@ -11,9 +13,11 @@ export function DetailPlaceholder() {
   return (
     <View
       accessible
-      accessibilityRole="progressbar"
-      accessibilityLabel="Loading event details"
-      accessibilityState={{ busy: true }}
+      {...spoken({
+        accessibilityRole: 'progressbar',
+        accessibilityState: { busy: true },
+      })}
+      accessibilityLabel={t.details.loading}
     >
       <View
         accessibilityElementsHidden

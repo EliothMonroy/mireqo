@@ -18,6 +18,7 @@ import { Calendar } from './Calendar';
 import { Chip, chipStyles } from './Chip';
 import { screenStyles } from './screen-styles';
 import { useTheme } from './theme';
+import { t } from '../text';
 
 // Edits stay in this draft until Apply; closing the sheet unmounts it.
 export function FilterSheet({
@@ -62,11 +63,11 @@ export function FilterSheet({
           maxFontSizeMultiplier={1.6}
           style={[styles.title, { color: theme.text }]}
         >
-          Filters
+          {t.filters.title}
         </Text>
         <Pressable
           accessibilityRole="button"
-          accessibilityLabel="Close filters without applying"
+          accessibilityLabel={t.filters.close}
           onPress={onClose}
           style={screenStyles.touchTarget}
         >
@@ -74,19 +75,19 @@ export function FilterSheet({
             maxFontSizeMultiplier={1.6}
             style={{ color: theme.text, fontSize: 16 }}
           >
-            Close
+            {t.common.close}
           </Text>
         </Pressable>
       </View>
       <ScrollView contentContainerStyle={styles.content}>
         {hiddenSection !== 'date' &&
           section(
-            'Date',
+            t.filters.date,
             searchDates.map((item) => (
               <Chip
                 key={item.id}
                 label={item.label}
-                accessibilityLabel={`Date: ${item.label}`}
+                accessibilityLabel={t.filters.dateChoice(item.label)}
                 selected={draft.date === item.id}
                 onPress={() =>
                   setDraft({
@@ -105,11 +106,11 @@ export function FilterSheet({
               style={[styles.hint, { color: theme.muted }]}
             >
               {!today
-                ? 'The calendar is available once events have loaded.'
+                ? t.filters.calendarLater
                 : !draft.range
-                  ? 'Choose a day.'
+                  ? t.filters.chooseDay
                   : draft.range.from === draft.range.to
-                    ? `${rangeLabel(draft.range, today)}. Choose a later day to make a range.`
+                    ? t.filters.chooseLaterDay(rangeLabel(draft.range, today))
                     : rangeLabel(draft.range, today)}
             </Text>
             {today && (
@@ -125,12 +126,12 @@ export function FilterSheet({
         )}
         {hiddenSection !== 'category' &&
           section(
-            'Category',
+            t.filters.category,
             categories.map((item) => (
               <Chip
                 key={item.id}
                 label={item.label}
-                accessibilityLabel={`Category: ${item.label}`}
+                accessibilityLabel={t.filters.categoryChoice(item.label)}
                 selected={draft.category.includes(item.id)}
                 onPress={() => setDraft(toggleCategory(draft, item.id))}
               />
@@ -138,24 +139,24 @@ export function FilterSheet({
           )}
         {hiddenSection !== 'price' &&
           section(
-            'Price',
+            t.filters.price,
             searchPrices.map((item) => (
               <Chip
                 key={item.id}
                 label={item.label}
-                accessibilityLabel={`Price: ${item.label}`}
+                accessibilityLabel={t.filters.priceChoice(item.label)}
                 selected={draft.price === item.id}
                 onPress={() => setDraft({ ...draft, price: item.id })}
               />
             )),
           )}
         {section(
-          'Time of day',
+          t.filters.time,
           searchTimes.map((item) => (
             <Chip
               key={item.id}
               label={item.label}
-              accessibilityLabel={`Time: ${item.label}`}
+              accessibilityLabel={t.filters.timeChoice(item.label)}
               selected={draft.time === item.id}
               onPress={() => setDraft({ ...draft, time: item.id })}
             />
@@ -167,14 +168,14 @@ export function FilterSheet({
         <View style={styles.button}>
           <Action
             secondary
-            label="Reset"
+            label={t.filters.reset}
             maxFontSizeMultiplier={1.6}
             onPress={() => setDraft(defaultFilters)}
           />
         </View>
         <View style={styles.button}>
           <Action
-            label="Apply filters"
+            label={t.filters.apply}
             maxFontSizeMultiplier={1.6}
             disabled={!complete}
             onPress={() => onApply(draft)}

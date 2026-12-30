@@ -5,6 +5,7 @@ import { useEventCard, type EventSource } from '../../data/event-card';
 import { dates } from '../../domain/discovery-filters';
 import { Chip, chipStyles } from '../../ui/Chip';
 import { EventResultCard } from '../../ui/EventResultCard';
+import { t } from '../../text';
 export function DateChoices({
   value,
   onChange,
@@ -20,8 +21,8 @@ export function DateChoices({
           label={date.label}
           accessibilityLabel={
             date.id === 'default'
-              ? 'Reset date to upcoming'
-              : `Date: ${date.label}`
+              ? t.discover.resetToUpcoming
+              : t.filters.dateChoice(date.label)
           }
           selected={date.id === value}
           onPress={() => onChange(date.id)}

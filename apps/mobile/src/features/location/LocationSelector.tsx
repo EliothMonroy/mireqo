@@ -9,11 +9,13 @@ import {
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import type { DiscoverySession } from '../../data/discovery-session';
+import { areaContext, areaName } from '../../domain/names';
 import { useTheme } from '../../ui/theme';
 import { Notice } from '../../ui/ListStates';
 import { screenStyles } from '../../ui/screen-styles';
 import { MyLocation } from './MyLocation';
 import { useMyLocation } from './useMyLocation';
+import { t } from '../../text';
 export function LocationSelector({
   data,
   title,
@@ -51,11 +53,16 @@ export function LocationSelector({
           {onClose && (
             <Pressable
               accessibilityRole="button"
-              accessibilityLabel="Close area selection"
+              accessibilityLabel={t.location.close}
               onPress={onClose}
               style={screenStyles.touchTarget}
             >
-              <Text style={{ color: theme.text, fontSize: 16 }}>Close</Text>
+              <Text
+                maxFontSizeMultiplier={1.6}
+                style={{ color: theme.text, fontSize: 16 }}
+              >
+                {t.common.close}
+              </Text>
             </Pressable>
           )}
         </View>
@@ -68,30 +75,29 @@ export function LocationSelector({
         )}
         <Text
           accessibilityRole="header"
-          maxFontSizeMultiplier={title ? 1.6 : undefined}
+          maxFontSizeMultiplier={title ? 1.6 : 2.2}
           style={[screenStyles.title, styles.title, { color: theme.text }]}
         >
-          {title ??
-            (onClose ? 'A change of scene.' : 'Good things\nare close by.')}
+          {title ?? (onClose ? t.location.sheetTitle : t.location.firstTitle)}
         </Text>
         <Text style={[styles.description, { color: theme.muted }]}>
-          Choose an area to explore. No account or location permission needed.
+          {t.location.explanation}
         </Text>
         {!title && (
           <Text style={[styles.eyebrow, { color: theme.accent }]}>
-            WHERE SHALL WE GO?
+            {t.location.question}
           </Text>
         )}
         {(data.areasLoading || data.hydrating) && (
           <ActivityIndicator
-            accessibilityLabel="Loading supported areas"
+            accessibilityLabel={t.location.loading}
             color={theme.accent}
           />
         )}
         {data.areasError && (
           <Notice
             message={data.areasError}
-            label="Try loading areas again"
+            label={t.location.retry}
             onPress={data.retryAreas}
           />
         )}
@@ -103,7 +109,10 @@ export function LocationSelector({
           <Pressable
             key={area.id}
             accessibilityRole="button"
-            accessibilityLabel={`Choose ${area.name}, ${area.administrativeContext}`}
+            accessibilityLabel={t.location.choose(
+              areaName(area),
+              areaContext(area),
+            )}
             accessibilityState={{ selected: area.id === selectedArea?.id }}
             onPress={() => select(area.id)}
             style={({ pressed }) => [
@@ -127,10 +136,10 @@ export function LocationSelector({
             </View>
             <View style={styles.areaText}>
               <Text style={[styles.areaName, { color: theme.text }]}>
-                {area.name}
+                {areaName(area)}
               </Text>
               <Text style={[styles.context, { color: theme.muted }]}>
-                {area.administrativeContext}
+                {areaContext(area)}
               </Text>
             </View>
             <Text
@@ -143,11 +152,10 @@ export function LocationSelector({
         ))}
         <View style={[styles.demo, { borderColor: theme.border }]}>
           <Text style={[styles.demoTitle, { color: theme.text }]}>
-            A first look at Mireqo
+            {t.location.demoTitle}
           </Text>
           <Text style={[styles.demoText, { color: theme.muted }]}>
-            You’ll be browsing demonstration events, created to explore the
-            experience. These are not real event listings.
+            {t.common.demoIntroduction}
           </Text>
         </View>
       </ScrollView>

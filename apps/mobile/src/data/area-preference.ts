@@ -1,5 +1,6 @@
 import { createPreferenceList } from './preference-list';
 import type { PreferenceStorage } from './preference-sqlite';
+import { t } from '../text';
 
 // A list of at most one, to share the loading and writing of stored lists.
 export function createAreaPreference(storage: PreferenceStorage) {
@@ -16,10 +17,8 @@ export function createAreaPreference(storage: PreferenceStorage) {
     {
       key: 'selected-area',
       parse: (stored) => stored as string[],
-      saveError:
-        'Your area changed, but could not be saved for next time. Retry saving.',
-      restoreError:
-        'Your area could not be restored. Try again to open local preferences.',
+      saveError: t.problems.areaNotSaved,
+      restoreError: t.problems.areaNotRestored,
     },
   );
   return {

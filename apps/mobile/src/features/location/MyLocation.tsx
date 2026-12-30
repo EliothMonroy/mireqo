@@ -8,11 +8,13 @@ import {
   View,
 } from 'react-native';
 import { formatDistance } from '../../domain/area-finder';
+import { areaName } from '../../domain/names';
 import { Action } from '../../ui/Action';
 import { Notice } from '../../ui/ListStates';
 import { screenStyles } from '../../ui/screen-styles';
 import { useTheme } from '../../ui/theme';
 import type { LocationResult } from './useMyLocation';
+import { t } from '../../text';
 
 export function MyLocation({
   finding,
@@ -36,13 +38,13 @@ export function MyLocation({
   return (
     <View style={styles.block}>
       <Action
-        label="Use My Location"
+        label={t.location.use}
         busy={finding}
-        busyLabel="Finding your area…"
+        busyLabel={t.location.finding}
         onPress={find}
       />
       <Text style={[screenStyles.copy, { color: theme.muted }]}>
-        Finds the area you are in. Your location stays on this phone.
+        {t.location.useExplanation}
       </Text>
       {notice && <Notice {...notice} />}
     </View>
@@ -52,25 +54,25 @@ function describe(result: LocationResult, onExplore: (areaId: string) => void) {
   switch (result.status) {
     case 'outside':
       return {
-        message: `You’re outside the areas Mireqo covers. The closest is ${result.area.name}, ${formatDistance(result.kilometers)}.`,
-        label: `Explore ${result.area.name}`,
+        message: t.location.outside(
+          areaName(result.area),
+          formatDistance(result.kilometers),
+        ),
+        label: t.location.explore(areaName(result.area)),
         onPress: () => onExplore(result.area.id),
       };
     case 'denied':
-      return { message: notAllowed };
+      return { message: t.location.notAllowed };
     case 'blocked':
       return {
-        message: notAllowed,
-        label: 'Open Settings',
+        message: t.location.notAllowed,
+        label: t.location.openSettings,
         onPress: () => void Linking.openSettings(),
       };
     case 'unavailable':
       return {
-        message:
-          'We couldn’t find your location. Try again, or choose an area below.',
+        message: t.location.notFound,
       };
   }
 }
-const notAllowed =
-  'Mireqo can’t see your location. Choose an area below instead.';
 const styles = StyleSheet.create({ block: { gap: 10, marginBottom: 20 } });

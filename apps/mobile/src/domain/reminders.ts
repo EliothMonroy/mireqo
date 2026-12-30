@@ -1,13 +1,14 @@
 import type { EventSummary } from '@mireqo/contracts';
 import { addDays } from './calendar';
-import { timeFormat } from './event-format';
+import { formatTime } from './event-format';
 import { zonedFormat } from './formatters';
 import { localDay, type EventSnapshot } from './saved-event';
+import { t } from '../text';
 
 export const reminderTimes = [
-  { id: '1-day', label: '1 day before' },
-  { id: 'on-day', label: 'On the day' },
-  { id: '2-hours', label: '2 hours before' },
+  { id: '1-day', label: t.reminders.dayBefore },
+  { id: 'on-day', label: t.reminders.onDay },
+  { id: '2-hours', label: t.reminders.hoursBefore },
 ] as const;
 export type ReminderTime = (typeof reminderTimes)[number]['id'];
 export type ReminderChoice = 'off' | ReminderTime;
@@ -32,14 +33,17 @@ export const reminderLead = 2000;
 const hour = 3_600_000;
 const dayLength = 24 * hour;
 
-const clockFormat = zonedFormat({
-  year: 'numeric',
-  month: '2-digit',
-  day: '2-digit',
-  hour: '2-digit',
-  minute: '2-digit',
-  hourCycle: 'h23',
-});
+const clockFormat = zonedFormat(
+  {
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+    hour: '2-digit',
+    minute: '2-digit',
+    hourCycle: 'h23',
+  },
+  'en-US',
+);
 const dayFormat = zonedFormat({
   weekday: 'long',
   month: 'short',
@@ -100,9 +104,9 @@ function reminderText({ event, demo }: EventSnapshot): string {
   const timeZone = exact ? schedule.timezone : 'UTC';
   const day = dayFormat(timeZone).format(instant);
   const clock = exact
-    ? `${timeFormat(timeZone).format(instant)} (Mexico City time)`
-    : 'Time to be announced';
-  return [demo.isDemo ? 'Demonstration event' : null, day, clock, event.venue]
+    ? t.event.cityTime(formatTime(instant, timeZone))
+    : t.event.timeUnknown;
+  return [demo.isDemo ? t.reminders.demo : null, day, clock, event.venue]
     .filter(Boolean)
     .join(' · ');
 }

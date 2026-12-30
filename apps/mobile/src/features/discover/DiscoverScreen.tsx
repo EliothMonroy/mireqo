@@ -18,6 +18,7 @@ import {
   scopeTitle,
   type DiscoveryScope as ScreenScope,
 } from '../../domain/discovery-filters';
+import { areaName } from '../../domain/names';
 import { formatReferenceDate } from '../../domain/event-format';
 import { Action } from '../../ui/Action';
 import { Heading, ScreenTitle } from '../../ui/Headings';
@@ -31,6 +32,7 @@ import { screenStyles as styles } from '../../ui/screen-styles';
 import { usePullRefresh } from '../../ui/usePullRefresh';
 import { DateChoices } from './DiscoveryParts';
 import { DiscoverySection, RecommendedSection } from './DiscoverySection';
+import { t } from '../../text';
 export function DiscoverScreen({
   data,
   interests,
@@ -68,52 +70,59 @@ export function DiscoverScreen({
         refreshControl={<RefreshControl {...pull} />}
       >
         <Text style={[local.brand, { color: theme.accent }]}>MIREQO</Text>
-        <ScreenTitle title="Discover" />
+        <ScreenTitle title={t.discover.title} />
         <Text style={[styles.copy, { color: theme.muted, marginVertical: 8 }]}>
-          A little closer to what’s on.
+          {t.discover.subtitle}
         </Text>
         <Pressable
           accessibilityRole="button"
-          accessibilityLabel={`Change area, currently ${selectedArea.name}`}
+          accessibilityLabel={t.common.changeArea(areaName(selectedArea))}
           onPress={onChangeArea}
           style={[local.location, { backgroundColor: theme.accentSoft }]}
         >
           <Text style={[local.locationText, { color: theme.text }]}>
-            {selectedArea.name} ⌄
+            {areaName(selectedArea)} ⌄
           </Text>
         </Pressable>
         <DateChoices value={data.date} onChange={data.setDate} />
         {data.areaProblem && (
-          <Notice {...data.areaProblem} label="Retry saving area" />
+          <Notice {...data.areaProblem} label={t.common.retrySavingArea} />
         )}
-        {data.isOffline && (
-          <Notice message="You’re offline. Previously loaded events remain available in this session." />
-        )}
+        {data.isOffline && <Notice message={t.discover.offline} />}
         {data.contextError && (
           <Notice
-            message={`${context ? `Showing the browsing snapshot from ${context.context.localDate}. ` : ''}${data.contextError}`}
-            label="Try again"
+            message={[
+              context &&
+                t.discover.snapshotFrom(
+                  context.context.localDate,
+                  formatReferenceDate(context.context.localDate),
+                ),
+              data.contextError,
+            ]
+              .filter(Boolean)
+              .join(' ')}
+            label={t.common.tryAgain}
             onPress={data.refresh}
           />
         )}
         <View style={[local.demo, { borderColor: theme.border }]}>
           <Text style={[local.demoTitle, { color: theme.text }]}>
-            Demo events
+            {t.discover.demoTitle}
           </Text>
           <Text style={[styles.copy, { color: theme.muted }]}>
-            These are imagined events, not real listings.
+            {t.discover.demo}
             {context
-              ? ` Sample catalog: ${formatReferenceDate(context.demo.referenceDate)}.`
+              ? ` ${t.common.sampleCatalog(formatReferenceDate(context.demo.referenceDate))}`
               : ''}
           </Text>
         </View>
-        <Heading title="Find your kind of day" style={{ marginTop: 24 }} />
+        <Heading title={t.discover.categories} style={{ marginTop: 24 }} />
         <View style={local.categories}>
           {categories.map((category) => (
             <Pressable
               key={category.id}
               accessibilityRole="button"
-              accessibilityLabel={`Browse ${category.label}`}
+              accessibilityLabel={t.discover.browse(category.label)}
               disabled={!scope}
               onPress={() =>
                 scope && onOpen({ ...scope, category: category.id })
@@ -136,15 +145,15 @@ export function DiscoverScreen({
             secondary
             label={
               interests.length
-                ? `Edit interests: ${categoryNames(interests)}`
-                : 'Choose interests'
+                ? t.discover.editInterests(categoryNames(interests))
+                : t.discover.chooseInterests
             }
             onPress={onChooseInterests}
           />
           {interestsProblem && <Notice {...interestsProblem} />}
         </View>
         {data.contextLoading && (
-          <EventCardPlaceholders label="Preparing discovery" />
+          <EventCardPlaceholders label={t.discover.preparing} />
         )}
         {scope && (
           <>
@@ -163,9 +172,9 @@ export function DiscoverScreen({
               onRestart={data.refresh}
               emptyRecovery={
                 data.date === 'default'
-                  ? { label: 'Change area', onPress: onChangeArea }
+                  ? { label: t.discover.changeArea, onPress: onChangeArea }
                   : {
-                      label: 'Reset date',
+                      label: t.discover.resetDate,
                       onPress: () => data.setDate('default'),
                     }
               }

@@ -218,7 +218,7 @@ export async function verifyEventDetails(db: Kysely<Database>, url: string) {
       assert.deepEqual(result.event, record.summary);
       assert.deepEqual(result.details, record.details);
       assert.equal(result.area.id, record.area_id);
-      assert.equal(result.demo.datasetVersion, 'demo-v3:2026-09-07');
+      assert.equal(result.demo.datasetVersion, 'demo-v4:2026-09-07');
       answers.set(record.id, reply.json());
     }
     const batchPath = (ids: string[]) =>

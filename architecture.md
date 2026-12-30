@@ -63,6 +63,7 @@ src/
   domain/              # Shared models and pure product rules
   data/                # Catalog, adapters, query integration, local persistence
   ui/                  # Shared components, presentation helpers, theme
+  text/                # Every text Mireqo shows, in English and Spanish
 ```
 
 Create directories as they become necessary. Features may contain screens, feature-specific components, and hooks; they do not need identical internal scaffolding.
@@ -72,7 +73,7 @@ Create directories as they become necessary. Features may contain screens, featu
 - Route files connect navigation to feature screens and remain thin. Bootstrap code wires shared dependencies and providers.
 - Features use shared domain, data, and UI modules. They do not import another feature's internal implementation.
 - Shared modules do not depend on feature implementations. Cross-feature behavior belongs behind an explicit shared API.
-- Domain code has no React Native, network, database, or Expo dependencies.
+- Domain code has no React Native, network, database, or Expo dependencies. It may use `text`, whose choice of language is the one place that reads from Expo (see Languages).
 - Screens access data through feature-facing hooks and operations. They do not call providers or execute SQL directly.
 - Data adapters convert external representations to Mireqo models. Provider fields and database details do not leak into screens.
 - Shared UI receives data and callbacks; it does not fetch or persist data. Shared formatting helpers keep dates, prices, and statuses consistent.
@@ -276,6 +277,18 @@ Expo autolinking builds the native half of every installed package into the app,
 The packages stay installed, because `expo-router` and `react-native-drawer-layout` depend on them. On iOS, the pod of Gesture Handler requires that of Worklets whenever the package is installed, so putting Gesture Handler back means putting Worklets back too; otherwise `pod install` fails.
 
 `apps/mobile/metro.config.cjs` reads the same list and refuses to bundle a left-out package on that platform, with a message that says what to change. An optional `require` gets "not installed", which is then true. To use one of the packages, remove it from the list and build the native app again; for Reanimated and Worklets, follow the previous section as well. The Worklets block there is separate on purpose: linking its native code again, for example for Gesture Handler, must not bring the frame loop back.
+
+## Languages
+
+Mireqo is in English and in the Spanish of Mexico, spoken to as "tú". `src/text/language.ts` takes the first of the phone's languages that Mireqo has; any Spanish counts, and without one of the two it is English. There is no switch in the app: the phone's settings change it, on iPhone and Android 13 or newer also for Mireqo alone.
+
+- `src/text/en.ts` and `es.ts` hold the texts, grouped by screen, and every module may use them through `src/text`. `es.ts` has the type of `en.ts`, so a missing translation fails the type check. The lint rule `mireqo/text` reports a text written anywhere else.
+- The language is fixed for as long as the JavaScript runs, so constants and stores may hold texts. iOS restarts an app whose language changes. Android does not, so `bootstrap/useLanguageRestart` loads the app again; stored data stays, and scheduled reminders are replaced because their text differs.
+- Dates, times and prices are formatted with `locale` (`en-US` or `es-MX`). A format whose result is used to calculate or compare passes `'en-US'` and must not follow the language.
+- The server sends area names and categories in English only. `domain/names` translates them when they are shown, also in events saved earlier, and shows an unknown name as it came. A new area or category needs its Spanish name there. Searching for a category's Spanish name as free text finds only events that contain the word.
+- React Native says some roles and states itself. On an iPhone it has them only in English, so a control that is a radio button or checkbox, or that is checked, expanded or busy, passes them through `ui/spoken`.
+- Events stay in the language of their source. The demo events are in Spanish.
+- `app.json` declares both languages to the systems through the `expo-localization` plugin, and `apps/mobile/locales/es.json` holds the Spanish text of the iPhone's location question.
 
 ## Verification boundaries
 

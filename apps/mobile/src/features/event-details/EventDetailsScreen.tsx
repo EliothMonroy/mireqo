@@ -1,5 +1,11 @@
 import { useMemo, useState } from 'react';
-import { ScrollView, Text, View, RefreshControl } from 'react-native';
+import {
+  ScrollView,
+  Text,
+  View,
+  RefreshControl,
+  useWindowDimensions,
+} from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useQueryClient } from '@tanstack/react-query';
 import { CatalogError } from '../../data/catalog';
@@ -21,6 +27,7 @@ import {
   temporalState,
   type EventSnapshot,
 } from '../../domain/saved-event';
+import { areaName } from '../../domain/names';
 import {
   formatMoment,
   formatPrice,
@@ -33,6 +40,13 @@ import { Loading } from '../../ui/ListStates';
 import { screenStyles } from '../../ui/screen-styles';
 import { usePullRefresh } from '../../ui/usePullRefresh';
 import { useTheme } from '../../ui/theme';
+import { t } from '../../text';
+// The largest text of the buttons at the top, which stay side by side while they fit.
+const largestAction = 1.6;
+const lastKnown = ({ details, refreshedAt, capturedAt }: EventSnapshot) =>
+  details && refreshedAt
+    ? t.details.lastKnownDetails(formatMoment(refreshedAt))
+    : t.details.lastKnownSummary(formatMoment(capturedAt));
 export function EventDetailsScreen({
   id,
   onBack,
@@ -41,6 +55,12 @@ export function EventDetailsScreen({
   onBack: () => void;
 }) {
   const theme = useTheme();
+  const { fontScale } = useWindowDimensions();
+  const actionStyle = {
+    flex: 1,
+    // The padding of a button, and the longest word, "Compartir".
+    minWidth: 40 + 78 * Math.min(fontScale, largestAction),
+  };
   const saved = useSaved();
   const savedProblem = useSavedProblem();
   const query = useEventDetails(id);
@@ -68,9 +88,7 @@ export function EventDetailsScreen({
   );
   const perform = (action: () => Promise<unknown>) => {
     setActionError(null);
-    void action().catch(() =>
-      setActionError('This action could not be opened. Please try again.'),
-    );
+    void action().catch(() => setActionError(t.details.actionFailed));
   };
   const longDescription = (snapshot?.details?.description?.length ?? 0) > 200;
   // Offered until the text is measured, so that it can always be opened.
@@ -96,15 +114,21 @@ export function EventDetailsScreen({
         }
       >
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 12 }}>
-          <View style={{ flex: 1, minWidth: 100 }}>
-            <Action secondary label="Back" onPress={onBack} />
+          <View style={actionStyle}>
+            <Action
+              secondary
+              label={t.details.back}
+              onPress={onBack}
+              maxFontSizeMultiplier={largestAction}
+            />
           </View>
           {snapshot && (
-            <View style={{ flex: 1, minWidth: 100 }}>
+            <View style={actionStyle}>
               <Action
                 secondary
-                label="Share event"
+                label={t.details.share}
                 onPress={() => perform(() => shareEvent(snapshot))}
+                maxFontSizeMultiplier={largestAction}
               />
             </View>
           )}
@@ -118,10 +142,10 @@ export function EventDetailsScreen({
                 ? detailsError(query.error, isSaved)
                 : query.error instanceof CatalogError &&
                     query.error.code === 'NOT_FOUND'
-                  ? 'This event is no longer available in the catalog. Return to Discover to choose another event.'
-                  : 'This event could not be loaded. The catalog may be offline. Try again.'
+                  ? t.details.gone
+                  : t.details.notLoaded
             }
-            label="Try again"
+            label={t.common.tryAgain}
             busy={query.isFetching}
             onPress={() => void query.refetch()}
           />
@@ -132,9 +156,7 @@ export function EventDetailsScreen({
             <EventCard
               event={snapshot.event}
               schedule={formatSchedule(snapshot.event.schedule)}
-              price={
-                formatPrice(snapshot.event.price) ?? 'Price to be announced'
-              }
+              price={formatPrice(snapshot.event.price) ?? t.event.priceUnknown}
               saved={isSaved}
               saveReady={saved.ready}
               saveFailed={!saved.ready && saved.error !== null}
@@ -142,49 +164,44 @@ export function EventDetailsScreen({
               onSave={() => saved.store.toggle(snapshot)}
             />
             <Text style={[screenStyles.copy, { color: theme.muted }]}>
-              Demo event · {snapshot.area.name}. Imagined, not a real listing.
+              {t.details.demo(areaName(snapshot.area))}
             </Text>
             {loadingDetails ? (
-              <Loading label="Loading full details" />
+              <Loading label={t.details.loadingFull} />
             ) : offline || !query.data || query.error ? (
               <EventNotice
-                message={`${offline ? 'You’re offline. ' : ''}Last-known ${snapshot.details ? 'details' : 'summary only'}. ${snapshot.refreshedAt ? `Details last refreshed ${formatMoment(snapshot.refreshedAt)}.` : `Summary from ${formatMoment(snapshot.capturedAt)}; full details have not been loaded.`}`}
+                message={`${offline ? `${t.details.offline} ` : ''}${lastKnown(snapshot)}`}
               />
             ) : (
               <Text style={{ color: theme.muted }}>
-                Details refreshed {formatMoment(snapshot.refreshedAt!)}
+                {t.details.refreshed(formatMoment(snapshot.refreshedAt!))}
               </Text>
             )}
             {snapshot.event.status === 'cancelled' && (
-              <EventNotice message="Cancelled · This event has been cancelled." />
+              <EventNotice message={t.details.cancelled} />
             )}
             {snapshot.event.status === 'postponed' && (
-              <EventNotice message="Postponed · Check the latest event information before making plans." />
+              <EventNotice message={t.details.postponed} />
             )}
             {phase === 'ended' || phase === 'date-passed' ? (
               <EventNotice
                 message={
-                  phase === 'ended'
-                    ? 'Ended · This event’s known end time has passed.'
-                    : 'Date passed · The event’s local calendar day has passed; its end time is unknown.'
+                  phase === 'ended' ? t.details.ended : t.details.datePassed
                 }
               />
             ) : null}
             {snapshot.details?.endsAt && (
               <Text style={{ color: theme.text, fontSize: 16 }}>
-                Ends{' '}
-                {new Intl.DateTimeFormat('en-US', {
-                  timeZone: snapshot.area.timezone,
-                  dateStyle: 'medium',
-                  timeStyle: 'short',
-                }).format(new Date(snapshot.details.endsAt))}
+                {t.details.ends(
+                  formatMoment(snapshot.details.endsAt, snapshot.area.timezone),
+                )}
               </Text>
             )}
             {snapshot.event.schedule.kind === 'exact' &&
               snapshot.details &&
               !snapshot.details.endsAt && (
                 <Text style={{ color: theme.muted }}>
-                  End time not provided
+                  {t.details.endUnknown}
                 </Text>
               )}
             {snapshot.details?.address && (
@@ -193,7 +210,7 @@ export function EventDetailsScreen({
                   accessibilityRole="header"
                   style={{ color: theme.text, fontSize: 22, fontWeight: '600' }}
                 >
-                  Location
+                  {t.details.location}
                 </Text>
                 <Text
                   style={{ color: theme.text, fontSize: 16, lineHeight: 24 }}
@@ -202,14 +219,14 @@ export function EventDetailsScreen({
                   {'\n'}
                   {snapshot.details.address}
                   {'\n'}
-                  {snapshot.area.name}
+                  {areaName(snapshot.area)}
                 </Text>
               </View>
             )}
             {location && (
               <Action
                 secondary
-                label="View location · opens maps"
+                label={t.details.viewLocation}
                 onPress={() => perform(() => openExternal(location))}
               />
             )}
@@ -219,7 +236,7 @@ export function EventDetailsScreen({
                   accessibilityRole="header"
                   style={{ color: theme.text, fontSize: 22, fontWeight: '600' }}
                 >
-                  About this event
+                  {t.details.about}
                 </Text>
                 <Text
                   numberOfLines={
@@ -252,7 +269,7 @@ export function EventDetailsScreen({
                 {canExpandDescription && (
                   <Action
                     secondary
-                    label={expanded ? 'Show less' : 'Show more'}
+                    label={expanded ? t.details.showLess : t.details.showMore}
                     onPress={() => setExpanded((v) => !v)}
                   />
                 )}
@@ -260,9 +277,9 @@ export function EventDetailsScreen({
             )}
             {!snapshot.details && !loadingDetails && (
               <EventNotice
-                message="Full description, end time and address have not been downloaded. Refresh when connected."
+                message={t.details.missing}
                 onPress={() => void query.refetch()}
-                label="Refresh details"
+                label={t.details.refresh}
                 busy={query.isFetching}
               />
             )}
@@ -273,11 +290,10 @@ export function EventDetailsScreen({
               phase !== 'date-passed' && (
                 <>
                   <Text style={{ color: theme.muted }}>
-                    Example destination only. Opens outside Mireqo; no tickets
-                    are sold.
+                    {t.details.demoLink}
                   </Text>
                   <Action
-                    label="Open demo page"
+                    label={t.details.openDemoLink}
                     onPress={() => perform(() => openExternal(external))}
                   />
                 </>

@@ -8,7 +8,9 @@ import {
 } from 'react-native';
 import { Action } from './Action';
 import { screenStyles } from './screen-styles';
+import { spoken } from './spoken';
 import { useTheme } from './theme';
+import { t } from '../text';
 export function Notice({
   message,
   label,
@@ -60,9 +62,11 @@ export function EventCardPlaceholders({ label }: { label: string }) {
   return (
     <View
       accessible
-      accessibilityRole="progressbar"
+      {...spoken({
+        accessibilityRole: 'progressbar',
+        accessibilityState: { busy: true },
+      })}
       accessibilityLabel={label}
-      accessibilityState={{ busy: true }}
     >
       <View
         accessibilityElementsHidden
@@ -132,19 +136,15 @@ export const EventListNotices = memo(
     refreshError: string | null;
     onRefresh: () => void;
   }) {
-    const kept = list.items.length ? 'Showing previously loaded events. ' : '';
+    const kept = list.items.length ? `${t.common.previouslyLoaded} ` : '';
     return (
       <>
-        {offline && (
-          <Notice message="You’re offline. Showing events loaded earlier in this session, when available." />
-        )}
-        {list.stale && (
-          <Notice message="Updating results. Showing the previous browsing snapshot until fresh results arrive." />
-        )}
+        {offline && <Notice message={t.lists.offline} />}
+        {list.stale && <Notice message={t.lists.updating} />}
         {refreshError && (
           <Notice
             message={`${kept}${refreshError}`}
-            label="Retry refresh"
+            label={t.common.retryRefresh}
             onPress={onRefresh}
           />
         )}
@@ -155,7 +155,7 @@ export const EventListNotices = memo(
           (kept || !refreshError) && (
             <Notice
               message={`${kept}${list.message}`}
-              label={list.restart ? 'Restart list' : 'Try again'}
+              label={list.restart ? t.lists.restart : t.common.tryAgain}
               onPress={list.restart ? onRefresh : () => void list.refetch()}
             />
           )}
@@ -175,27 +175,27 @@ export function EventListFooter({
   return (
     <View style={screenStyles.footer}>
       {list.isFetchingNextPage ? (
-        <Loading label="Loading more events" />
+        <Loading label={t.lists.loadingMore} />
       ) : list.isFetchNextPageError && list.message ? (
         <Notice
           message={list.message}
-          label={list.restart ? 'Restart list' : 'Retry loading more'}
+          label={list.restart ? t.lists.restart : t.lists.retryMore}
           onPress={list.restart ? onRefresh : list.loadMore}
         />
       ) : list.hasNextPage ? (
         // Stays while results update, so the end of the list does not move.
         <Action
-          label="Load more events"
+          label={t.lists.loadMore}
           disabled={list.stale}
           onPress={list.loadMore}
         />
       ) : list.items.length > 0 ? (
         <Text style={[screenStyles.copy, { color: theme.muted }]}>
-          You’ve explored this selection.
+          {t.lists.end}
         </Text>
       ) : null}
       {list.items.length > 0 && (
-        <Action secondary label="Refresh events" onPress={onRefresh} />
+        <Action secondary label={t.lists.refresh} onPress={onRefresh} />
       )}
     </View>
   );

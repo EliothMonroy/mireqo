@@ -12,6 +12,7 @@ import { createPreferenceList } from './preference-list';
 import type { PreferenceStorage } from './preference-sqlite';
 import { refreshSavedEvents } from './saved-refresh';
 import type { SavedStore } from './saved-store';
+import { t } from '../text';
 
 // 'askable' means that the phone still shows its question when asked.
 export type ReminderPermission = 'granted' | 'askable' | 'denied';
@@ -40,10 +41,8 @@ export function createReminders(
   const list = createPreferenceList(storage, {
     key: 'reminders',
     parse: parseReminderChoice,
-    saveError:
-      'Your reminder choice could not be saved for next time. It still applies now.',
-    restoreError:
-      'Your reminder choice could not be restored. A new choice applies while the app is open.',
+    saveError: t.problems.reminderNotSaved,
+    restoreError: t.problems.reminderNotRestored,
   });
   let permission: ReminderPermission | null = null;
   let failed = false;

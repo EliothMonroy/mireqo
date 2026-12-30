@@ -9,7 +9,9 @@ import { Chip, chipStyles } from './Chip';
 import { FilterSheet } from './FilterSheet';
 import { Notice } from './ListStates';
 import { Sheet } from './Sheet';
+import { spoken } from './spoken';
 import { useTheme } from './theme';
+import { t } from '../text';
 
 export function useFilterSheet() {
   // A new id gives every opening of the sheet a fresh draft.
@@ -33,8 +35,10 @@ export function FilterButton({
   const count = countFilters(filters);
   return (
     <Pressable
-      accessibilityRole="button"
-      accessibilityState={{ expanded }}
+      {...spoken({
+        accessibilityRole: 'button',
+        accessibilityState: { expanded },
+      })}
       onPress={onPress}
       style={[
         styles.button,
@@ -44,7 +48,7 @@ export function FilterButton({
       <Text
         style={[styles.text, { color: count ? theme.background : theme.text }]}
       >
-        {count ? `Filters (${count})` : 'Filters'}
+        {count ? t.filters.counted(count) : t.filters.title}
       </Text>
     </Pressable>
   );
@@ -66,7 +70,7 @@ export function FilterChips({
         <Chip
           key={chip.key}
           label={`${chip.label}  ×`}
-          accessibilityLabel={`Remove filter: ${chip.label}`}
+          accessibilityLabel={t.filters.remove(chip.label)}
           onPress={() => onChange(chip.without)}
         />
       ))}
@@ -82,7 +86,7 @@ export function PassedDateNotice({
   inEffect: SearchFilters;
 }) {
   return chosen.date === 'custom' && inEffect.date !== 'custom' ? (
-    <Notice message="The date you chose has passed, so it was removed." />
+    <Notice message={t.filters.datePassed} />
   ) : null;
 }
 export function FilterModal({
