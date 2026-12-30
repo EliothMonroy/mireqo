@@ -8,10 +8,11 @@ import { ScreenTitle } from '../../ui/Headings';
 import { Notice } from '../../ui/ListStates';
 import { screenStyles as styles } from '../../ui/screen-styles';
 import { useTheme } from '../../ui/theme';
+import { t } from '../../text';
 
 export function InterestsScreen({
   onDone,
-  doneLabel = 'Done',
+  doneLabel = t.common.done,
   areaProblem,
 }: {
   onDone: () => void;
@@ -26,9 +27,9 @@ export function InterestsScreen({
       style={[styles.screen, { backgroundColor: theme.background }]}
     >
       <ScrollView contentContainerStyle={[styles.content, styles.gap]}>
-        <ScreenTitle title="What are you into?" />
+        <ScreenTitle title={t.interests.title} />
         <Text style={[styles.copy, { color: theme.muted }]}>
-          Pick any number. You will still see everything else.
+          {t.interests.explanation}
         </Text>
         {areaProblem && <Notice {...areaProblem} />}
         {problem && <Notice {...problem} />}

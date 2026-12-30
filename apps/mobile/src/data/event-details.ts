@@ -6,6 +6,7 @@ import { useQuery } from '@tanstack/react-query';
 import { CatalogError, request } from './catalog';
 import { detailSnapshot } from '../domain/saved-event';
 import { useSaved } from './saved-context';
+import { t } from '../text';
 export async function getEventDetails(id: string, signal?: AbortSignal) {
   const result = parseEventDetailsResponse(
     await request(`/v1/events/${encodeURIComponent(id)}`, signal),
@@ -51,7 +52,7 @@ export function useEventDetails(id: string) {
 export function detailsError(error: unknown, saved: boolean) {
   return error instanceof CatalogError && error.code === 'NOT_FOUND'
     ? saved
-      ? 'Current details are unavailable. Your saved event is still here.'
-      : 'This event is no longer in the catalog. Its last-known information is shown.'
-    : 'Could not refresh event details. Last-known information is shown when available.';
+      ? t.details.savedStillHere
+      : t.details.lastKnownShown
+    : t.details.notRefreshed;
 }

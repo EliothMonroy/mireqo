@@ -1,11 +1,12 @@
 import { Appearance } from 'react-native';
 import { createPreferenceList } from './preference-list';
 import type { PreferenceStorage } from './preference-sqlite';
+import { t } from '../text';
 
 export const appearances = [
-  { id: 'system', label: 'System default' },
-  { id: 'light', label: 'Light' },
-  { id: 'dark', label: 'Dark' },
+  { id: 'system', label: t.settings.system },
+  { id: 'light', label: t.settings.light },
+  { id: 'dark', label: t.settings.dark },
 ] as const;
 export type AppearanceChoice = (typeof appearances)[number]['id'];
 
@@ -19,10 +20,8 @@ export function createAppearance(storage: PreferenceStorage) {
   const list = createPreferenceList(storage, {
     key: 'appearance',
     parse: parseAppearance,
-    saveError:
-      'Your appearance could not be saved for next time. It still applies now.',
-    restoreError:
-      'Your appearance could not be restored. A new choice applies while the app is open.',
+    saveError: t.problems.appearanceNotSaved,
+    restoreError: t.problems.appearanceNotRestored,
   });
   const choice = (): AppearanceChoice =>
     list.getSnapshot().items[0] ?? 'system';

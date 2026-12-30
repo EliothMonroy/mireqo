@@ -4,6 +4,7 @@ import { Action } from '../../ui/Action';
 import { ScreenTitle } from '../../ui/Headings';
 import { screenStyles as styles } from '../../ui/screen-styles';
 import { useTheme } from '../../ui/theme';
+import { t } from '../../text';
 
 export function WelcomeScreen({ onStart }: { onStart: () => void }) {
   const theme = useTheme();
@@ -17,15 +18,15 @@ export function WelcomeScreen({ onStart }: { onStart: () => void }) {
           source={require('../../../assets/catalog/market.jpg')}
           style={local.picture}
         />
-        <ScreenTitle title="Discover something to do" />
+        <ScreenTitle title={t.welcome.title} />
         <Text
           maxFontSizeMultiplier={2.5}
           style={[local.copy, { color: theme.muted }]}
         >
-          Find music, markets, art and outdoor events in the area you choose.
+          {t.welcome.explanation}
         </Text>
         <View style={local.start}>
-          <Action label="Get Started" onPress={onStart} />
+          <Action label={t.welcome.start} onPress={onStart} />
         </View>
       </ScrollView>
     </SafeAreaView>

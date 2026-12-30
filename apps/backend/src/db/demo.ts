@@ -36,17 +36,18 @@ export const demoAreas: Area[] = [
     timezone: 'America/Mexico_City',
   },
 ];
+// Events are shown in the language of their source, and never translated.
 const titles = [
-  'Sounds in the garden',
-  'A morning at the makers market',
-  'Color and clay workshop',
-  'An afternoon outdoors',
-  'Small stage, big sounds',
-  'Stories from the neighborhood',
-  'A very long title for a community exhibition of handmade pieces, shared histories and new perspectives',
-  'Evening listening room',
-  'Weekend sketch club',
-  'Community gathering',
+  'Sonidos en el jardín',
+  'Una mañana en el bazar de artesanos',
+  'Taller de color y barro',
+  'Una tarde al aire libre',
+  'Escenario chico, sonido grande',
+  'Historias del barrio',
+  'Un título muy largo para una exposición comunitaria de piezas hechas a mano, historias compartidas y nuevas miradas',
+  'Noche para escuchar música',
+  'Club de dibujo de fin de semana',
+  'Encuentro comunitario',
 ];
 const categories = ['music', 'market', 'art', 'outdoors'] as const;
 export async function seedDemo(
@@ -61,9 +62,10 @@ export async function seedDemo(
     );
   if (!validDate(referenceDate))
     throw new Error('Reference date must be a valid ISO calendar date');
-  const version = `demo-v3:${referenceDate}`;
+  const version = `demo-v4:${referenceDate}`;
   await db.transaction().execute(async (trx) => {
     for (const area of demoAreas) {
+      const place = area.id === 'mexico-city' ? 'Ciudad de México' : area.name;
       const row = {
         id: area.id,
         name: area.name,
@@ -98,7 +100,7 @@ export async function seedDemo(
           title:
             index < 10
               ? titles[index]!
-              : `${['Music in the courtyard', 'Neighborhood makers market', 'Open studio afternoon', 'Community garden walk'][(index - 10) % 4]} · Demo day ${Math.floor((index - 10) / 4) + 1}`,
+              : `${['Música en el patio', 'Bazar de artesanos del barrio', 'Tarde de estudio abierto', 'Paseo por el huerto comunitario'][(index - 10) % 4]} · Día de demostración ${Math.floor((index - 10) / 4) + 1}`,
           areaId: area.id,
           image:
             index === 8
@@ -112,7 +114,7 @@ export async function seedDemo(
                     kind: 'artwork',
                     key: category,
                   },
-          venue: index === 9 ? null : 'Demo community space',
+          venue: index === 9 ? null : 'Espacio comunitario demo',
           neighborhood:
             area.id === 'mexico-city'
               ? [
@@ -168,13 +170,13 @@ export async function seedDemo(
                 ? Array.from(
                     { length: 8 },
                     (_, paragraph) =>
-                      `Demo chapter ${paragraph + 1}: Explore handmade pieces, shared histories and new perspectives in this fictional community exhibition. This synthetic event illustrates Mireqo and is not a real listing.`,
+                      `Capítulo de demostración ${paragraph + 1}: Conoce piezas hechas a mano, historias compartidas y nuevas miradas en esta exposición comunitaria ficticia. Este evento inventado sirve para mostrar Mireqo y no es real.`,
                   ).join('\n\n')
-                : `A fictional ${event.category?.toLowerCase() ?? 'community'} gathering at the demo community space in ${area.name}. This synthetic example is for exploring Mireqo; it is not a real event or ticket offer.`,
+                : `Un evento ficticio en el espacio comunitario demo, en ${place}. Este ejemplo inventado sirve para conocer Mireqo; no es un evento real ni una venta de boletos.`,
           address:
             index === 8 || index === 9
               ? null
-              : `Example address (fictional), Demo community space, ${area.name}`,
+              : `Dirección de ejemplo (ficticia), Espacio comunitario demo, ${place}`,
           endsAt:
             event.schedule.kind === 'exact' && index % 3 !== 0
               ? new Date(

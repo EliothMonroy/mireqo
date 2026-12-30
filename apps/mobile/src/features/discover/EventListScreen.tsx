@@ -10,6 +10,7 @@ import { useDiscoveryRefresh } from '../../data/discovery-results';
 import { useSavedProblem } from '../../data/saved-context';
 import { useSearchList } from '../../data/search-results';
 import { categoryNames, scopeTitle } from '../../domain/discovery-filters';
+import { areaName } from '../../domain/names';
 import { formatReferenceDate } from '../../domain/event-format';
 import { listFilters, listRequest } from '../../domain/list-filters';
 import {
@@ -38,6 +39,7 @@ import { nearListEnd } from '../../ui/nearListEnd';
 import { useHeaderInView } from '../../ui/useHeaderInView';
 import { usePullRefresh } from '../../ui/usePullRefresh';
 import { Card } from './DiscoveryParts';
+import { t } from '../../text';
 export function EventListScreen({
   initialScope: scope,
   onBack,
@@ -64,6 +66,8 @@ export function EventListScreen({
   const theme = useTheme();
   const offline = useIsOffline();
   const first = result.first;
+  const area =
+    first?.area ?? session.areas.find(({ id }) => id === scope.areaId);
   // The browsing date stays known while a changed filter loads.
   const today = day ?? first?.context.localDate;
   const filtered = countFilters(filters) > 0;
@@ -91,7 +95,11 @@ export function EventListScreen({
         ListHeaderComponentStyle={styles.listHeader}
         ListHeaderComponent={
           <View style={styles.gap} onLayout={headerView.onLayout}>
-            <Action secondary label="Back to Discover" onPress={onBack} />
+            <Action
+              secondary
+              label={t.common.backToDiscover}
+              onPress={onBack}
+            />
             <Text
               accessibilityRole="header"
               maxFontSizeMultiplier={1.45}
@@ -101,19 +109,19 @@ export function EventListScreen({
             </Text>
             {scope.interests && (
               <Text style={[styles.copy, { color: theme.muted }]}>
-                Based on your interests: {categoryNames(scope.interests)}
+                {t.common.basedOnInterests(categoryNames(scope.interests))}
               </Text>
             )}
             <Text style={[styles.copy, { color: theme.muted }]}>
-              {first?.area.name ??
-                session.areas.find((area) => area.id === scope.areaId)?.name ??
-                'Selected area'}
-              {today ? ` · Browsing date ${formatReferenceDate(today)}` : ''}
+              {area ? areaName(area) : t.eventList.selectedArea}
+              {today
+                ? ` · ${t.eventList.browsingDate(formatReferenceDate(today))}`
+                : ''}
             </Text>
             <Text style={[styles.copy, { color: theme.muted }]}>
-              Demo events. These are not real listings.
+              {t.common.demoList}
               {first
-                ? ` Sample catalog: ${formatReferenceDate(first.demo.referenceDate)}.`
+                ? ` ${t.common.sampleCatalog(formatReferenceDate(first.demo.referenceDate))}`
                 : ''}
             </Text>
             <View style={chipStyles.row}>
@@ -135,7 +143,7 @@ export function EventListScreen({
                 accessibilityLiveRegion="polite"
                 style={[styles.heading, { color: theme.text }]}
               >
-                {first.total} {first.total === 1 ? 'event' : 'events'}
+                {t.common.events(first.total)}
               </Text>
             )}
             <EventListNotices
@@ -149,23 +157,21 @@ export function EventListScreen({
         }
         ListEmptyComponent={
           result.isPending ? (
-            <EventCardPlaceholders label="Loading events" />
+            <EventCardPlaceholders label={t.eventList.loading} />
           ) : !result.error ? (
             <View style={styles.section}>
               <Text style={[styles.copy, { color: theme.muted }]}>
-                {filtered
-                  ? 'No events match these filters.'
-                  : 'No events match this selection. Return to Discover to choose another date, category or area.'}
+                {filtered ? t.common.noFilterMatches : t.eventList.empty}
               </Text>
               {filtered && (
                 <Action
-                  label="Clear filters"
+                  label={t.common.clearFilters}
                   onPress={() => setFilters(defaultFilters)}
                 />
               )}
               <Action
                 secondary
-                label="Choose another selection"
+                label={t.eventList.chooseAnother}
                 onPress={onBack}
               />
             </View>

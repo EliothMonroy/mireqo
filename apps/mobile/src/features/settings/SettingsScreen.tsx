@@ -21,6 +21,7 @@ import { Heading, ScreenTitle } from '../../ui/Headings';
 import { Notice } from '../../ui/ListStates';
 import { screenStyles as styles } from '../../ui/screen-styles';
 import { useTheme } from '../../ui/theme';
+import { t } from '../../text';
 
 export function SettingsScreen({
   location,
@@ -41,41 +42,47 @@ export function SettingsScreen({
   const reminders = useReminders();
   // A choice that could not be read is not the same as off.
   const reminderState = reminders.hydrating
-    ? 'Loading…'
+    ? t.common.loading
     : reminders.on
-      ? 'On'
+      ? t.settings.on
       : reminders.choice === null && !reminders.restored
-        ? 'Could not be loaded'
-        : 'Off';
+        ? t.common.notLoaded
+        : t.settings.off;
   // Choices made while loading are not yet the whole list.
   const interestNames = interests.hydrating
-    ? 'Loading…'
+    ? t.common.loading
     : categoryNames(interests.items) ||
-      (interests.store.restored() ? 'None chosen' : 'Could not be loaded');
+      (interests.store.restored()
+        ? t.settings.noInterests
+        : t.common.notLoaded);
   return (
     <SafeAreaView
       edges={['top', 'left', 'right']}
       style={[styles.screen, { backgroundColor: theme.background }]}
     >
       <ScrollView contentContainerStyle={styles.content}>
-        <ScreenTitle title="Settings" />
+        <ScreenTitle title={t.settings.title} />
         <View style={styles.section}>
-          <Heading title="Discovery" maxFontSizeMultiplier={1.6} />
-          <Row title="Location" value={location} onPress={onChooseArea} />
+          <Heading title={t.settings.discovery} maxFontSizeMultiplier={1.6} />
+          <Row
+            title={t.settings.location}
+            value={location}
+            onPress={onChooseArea}
+          />
           {locationProblem && <Notice {...locationProblem} />}
           <Row
-            title="Interests"
+            title={t.settings.interests}
             value={interestNames}
             onPress={onChooseInterests}
           />
           {interests.problem && <Notice {...interests.problem} />}
         </View>
         <View style={styles.section}>
-          <Heading title="Appearance" maxFontSizeMultiplier={1.6} />
+          <Heading title={t.settings.appearance} maxFontSizeMultiplier={1.6} />
           {appearance.problem && <Notice {...appearance.problem} />}
           <View
             accessibilityRole="radiogroup"
-            accessibilityLabel="Appearance"
+            accessibilityLabel={t.settings.appearance}
             style={styles.gap}
           >
             {appearances.map(({ id, label }) => (
@@ -90,15 +97,18 @@ export function SettingsScreen({
           </View>
         </View>
         <View style={styles.section}>
-          <Heading title="Notifications" maxFontSizeMultiplier={1.6} />
+          <Heading
+            title={t.settings.notifications}
+            maxFontSizeMultiplier={1.6}
+          />
           {reminders.problem && <Notice {...reminders.problem} />}
           <SwitchRow
-            title="Event reminders"
+            title={t.reminders.title}
             // A switch can only say on or off.
             label={
-              reminders.on || reminderState === 'Off'
-                ? 'Event reminders'
-                : `Event reminders, ${reminderState}`
+              reminders.on || reminderState === t.settings.off
+                ? t.reminders.title
+                : `${t.reminders.title}, ${reminderState}`
             }
             value={reminderState}
             checked={reminders.on}
@@ -109,8 +119,8 @@ export function SettingsScreen({
           />
           {reminders.on && reminders.permission === 'denied' && (
             <Notice
-              message="Your phone does not allow notifications from Mireqo, so no reminder will appear."
-              label="Open phone settings"
+              message={t.reminders.blocked}
+              label={t.common.openPhoneSettings}
               onPress={reminders.openSettings}
             />
           )}
@@ -120,22 +130,24 @@ export function SettingsScreen({
           {/* Before it has been asked, iOS has no settings to open. */}
           {reminders.on && reminders.permission === 'askable' && (
             <Notice
-              message="Your phone does not allow notifications from Mireqo yet, so no reminder will appear."
-              label="Allow notifications"
+              message={t.reminders.notYetAllowed}
+              label={t.settings.allowNotifications}
               onPress={() => void reminders.turnOn()}
             />
           )}
           {reminders.failed && reminders.choice !== null && (
             <Notice
-              message={`Reminders could not be ${reminders.on ? 'scheduled' : 'removed'}. Mireqo will try again when you next open it.`}
-              label="Try again"
+              message={
+                reminders.on ? t.reminders.notScheduled : t.reminders.notRemoved
+              }
+              label={t.common.tryAgain}
               onPress={reminders.retryScheduling}
             />
           )}
           {reminders.on && (
             <View
               accessibilityRole="radiogroup"
-              accessibilityLabel="Remind me"
+              accessibilityLabel={t.settings.remindMe}
               style={styles.gap}
             >
               {reminderTimes.map(({ id, label }) => (
@@ -151,8 +163,11 @@ export function SettingsScreen({
           )}
         </View>
         <View style={styles.section}>
-          <Heading title="About" maxFontSizeMultiplier={1.6} />
-          <Row title="About Mireqo" onPress={onOpenAbout} />
+          <Heading
+            title={t.settings.aboutHeading}
+            maxFontSizeMultiplier={1.6}
+          />
+          <Row title={t.about.title} onPress={onOpenAbout} />
         </View>
       </ScrollView>
     </SafeAreaView>

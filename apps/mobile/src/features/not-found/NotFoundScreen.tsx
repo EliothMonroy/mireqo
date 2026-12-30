@@ -4,6 +4,7 @@ import { Action } from '../../ui/Action';
 import { ScreenTitle } from '../../ui/Headings';
 import { screenStyles as styles } from '../../ui/screen-styles';
 import { useTheme } from '../../ui/theme';
+import { t } from '../../text';
 
 export function NotFoundScreen({
   label,
@@ -18,9 +19,9 @@ export function NotFoundScreen({
       style={[styles.screen, { backgroundColor: theme.background }]}
     >
       <ScrollView contentContainerStyle={[styles.content, local.content]}>
-        <ScreenTitle title="This link doesn’t work" />
+        <ScreenTitle title={t.notFound.title} />
         <Text style={[local.copy, { color: theme.muted }]}>
-          It may be incomplete, or the page is no longer in Mireqo.
+          {t.notFound.explanation}
         </Text>
         <View style={local.action}>
           <Action label={label} onPress={onLeave} />

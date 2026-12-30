@@ -15,6 +15,7 @@ import { EventCardPlaceholders, Notice } from '../../ui/ListStates';
 import { Heading } from '../../ui/Headings';
 import { screenStyles as styles } from '../../ui/screen-styles';
 import { Card } from './DiscoveryParts';
+import { t } from '../../text';
 // The way out of an empty section. A section without one is hidden when empty.
 type EmptyRecovery = { label: string; onPress: () => void };
 export function DiscoverySection({
@@ -35,7 +36,9 @@ export function DiscoverySection({
       result={useDiscoveryPreview(scope)}
       title={title}
       seeAll={
-        emptyRecovery ? 'See all events' : `See all ${title.toLowerCase()}`
+        emptyRecovery
+          ? t.discover.seeAllEvents
+          : t.discover.seeAll(title.toLowerCase())
       }
       onSeeAll={() => onOpen(scope)}
       onRestart={onRestart}
@@ -57,10 +60,10 @@ export function RecommendedSection({
   return (
     <Preview
       result={useRecommendedPreview({ ...scope, interests })}
-      title="Recommended For You"
-      name="recommendations"
-      subtitle={`Based on your interests: ${categoryNames(interests)}`}
-      seeAll="See all recommendations"
+      title={t.discover.recommended}
+      name={t.discover.recommendations}
+      subtitle={t.common.basedOnInterests(categoryNames(interests))}
+      seeAll={t.discover.seeAll(t.discover.recommendations)}
       onSeeAll={() => onOpen({ ...scope, interests })}
       onRestart={onRestart}
     />
@@ -110,14 +113,14 @@ function Preview({
           />
         )}
       </View>
-      {result.isPending && <EventCardPlaceholders label={`Loading ${name}`} />}
-      {result.stale && (
-        <Notice message="Updating this section. Showing the previous browsing snapshot until fresh results arrive." />
+      {result.isPending && (
+        <EventCardPlaceholders label={t.discover.loading(name)} />
       )}
+      {result.stale && <Notice message={t.discover.updating} />}
       {result.message && (
         <Notice
-          message={`${result.data?.items.length ? 'Showing previously loaded events. ' : ''}${result.message}`}
-          label={result.restart ? 'Refresh discovery' : `Retry ${name}`}
+          message={`${result.data?.items.length ? `${t.common.previouslyLoaded} ` : ''}${result.message}`}
+          label={result.restart ? t.discover.refresh : t.discover.retry(name)}
           onPress={
             result.restart
               ? onRestart
@@ -133,7 +136,7 @@ function Preview({
       {empty && emptyRecovery && (
         <View style={styles.gap}>
           <Text style={[styles.copy, { color: theme.muted }]}>
-            No events match this area and date. Try another date or area.
+            {t.discover.empty}
           </Text>
           <Action
             secondary

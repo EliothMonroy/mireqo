@@ -8,6 +8,7 @@ import {
 import { AppState } from 'react-native';
 import { temporalStatesHold, type EventSnapshot } from '../domain/saved-event';
 import type { SavedStore } from './saved-store';
+import { t } from '../text';
 export const SavedContext = createContext<SavedStore | null>(null);
 function useSavedStore() {
   const store = useContext(SavedContext);
@@ -46,7 +47,9 @@ export function useSavedProblem() {
   return error
     ? {
         message: error,
-        label: store.getSnapshot().ready ? 'Retry saving' : 'Retry loading',
+        label: store.getSnapshot().ready
+          ? t.common.retrySaving
+          : t.common.retryLoading,
         onPress: store.retry,
       }
     : null;

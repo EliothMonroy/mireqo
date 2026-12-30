@@ -17,6 +17,7 @@ import {
   temporalStateAt,
   type EventSnapshot,
 } from '../../domain/saved-event';
+import { areaName } from '../../domain/names';
 import { formatSchedule, formatPrice } from '../../domain/event-format';
 import { useTheme } from '../../ui/theme';
 import { EventCard } from '../../ui/EventCard';
@@ -26,6 +27,7 @@ import { EventNotice } from '../../ui/EventStates';
 import { EventCardPlaceholders } from '../../ui/ListStates';
 import { screenStyles } from '../../ui/screen-styles';
 import { usePullRefresh } from '../../ui/usePullRefresh';
+import { t } from '../../text';
 // `visible` is false while another tab is shown.
 export function SavedScreen({
   visible = true,
@@ -53,7 +55,13 @@ export function SavedScreen({
     );
     setRefreshError(
       failures
-        ? `${failures} saved event${failures === 1 ? '' : 's'} could not be refreshed.${missing ? ' Current details are unavailable for some events.' : ''} Your saved snapshots were kept.`
+        ? [
+            t.saved.notRefreshed(failures),
+            missing && t.saved.someMissing,
+            t.saved.kept,
+          ]
+            .filter(Boolean)
+            .join(' ')
         : null,
     );
     setRefreshing(false);
@@ -104,39 +112,36 @@ export function SavedScreen({
       >
         <Text
           accessibilityRole="header"
+          maxFontSizeMultiplier={1.6}
           style={{ fontSize: 36, fontWeight: '600', color: theme.text }}
         >
-          Saved
+          {t.saved.title}
         </Text>
         <Text style={[screenStyles.copy, { color: theme.muted }]}>
-          Your personal shortlist, stored on this device.
+          {t.saved.subtitle}
         </Text>
-        <View style={{ flexDirection: 'row', gap: 12 }}>
+        <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 12 }}>
           {[false, true].map((value) => (
             <Chip
               key={String(value)}
-              label={value ? 'Past' : 'Upcoming'}
+              label={value ? t.saved.past : t.saved.upcoming}
               selected={past === value}
               onPress={() => setPast(value)}
             />
           ))}
         </View>
         {!saved.ready && !savedProblem && (
-          <EventCardPlaceholders label="Loading saved events" />
+          <EventCardPlaceholders label={t.saved.loading} />
         )}
         {savedProblem && <EventNotice {...savedProblem} />}
         {saved.unreadable.length > 0 && (
-          <EventNotice
-            message={`${saved.unreadable.length} saved event${saved.unreadable.length === 1 ? '' : 's'} could not be read and cannot be shown. Nothing was deleted from this device.`}
-          />
+          <EventNotice message={t.saved.unreadable(saved.unreadable.length)} />
         )}
-        {offline && (
-          <EventNotice message="You’re offline. Saved events show last-known information stored on this device." />
-        )}
+        {offline && <EventNotice message={t.saved.offline} />}
         {refreshError && (
           <EventNotice
             message={refreshError}
-            label="Retry refresh"
+            label={t.common.retryRefresh}
             busy={refreshing}
             onPress={() => void refresh()}
           />
@@ -154,10 +159,10 @@ export function SavedScreen({
               maxFontSizeMultiplier={2.5}
               style={{ color: theme.text, fontSize: 18, fontWeight: '600' }}
             >
-              Want a reminder before your saved events?
+              {t.saved.offerReminders}
             </Text>
             <Action
-              label="Turn on"
+              label={t.saved.turnOn}
               maxFontSizeMultiplier={2.5}
               onPress={() => {
                 setAnswered(true);
@@ -166,7 +171,7 @@ export function SavedScreen({
             />
             <Action
               secondary
-              label="Not now"
+              label={t.saved.notNow}
               maxFontSizeMultiplier={2.5}
               onPress={() => {
                 setAnswered(true);
@@ -183,8 +188,8 @@ export function SavedScreen({
           (reminders.permission === 'denied' ||
             reminders.permission === 'askable') && (
             <EventNotice
-              message="Your phone does not allow notifications from Mireqo, so no reminder will appear."
-              label="Open phone settings"
+              message={t.reminders.blocked}
+              label={t.common.openPhoneSettings}
               onPress={reminders.openSettings}
             />
           )}
@@ -193,27 +198,27 @@ export function SavedScreen({
         )}
         {answered && reminders.on && reminders.failed && (
           <EventNotice
-            message="Reminders could not be scheduled. Mireqo will try again when you next open it."
-            label="Try again"
+            message={t.reminders.notScheduled}
+            label={t.common.tryAgain}
             onPress={reminders.retryScheduling}
           />
         )}
         {saved.ready && entries.length === 0 && (
           <>
             <Text style={{ color: theme.text, fontSize: 18 }}>
-              Keep something to look forward to. Save events as you explore.
+              {t.saved.empty}
             </Text>
-            <Action label="Explore Discover" onPress={onExplore} />
+            <Action label={t.saved.explore} onPress={onExplore} />
           </>
         )}
         {entries.length > 0 && filtered.length === 0 && (
           <Text style={{ color: theme.text }}>
-            No {past ? 'past' : 'upcoming'} saved events.
+            {past ? t.saved.noPast : t.saved.noUpcoming}
           </Text>
         )}
         {[
           { title: null, items: dated },
-          { title: 'Date to be announced', items: undated },
+          { title: t.event.dateUnknown, items: undated },
         ].map((group) => (
           <View key={group.title ?? 'dated'} style={{ gap: 12 }}>
             {group.items.length > 0 && group.title && (
@@ -231,8 +236,8 @@ export function SavedScreen({
                 note={
                   past
                     ? stateOf(snapshot) === 'ended'
-                      ? 'Ended'
-                      : 'Date passed'
+                      ? t.event.ended
+                      : t.event.datePassed
                     : null
                 }
                 offline={offline}
@@ -244,7 +249,7 @@ export function SavedScreen({
         {entries.length > 0 && (
           <Action
             secondary
-            label="Refresh saved details"
+            label={t.saved.refresh}
             busy={refreshing}
             onPress={() => void refresh()}
           />
@@ -286,8 +291,8 @@ const SavedRow = memo(function SavedRow({
         }
       />
       <Text style={{ color: theme.muted, marginBottom: 16 }}>
-        {snapshot.area.name} ·{' '}
-        {snapshot.details ? 'Last-known details' : 'Summary only'}
+        {areaName(snapshot.area)} ·{' '}
+        {snapshot.details ? t.saved.lastKnown : t.saved.summaryOnly}
         {note ? ` · ${note}` : ''}
       </Text>
     </View>

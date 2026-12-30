@@ -133,11 +133,10 @@ export function parseSnapshot(raw: string): EventSnapshot {
   }
   return value;
 }
-const dayFormat = zonedFormat({
-  year: 'numeric',
-  month: '2-digit',
-  day: '2-digit',
-});
+const dayFormat = zonedFormat(
+  { year: 'numeric', month: '2-digit', day: '2-digit' },
+  'en-US',
+);
 export function localDay(instant: number, timezone: string): string {
   const parts = dayFormat(timezone).formatToParts(instant);
   const part = (type: string) => parts.find((p) => p.type === type)!.value;

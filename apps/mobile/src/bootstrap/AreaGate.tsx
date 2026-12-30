@@ -8,6 +8,7 @@ import {
 import { LocationSelector } from '../features/location/LocationSelector';
 import { useTheme } from '../ui/theme';
 import { AreaSheet } from './AreaSheet';
+import { t } from '../text';
 // Screens behind the gate always have a selected area and can change it.
 export function AreaGate({
   children,
@@ -24,7 +25,7 @@ export function AreaGate({
     return (
       <View style={[styles.loading, { backgroundColor: theme.background }]}>
         <ActivityIndicator
-          accessibilityLabel="Restoring your area"
+          accessibilityLabel={t.location.restoring}
           color={theme.accent}
         />
       </View>

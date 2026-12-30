@@ -1,6 +1,13 @@
-import { Platform, Text, type ColorValue, type TextStyle } from 'react-native';
+import {
+  Platform,
+  Text,
+  useWindowDimensions,
+  type ColorValue,
+  type TextStyle,
+} from 'react-native';
 import { Tabs } from 'expo-router';
 import { useTheme } from '../../ui/theme';
+import { language, t } from '../../text';
 // iOS draws this glyph at about half the size of the other tab icons.
 const searchIcon =
   Platform.OS === 'ios' ? { fontSize: 30, lineHeight: 32 } : undefined;
@@ -20,8 +27,17 @@ function TabIcon({
     </Text>
   );
 }
+const label = (tab: string, place: number) => ({
+  title: tab,
+  // The navigator would say it in English.
+  tabBarAccessibilityLabel:
+    Platform.OS === 'ios' ? t.tabs.label(tab, place, 4) : undefined,
+});
 export default function MainTabs() {
   const theme = useTheme();
+  const { width } = useWindowDimensions();
+  // "Configuración" would be cut off at 14, and at 12 on a zoomed small phone.
+  const spanishSize = width < 360 ? 10 : 12;
   return (
     <Tabs
       screenOptions={{
@@ -32,7 +48,7 @@ export default function MainTabs() {
           backgroundColor: theme.surface,
           borderTopColor: theme.border,
         },
-        tabBarLabelStyle: { fontSize: 14 },
+        tabBarLabelStyle: { fontSize: language === 'es' ? spanishSize : 14 },
         tabBarItemStyle: { minHeight: 48 },
         // Four larger labels would be cut off, like the icons above.
         tabBarAllowFontScaling: false,
@@ -41,14 +57,14 @@ export default function MainTabs() {
       <Tabs.Screen
         name="(discover)"
         options={{
-          title: 'Discover',
+          ...label(t.tabs.discover, 1),
           tabBarIcon: ({ color }) => <TabIcon glyph="◇" color={color} />,
         }}
       />
       <Tabs.Screen
         name="search"
         options={{
-          title: 'Search',
+          ...label(t.tabs.search, 2),
           tabBarIcon: ({ color }) => (
             <TabIcon glyph="⌕" color={color} style={searchIcon} />
           ),
@@ -57,14 +73,14 @@ export default function MainTabs() {
       <Tabs.Screen
         name="saved"
         options={{
-          title: 'Saved',
+          ...label(t.tabs.saved, 3),
           tabBarIcon: ({ color }) => <TabIcon glyph="♡" color={color} />,
         }}
       />
       <Tabs.Screen
         name="settings"
         options={{
-          title: 'Settings',
+          ...label(t.tabs.settings, 4),
           // Not a gear: that one can be drawn as an emoji.
           tabBarIcon: ({ color }) => <TabIcon glyph="≡" color={color} />,
         }}

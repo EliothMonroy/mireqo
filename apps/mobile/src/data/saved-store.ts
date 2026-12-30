@@ -3,6 +3,7 @@ import {
   parseSnapshot,
   type EventSnapshot,
 } from '../domain/saved-event';
+import { t } from '../text';
 export type SavedChange = { id: string; value: EventSnapshot | null };
 export interface SavedStorage {
   initialize(): Promise<void>;
@@ -21,7 +22,7 @@ export type SavedState = {
   error: string | null;
 };
 // Also shown when newer details, which nobody asked for, could not be stored.
-const storeError = 'Some saved information could not be stored. Retry saving.';
+const storeError = t.problems.savedNotStored;
 export function createSavedStore(storage: SavedStorage) {
   // Catalog IDs are data, including strings that match Object.prototype keys.
   const emptyEntries = () =>
@@ -134,7 +135,7 @@ export function createSavedStore(storage: SavedStorage) {
         } catch {
           publish({
             ...state,
-            error: 'Saved events could not be restored. Retry loading.',
+            error: t.problems.savedNotRestored,
           });
         } finally {
           hydration = undefined;

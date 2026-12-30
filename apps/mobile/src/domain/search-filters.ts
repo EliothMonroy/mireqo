@@ -7,6 +7,7 @@ import {
 } from '@mireqo/contracts';
 import { remainingRange, type DateRange } from './calendar';
 import { categories, inCatalogOrder } from './discovery-filters';
+import { locale, t } from '../text';
 
 export interface SearchFilters {
   date: SearchDate;
@@ -24,25 +25,25 @@ export const defaultFilters: SearchFilters = {
   time: 'any',
 };
 export const searchDates: { id: SearchDate; label: string }[] = [
-  { id: 'any', label: 'Any date' },
-  { id: 'today', label: 'Today' },
-  { id: 'tomorrow', label: 'Tomorrow' },
-  { id: 'weekend', label: 'This Weekend' },
-  { id: 'week', label: 'This Week' },
-  { id: 'next-week', label: 'Next Week' },
-  { id: 'custom', label: 'Custom date' },
+  { id: 'any', label: t.dates.any },
+  { id: 'today', label: t.dates.today },
+  { id: 'tomorrow', label: t.dates.tomorrow },
+  { id: 'weekend', label: t.dates.weekend },
+  { id: 'week', label: t.dates.week },
+  { id: 'next-week', label: t.dates.nextWeek },
+  { id: 'custom', label: t.dates.custom },
 ];
 export const searchPrices: { id: SearchPrice; label: string }[] = [
-  { id: 'any', label: 'Any price' },
-  { id: 'free', label: 'Free' },
-  { id: 'paid', label: 'Paid' },
+  { id: 'any', label: t.prices.any },
+  { id: 'free', label: t.prices.free },
+  { id: 'paid', label: t.prices.paid },
 ];
 export const searchTimes: { id: SearchTime; label: string }[] = [
-  { id: 'any', label: 'Any time' },
-  { id: 'morning', label: 'Morning' },
-  { id: 'afternoon', label: 'Afternoon' },
-  { id: 'evening', label: 'Evening' },
-  { id: 'night', label: 'Night' },
+  { id: 'any', label: t.times.any },
+  { id: 'morning', label: t.times.morning },
+  { id: 'afternoon', label: t.times.afternoon },
+  { id: 'evening', label: t.times.evening },
+  { id: 'night', label: t.times.night },
 ];
 export function isCompleteFilters(filters: SearchFilters): boolean {
   return filters.date !== 'custom' || filters.range !== null;
@@ -78,7 +79,7 @@ interface FilterChip {
   without: SearchFilters;
 }
 function dayLabel(date: string, today: string | undefined): string {
-  return new Intl.DateTimeFormat('en-US', {
+  return new Intl.DateTimeFormat(locale, {
     month: 'short',
     day: 'numeric',
     year: today?.startsWith(date.slice(0, 4)) ? undefined : 'numeric',

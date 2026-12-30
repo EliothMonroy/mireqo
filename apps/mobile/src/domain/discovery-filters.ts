@@ -3,6 +3,7 @@ import type {
   DiscoveryCategory,
   DiscoveryCollection,
 } from '@mireqo/contracts';
+import { t } from '../text';
 export interface DiscoveryScope {
   areaId: string;
   context: string;
@@ -13,17 +14,17 @@ export interface DiscoveryScope {
   interests?: DiscoveryCategory[];
 }
 export const dates: { id: DiscoveryDate; label: string }[] = [
-  { id: 'default', label: 'Upcoming' },
-  { id: 'today', label: 'Today' },
-  { id: 'tomorrow', label: 'Tomorrow' },
-  { id: 'weekend', label: 'This Weekend' },
-  { id: 'week', label: 'This Week' },
+  { id: 'default', label: t.dates.upcoming },
+  { id: 'today', label: t.dates.today },
+  { id: 'tomorrow', label: t.dates.tomorrow },
+  { id: 'weekend', label: t.dates.weekend },
+  { id: 'week', label: t.dates.week },
 ];
 export const categories: { id: DiscoveryCategory; label: string }[] = [
-  { id: 'music', label: 'Music' },
-  { id: 'market', label: 'Market' },
-  { id: 'art', label: 'Art' },
-  { id: 'outdoors', label: 'Outdoors' },
+  { id: 'music', label: t.categories.music },
+  { id: 'market', label: t.categories.market },
+  { id: 'art', label: t.categories.art },
+  { id: 'outdoors', label: t.categories.outdoors },
 ];
 // Known categories, once each, in catalog order.
 export function inCatalogOrder(
@@ -38,10 +39,10 @@ export function categoryNames(ids: readonly DiscoveryCategory[]): string {
     .join(', ');
 }
 export const collections: { id: DiscoveryCollection; label: string }[] = [
-  { id: 'today', label: 'Happening Today' },
-  { id: 'weekend', label: 'This Weekend' },
-  { id: 'free', label: 'Free Events' },
-  { id: 'music', label: 'Music' },
+  { id: 'today', label: t.discover.today },
+  { id: 'weekend', label: t.discover.weekend },
+  { id: 'free', label: t.discover.free },
+  { id: 'music', label: t.discover.music },
 ];
 export function scopeTitle(
   scope: Pick<DiscoveryScope, 'category' | 'collection' | 'interests'>,
@@ -49,12 +50,12 @@ export function scopeTitle(
   anyDate: boolean,
 ): string {
   return (
-    (scope.interests && 'Recommended For You') ||
+    (scope.interests && t.discover.recommended) ||
     (scope.collection &&
       collections.find((item) => item.id === scope.collection)?.label) ||
     (scope.category &&
       categories.find((item) => item.id === scope.category)?.label) ||
-    (anyDate ? 'All upcoming events' : 'All events')
+    (anyDate ? t.discover.allUpcoming : t.discover.all)
   );
 }
 // Route values are external input, including deep links. Never coerce arrays or unknown filters.

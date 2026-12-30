@@ -24,6 +24,7 @@ import { useRecentSearches } from '../../data/recent-searches-context';
 import { useRetainedData } from '../../data/retained-data';
 import { useSavedProblem } from '../../data/saved-context';
 import { useSearchList } from '../../data/search-results';
+import { areaName } from '../../domain/names';
 import { formatReferenceDate } from '../../domain/event-format';
 import {
   countFilters,
@@ -57,6 +58,7 @@ import { nearListEnd } from '../../ui/nearListEnd';
 import { useHeaderInView } from '../../ui/useHeaderInView';
 import { usePullRefresh } from '../../ui/usePullRefresh';
 import { SearchStart, Suggestions } from './SearchParts';
+import { t } from '../../text';
 
 function ResultCard({
   event,
@@ -171,7 +173,7 @@ export function SearchScreen({
 
   const header = (
     <View style={screenStyles.gap} onLayout={headerView.onLayout}>
-      <ScreenTitle title="Search" />
+      <ScreenTitle title={t.search.title} />
       <View
         style={[
           styles.field,
@@ -180,8 +182,8 @@ export function SearchScreen({
       >
         <TextInput
           ref={input}
-          accessibilityLabel="Search events"
-          placeholder="Search events, artists, venues..."
+          accessibilityLabel={t.search.field}
+          placeholder={t.search.placeholder}
           placeholderTextColor={theme.muted}
           value={text}
           maxLength={80}
@@ -202,7 +204,7 @@ export function SearchScreen({
         {(text !== '' || query !== null) && (
           <Pressable
             accessibilityRole="button"
-            accessibilityLabel="Clear search"
+            accessibilityLabel={t.search.clear}
             onPress={() => {
               setText('');
               setQuery(null);
@@ -220,9 +222,7 @@ export function SearchScreen({
           </Pressable>
         )}
       </View>
-      {invalid && (
-        <Notice message="Enter at least 2 letters or numbers to search." />
-      )}
+      {invalid && <Notice message={t.search.tooShort} />}
       {suggesting && (
         <Suggestions
           recent={recents.items}
@@ -233,8 +233,8 @@ export function SearchScreen({
       )}
       <View style={chipStyles.row}>
         <Chip
-          label={`${area.name} ⌄`}
-          accessibilityLabel={`Change area, currently ${area.name}`}
+          label={`${areaName(area)} ⌄`}
+          accessibilityLabel={t.common.changeArea(areaName(area))}
           onPress={() => {
             dismiss();
             onChangeArea();
@@ -249,20 +249,18 @@ export function SearchScreen({
       <FilterChips filters={filters} today={today} onChange={setFilters} />
       <PassedDateNotice chosen={chosen} inEffect={filters} />
       {data.areaProblem && (
-        <Notice {...data.areaProblem} label="Retry saving area" />
+        <Notice {...data.areaProblem} label={t.common.retrySavingArea} />
       )}
       {recents.error && (
         <Notice
           message={recents.error}
-          label="Retry recent searches"
+          label={t.search.retryRecent}
           onPress={() => recents.store.retry()}
         />
       )}
       {!active ? (
         <>
-          {data.isOffline && (
-            <Notice message="You’re offline. Searching needs a connection." />
-          )}
+          {data.isOffline && <Notice message={t.search.offline} />}
           <SearchStart
             recent={recents.items}
             onRecent={submit}
@@ -279,14 +277,15 @@ export function SearchScreen({
               accessibilityLiveRegion="polite"
               style={[screenStyles.heading, { color: theme.text }]}
             >
-              {first.total} {first.total === 1 ? 'event' : 'events'}
-              {query === null ? '' : ` for “${query}”`}
+              {query === null
+                ? t.common.events(first.total)
+                : t.search.found(t.common.events(first.total), query)}
             </Text>
           )}
           <Text style={[screenStyles.copy, { color: theme.muted }]}>
-            Demo events. These are not real listings.
+            {t.common.demoList}
             {first
-              ? ` Sample catalog: ${formatReferenceDate(first.demo.referenceDate)}.`
+              ? ` ${t.common.sampleCatalog(formatReferenceDate(first.demo.referenceDate))}`
               : ''}
           </Text>
           <EventListNotices
@@ -299,7 +298,7 @@ export function SearchScreen({
           {!renewing && data.contextError && (
             <Notice
               message={data.contextError}
-              label="Try again"
+              label={t.common.tryAgain}
               onPress={data.refresh}
             />
           )}
@@ -335,7 +334,7 @@ export function SearchScreen({
         ListEmptyComponent={
           !active ? null : first?.total === 0 && !result.isError ? (
             <View style={styles.empty}>
-              <Heading title="No events found" style={styles.centered} />
+              <Heading title={t.search.noneFound} style={styles.centered} />
               <Text
                 style={[
                   screenStyles.copy,
@@ -344,26 +343,24 @@ export function SearchScreen({
                 ]}
               >
                 {query === null
-                  ? 'No events match these filters.'
-                  : `We couldn’t find events matching “${query}”.`}{' '}
-                {filterCount
-                  ? 'Try changing your dates or removing some filters.'
-                  : 'Try another search term or area.'}
+                  ? t.common.noFilterMatches
+                  : t.search.noMatches(query)}{' '}
+                {filterCount ? t.search.changeFilters : t.search.changeQuery}
               </Text>
               {filterCount > 0 && (
                 <Action
-                  label="Clear filters"
+                  label={t.common.clearFilters}
                   onPress={() => setFilters(defaultFilters)}
                 />
               )}
               <Action
                 secondary
-                label="Search again"
+                label={t.search.again}
                 onPress={() => input.current?.focus()}
               />
             </View>
           ) : !first && !result.isError && !data.contextError ? (
-            <EventCardPlaceholders label="Searching events" />
+            <EventCardPlaceholders label={t.search.searching} />
           ) : null
         }
         ListFooterComponent={

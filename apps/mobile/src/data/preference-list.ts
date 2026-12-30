@@ -1,4 +1,5 @@
 import type { PreferenceStorage } from './preference-sqlite';
+import { t } from '../text';
 
 export interface PreferenceListState<T> {
   items: T[];
@@ -110,7 +111,7 @@ export function createPreferenceList<T>(
       state.error
         ? {
             message: state.error,
-            label: hydrated ? 'Retry saving' : 'Retry loading',
+            label: hydrated ? t.common.retrySaving : t.common.retryLoading,
             onPress: retry,
           }
         : null,

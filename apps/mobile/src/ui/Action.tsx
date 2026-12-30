@@ -1,12 +1,14 @@
 import { Pressable, StyleSheet, Text } from 'react-native';
+import { spoken } from './spoken';
 import { useTheme } from './theme';
+import { t } from '../text';
 export function Action({
   label,
   onPress,
   secondary = false,
   disabled = false,
   busy,
-  busyLabel = 'Refreshing…',
+  busyLabel = t.common.refreshing,
   maxFontSizeMultiplier,
 }: {
   label: string;
@@ -23,10 +25,12 @@ export function Action({
   const text = busy ? busyLabel : label;
   return (
     <Pressable
-      accessibilityRole="button"
       // Without it, Android names the button `busy`, also when it no longer is.
       accessibilityLabel={text}
-      accessibilityState={{ disabled: off, busy }}
+      {...spoken({
+        accessibilityRole: 'button',
+        accessibilityState: { disabled: off, busy },
+      })}
       // Says the new label where nothing else announces it.
       accessibilityLiveRegion={busy === undefined ? undefined : 'polite'}
       disabled={off}

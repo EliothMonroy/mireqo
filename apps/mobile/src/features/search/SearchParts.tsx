@@ -6,6 +6,7 @@ import { Chip, chipStyles } from '../../ui/Chip';
 import { Heading } from '../../ui/Headings';
 import { screenStyles } from '../../ui/screen-styles';
 import { useTheme } from '../../ui/theme';
+import { t } from '../../text';
 
 // Local suggestions, set apart from results in their own bordered panel.
 export function Suggestions({
@@ -51,23 +52,23 @@ export function Suggestions({
         accessibilityRole="header"
         style={[styles.eyebrow, { color: theme.accent }]}
       >
-        Suggestions
+        {t.search.suggestions}
       </Text>
       {matches.recent.map((value) =>
         row(
           `recent-${value}`,
-          'Recent search',
+          t.search.recentSearch,
           value,
-          `Suggested search: ${value}`,
+          t.search.suggestedSearch(value),
           () => onRecent(value),
         ),
       )}
       {matches.categories.map((category) =>
         row(
           `category-${category.id}`,
-          'Category filter',
+          t.search.categoryFilter,
           category.label,
-          `Suggested category: ${category.label}`,
+          t.search.suggestedCategory(category.label),
           () => onCategory(category.id),
         ),
       )}
@@ -94,15 +95,15 @@ export function SearchStart({
       {recent.length > 0 && (
         <View style={screenStyles.section}>
           <View style={screenStyles.row}>
-            <Heading title="Recent" />
+            <Heading title={t.search.recent} maxFontSizeMultiplier={2.2} />
             <Pressable
               accessibilityRole="button"
-              accessibilityLabel="Clear all recent searches"
+              accessibilityLabel={t.search.clearAllRecent}
               onPress={onClear}
               style={styles.clear}
             >
               <Text style={[styles.link, { color: theme.accent }]}>
-                Clear all
+                {t.search.clearAll}
               </Text>
             </Pressable>
           </View>
@@ -114,7 +115,7 @@ export function SearchStart({
               >
                 <Pressable
                   accessibilityRole="button"
-                  accessibilityLabel={`Search for ${value}`}
+                  accessibilityLabel={t.search.searchFor(value)}
                   onPress={() => onRecent(value)}
                   style={styles.recentText}
                 >
@@ -124,7 +125,7 @@ export function SearchStart({
                 </Pressable>
                 <Pressable
                   accessibilityRole="button"
-                  accessibilityLabel={`Remove ${value} from recent searches`}
+                  accessibilityLabel={t.search.removeRecent(value)}
                   onPress={() => onRemove(value)}
                   style={screenStyles.touchTarget}
                 >
@@ -141,13 +142,13 @@ export function SearchStart({
         </View>
       )}
       <View style={screenStyles.section}>
-        <Heading title="Browse by category" />
+        <Heading title={t.search.browse} maxFontSizeMultiplier={2.2} />
         <View style={chipStyles.row}>
           {categories.map((category) => (
             <Chip
               key={category.id}
               label={category.label}
-              accessibilityLabel={`Show ${category.label} events`}
+              accessibilityLabel={t.search.showCategory(category.label)}
               onPress={() => onCategory(category.id)}
             />
           ))}

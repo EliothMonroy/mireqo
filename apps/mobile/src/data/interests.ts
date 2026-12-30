@@ -2,15 +2,14 @@ import type { DiscoveryCategory } from '@mireqo/contracts';
 import { inCatalogOrder } from '../domain/discovery-filters';
 import { createPreferenceList } from './preference-list';
 import type { PreferenceStorage } from './preference-sqlite';
+import { t } from '../text';
 
 export function createInterests(storage: PreferenceStorage) {
   const list = createPreferenceList(storage, {
     key: 'interests',
     parse: inCatalogOrder,
-    saveError:
-      'Your interests could not be saved for next time. They still apply now.',
-    restoreError:
-      'Your interests could not be restored. New choices apply while the app is open.',
+    saveError: t.problems.interestsNotSaved,
+    restoreError: t.problems.interestsNotRestored,
   });
   return {
     ...list,

@@ -1,5 +1,6 @@
 import { parseAreasResponse } from '@mireqo/contracts';
 import { patientGet } from './patient-get';
+import { t } from '../text';
 const apiUrl = process.env.EXPO_PUBLIC_API_URL || 'http://localhost:3000';
 export class CatalogError extends Error {
   constructor(
@@ -18,8 +19,8 @@ async function readAnswer(response: Response): Promise<unknown> {
           ? 'INVALID_REQUEST'
           : 'UNAVAILABLE',
       response.status === 400
-        ? 'This list is out of date. Refresh to load it again.'
-        : 'We could not reach the event catalog. Please try again.',
+        ? t.problems.listOutdated
+        : t.problems.unreachable,
     );
   }
   return await response.json();
@@ -43,10 +44,7 @@ export async function request(
     // Native transport/body-read exceptions can contain implementation details
     // and URLs. Keep cancellation and typed HTTP failures intact.
     if (error instanceof CatalogError || signal?.aborted) throw error;
-    throw new CatalogError(
-      'UNAVAILABLE',
-      'We could not reach the event catalog. Please try again.',
-    );
+    throw new CatalogError('UNAVAILABLE', t.problems.unreachable);
   }
 }
 export async function getAreas(signal?: AbortSignal) {

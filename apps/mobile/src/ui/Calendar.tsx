@@ -8,11 +8,11 @@ import {
 } from '../domain/calendar';
 import { screenStyles } from './screen-styles';
 import { useTheme } from './theme';
+import { locale, t } from '../text';
 
-const weekdays = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
 // Built once: making one is slow on phones, and there is one label for each day.
 const formatWith = (options: Intl.DateTimeFormatOptions) => {
-  const formatter = new Intl.DateTimeFormat('en-US', {
+  const formatter = new Intl.DateTimeFormat(locale, {
     ...options,
     timeZone: 'UTC',
   });
@@ -38,7 +38,9 @@ export function Calendar({
 }) {
   const theme = useTheme();
   const [month, setMonth] = useState(() => monthOf(range?.from ?? today));
-  const title = monthTitle(`${month}-01`);
+  const name = monthTitle(`${month}-01`);
+  // Spanish months are written in lower case; this one stands alone.
+  const title = name.charAt(0).toUpperCase() + name.slice(1);
   const first = month <= monthOf(today);
   const arrow = (label: string, symbol: string, step: number, off: boolean) => (
     <Pressable
@@ -60,7 +62,7 @@ export function Calendar({
   return (
     <View>
       <View style={styles.header}>
-        {arrow('Previous month', '‹', -1, first)}
+        {arrow(t.filters.previousMonth, '‹', -1, first)}
         <Text
           accessibilityRole="header"
           accessibilityLiveRegion="polite"
@@ -69,14 +71,14 @@ export function Calendar({
         >
           {title}
         </Text>
-        {arrow('Next month', '›', 1, false)}
+        {arrow(t.filters.nextMonth, '›', 1, false)}
       </View>
       <View
         style={styles.week}
         accessibilityElementsHidden
         importantForAccessibility="no-hide-descendants"
       >
-        {weekdays.map((day) => (
+        {t.filters.weekdays.map((day) => (
           <Text
             key={day}
             maxFontSizeMultiplier={1.4}

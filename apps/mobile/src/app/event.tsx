@@ -5,6 +5,7 @@ import { EventDetailsScreen } from '../features/event-details/EventDetailsScreen
 import { validEventId } from '../domain/saved-event';
 import { Action } from '../ui/Action';
 import { useTheme } from '../ui/theme';
+import { t } from '../text';
 export default function EventRoute() {
   const { id } = useLocalSearchParams();
   const router = useRouter();
@@ -24,10 +25,8 @@ export default function EventRoute() {
           backgroundColor: theme.background,
         }}
       >
-        <Text style={{ color: theme.text }}>
-          This event link is invalid. Choose an event from Discover.
-        </Text>
-        <Action label="Back to Discover" onPress={back} />
+        <Text style={{ color: theme.text }}>{t.details.invalidLink}</Text>
+        <Action label={t.common.backToDiscover} onPress={back} />
       </View>
     );
   return <EventDetailsScreen key={id} id={id} onBack={back} />;

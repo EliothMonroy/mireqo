@@ -19,12 +19,13 @@ import { Linking, Platform } from 'react-native';
 import { reminderPrefix } from '../domain/reminders';
 import { validEventId } from '../domain/saved-event';
 import type { ReminderPermission, ReminderScheduler } from './reminders';
+import { t } from '../text';
 
 const channelId = 'event-reminders';
 // Does nothing on iOS. Android 13 asks for permission only once one exists.
 const createChannel = () =>
   setNotificationChannelAsync(channelId, {
-    name: 'Event reminders',
+    name: t.reminders.title,
     importance: AndroidImportance.DEFAULT,
   });
 // Android reports "denied" also when it has never asked.

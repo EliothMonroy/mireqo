@@ -4,6 +4,7 @@ import { useInterests } from '../data/interests-context';
 import { InterestsScreen } from '../features/interests/InterestsScreen';
 import { LocationSelector } from '../features/location/LocationSelector';
 import { useOnboarding } from './RootNavigator';
+import { t } from '../text';
 
 export function OnboardingArea() {
   const router = useRouter();
@@ -11,7 +12,7 @@ export function OnboardingArea() {
   return (
     <LocationSelector
       data={data}
-      title="Where do you want to explore?"
+      title={t.location.onboardingTitle}
       onChosen={() => router.navigate('/onboarding/interests')}
     />
   );
@@ -22,7 +23,7 @@ export function OnboardingInterests() {
   const { items } = useInterests();
   return (
     <InterestsScreen
-      doneLabel={items.length ? 'Continue' : 'Skip'}
+      doneLabel={items.length ? t.common.continue : t.interests.skip}
       areaProblem={areaProblem}
       onDone={finish}
     />
