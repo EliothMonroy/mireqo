@@ -47,4 +47,6 @@ Run: the four Spanish and text suites (15 tests passed) and `scripts/texts.test.
 
 ## Delivery
 
-In progress.
+- Commit: `343f9af`, pushed to `feat/spanish`.
+- PR: https://github.com/EliothMonroy/mireqo/pull/68, open and not merged.
+- Cleanup: open, by the coordinator. The branch and the worktree stay while the PR is open.
