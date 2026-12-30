@@ -43,4 +43,6 @@ Compared the three versions of the library, the installed package and the lockfi
 
 ## Delivery
 
-Open. The coordinator does it.
+- Commit: `e029ba1`, pushed to `fix/quick-back`.
+- PR: https://github.com/EliothMonroy/mireqo/pull/69, open and not merged.
+- Cleanup: the emulator is as before and closed, and the local servers and Xcode build files are gone. The branch and the worktree stay while the PR is open.
