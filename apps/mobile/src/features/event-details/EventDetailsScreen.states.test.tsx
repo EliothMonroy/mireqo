@@ -1,12 +1,22 @@
 import { act, fireEvent, render, waitFor } from '@testing-library/react-native';
 import { onlineManager, QueryClientProvider } from '@tanstack/react-query';
 import { RefreshControl } from 'react-native';
+import {
+  hasCalendarWindow,
+  openCalendarWindow,
+} from '../../data/device-calendar';
 import { SavedContext } from '../../data/saved-context';
 import { createSavedStore } from '../../data/saved-store';
 import type { EventSnapshot } from '../../domain/saved-event';
 import { detailsOf, exactAt, savedEvent } from '../../test/discovery-fixtures';
 import { testClient } from '../../test/stores';
 import { EventDetailsScreen } from './EventDetailsScreen';
+jest.mock('../../data/device-calendar');
+const calendarWindow = jest.mocked(openCalendarWindow);
+beforeEach(() => {
+  jest.mocked(hasCalendarWindow).mockReturnValue(true);
+  calendarWindow.mockResolvedValue();
+});
 
 const summary = savedEvent();
 const id = summary.event.id;
@@ -329,5 +339,57 @@ test('an answer asked for before a newer list was saved adds details, not its da
   expect(JSON.parse(screen.rows.get(id)!)).toMatchObject({
     event: moved.event,
     details,
+  });
+});
+
+describe('Add to calendar', () => {
+  const add = 'Add to calendar';
+  const start = Date.now() + 86_400_000;
+  const coming = savedEvent({ schedule: exactAt(start) });
+  const endsAt = new Date(start + 3_600_000).toISOString();
+  const known = (event = coming): EventSnapshot => ({
+    ...event,
+    details: detailsOf(event, { endsAt }).details,
+    refreshedAt: new Date().toISOString(),
+  });
+
+  test('waits for the details, then hands over what is shown', async () => {
+    let answer = (_: unknown) => {};
+    fetchMock.mockReturnValue(new Promise((resolve) => (answer = resolve)));
+    const screen = await open({ preview: coming });
+    await screen.appears('Loading full details');
+    expect(screen.has(add)).toBe(false);
+    await act(async () =>
+      answer({
+        ok: true,
+        status: 200,
+        json: async () => detailsOf(coming, { endsAt }),
+      }),
+    );
+    await screen.appears(/If the event changes later/);
+    await screen.press(add);
+    expect(calendarWindow).toHaveBeenCalledTimes(1);
+    expect(calendarWindow.mock.calls[0]![0]).toMatchObject({
+      title: 'Demo · one',
+      time: { startsAt: new Date(start).toISOString(), endsAt },
+    });
+  });
+  test('works offline, and says when no calendar opens', async () => {
+    onlineManager.setOnline(false);
+    const screen = await open({ saved: [coming] });
+    calendarWindow.mockRejectedValueOnce(new Error('No calendar app'));
+    await screen.press(add);
+    await screen.appears(/could not be opened/);
+    await screen.press(add);
+    expect(screen.shows(/could not be opened/)).toBe(false);
+  });
+  test('is not offered for a cancelled event or without the window', async () => {
+    const cached = known(
+      savedEvent({ schedule: exactAt(start), status: 'cancelled' }),
+    );
+    expect((await open({ cached })).has(add)).toBe(false);
+    expect((await open({ cached: known() })).has(add)).toBe(true);
+    jest.mocked(hasCalendarWindow).mockReturnValue(false);
+    expect((await open({ cached: known() })).has(add)).toBe(false);
   });
 });

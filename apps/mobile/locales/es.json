@@ -1,5 +1,9 @@
 {
   "ios": {
-    "NSLocationWhenInUseUsageDescription": "Mireqo usa tu ubicación para encontrar la zona en la que estás."
+    "NSLocationWhenInUseUsageDescription": "Mireqo usa tu ubicación para encontrar la zona en la que estás.",
+    "NSCalendarsUsageDescription": "Mireqo abre el calendario de tu teléfono para que agregues un evento. No lee tu calendario.",
+    "NSCalendarsFullAccessUsageDescription": "Mireqo abre el calendario de tu teléfono para que agregues un evento. No lee tu calendario.",
+    "NSRemindersUsageDescription": "Mireqo no usa los recordatorios de tu iPhone.",
+    "NSRemindersFullAccessUsageDescription": "Mireqo no usa los recordatorios de tu iPhone."
   }
 }

@@ -29,9 +29,10 @@ test('every text has a Spanish one of its own', () => {
   expect(
     [...spanish.keys()].filter((key) => !key.startsWith('.areas')),
   ).toEqual(english.map(([key]) => key));
-  expect(english.filter(([key, text]) => spanish.get(key) === text)).toEqual(
-    [],
-  );
+  // "Demo" is the same word in both.
+  expect(english.filter(([key, text]) => spanish.get(key) === text)).toEqual([
+    ['.calendar.demoTitle', 'Demo · ·'],
+  ]);
 });
 test('a text keeps the values it is given', () => {
   const values = (source: object) =>
