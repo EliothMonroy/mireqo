@@ -23,6 +23,11 @@ import {
   shareEvent,
 } from '../../data/event-actions';
 import {
+  hasCalendarWindow,
+  openCalendarWindow,
+} from '../../data/device-calendar';
+import { calendarEntry } from '../../domain/calendar-entry';
+import {
   newestEventSnapshot,
   temporalState,
   type EventSnapshot,
@@ -96,6 +101,10 @@ export function EventDetailsScreen({
   const phase = snapshot ? temporalState(snapshot, now) : null;
   const external = safeHttps(snapshot?.details?.externalUrl);
   const location = snapshot ? locationUrl(snapshot) : null;
+  const entry =
+    snapshot && !loadingDetails && hasCalendarWindow()
+      ? calendarEntry(snapshot, now, external)
+      : null;
   return (
     <SafeAreaView
       style={[screenStyles.screen, { backgroundColor: theme.background }]}
@@ -204,6 +213,18 @@ export function EventDetailsScreen({
                   {t.details.endUnknown}
                 </Text>
               )}
+            {entry && (
+              <View style={{ gap: 8 }}>
+                <Action
+                  secondary
+                  label={t.calendar.add}
+                  onPress={() => perform(() => openCalendarWindow(entry))}
+                />
+                <Text style={{ color: theme.muted }}>
+                  {t.calendar.explained}
+                </Text>
+              </View>
+            )}
             {snapshot.details?.address && (
               <View style={{ gap: 8 }}>
                 <Text

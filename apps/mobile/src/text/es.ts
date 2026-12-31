@@ -206,6 +206,12 @@ export const es: Texts = {
     browse: 'Explorar por categoría',
     showCategory: (category) => `Mostrar eventos: ${category}`,
   },
+  calendar: {
+    add: 'Agregar al calendario',
+    explained:
+      'Abre el calendario de tu teléfono. Si el evento cambia después, ahí no se actualiza.',
+    demoTitle: (title) => `Demo · ${title}`,
+  },
   details: {
     invalidLink:
       'Este enlace no lleva a ningún evento. Elige un evento en Descubrir.',
@@ -362,7 +368,7 @@ export const es: Texts = {
     privacy: [
       'Mireqo no tiene cuentas. Tu zona, intereses, apariencia, búsquedas recientes y eventos guardados se quedan en este teléfono, y pueden incluirse en sus copias de seguridad.',
       'Para mostrar eventos, la app envía al servidor de Mireqo la zona, las fechas, los filtros y las palabras que buscas, y qué eventos abres o tienes guardados cuando los actualiza. Los intereses se envían como un filtro de categorías, sin nada que diga quién eres.',
-      'Mireqo usa la ubicación de tu teléfono solo cuando tocas Usar mi ubicación, para encontrar la zona en la que estás. La ubicación no se guarda ni se envía al servidor de Mireqo. Las indicaciones para llegar, los enlaces de eventos y la opción de compartir abren otras apps o sitios web, que tienen sus propias reglas. Las imágenes de los eventos también pueden cargarse desde otros sitios web.',
+      'Mireqo usa la ubicación de tu teléfono solo cuando tocas Usar mi ubicación, para encontrar la zona en la que estás. La ubicación no se guarda ni se envía al servidor de Mireqo. Las indicaciones para llegar, los enlaces de eventos y las opciones de compartir y de agregar al calendario abren otras apps o sitios web, que tienen sus propias reglas. Las imágenes de los eventos también pueden cargarse desde otros sitios web.',
       'Si activas los recordatorios, se programan en este teléfono y pueden mostrar el nombre de un evento en la pantalla de bloqueo. Mientras están activados, Mireqo también actualiza los eventos guardados que empiezan pronto cuando lo abres.',
     ],
     boundaries: (source) =>

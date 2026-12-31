@@ -639,7 +639,7 @@ Potential additions include:
 
 ### Calendar Integration
 
-Allow users to add an event to their personal calendar.
+Keep the entries that users add to the calendar of their phone (see the feature specification) up to date when an event changes.
 
 ### Map Discovery
 

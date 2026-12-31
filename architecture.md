@@ -288,7 +288,7 @@ Mireqo is in English and in the Spanish of Mexico, spoken to as "tú". `src/text
 - The server sends area names and categories in English only. `domain/names` translates them when they are shown, also in events saved earlier, and shows an unknown name as it came. A new area or category needs its Spanish name there. Searching for a category's Spanish name as free text finds only events that contain the word.
 - React Native says some roles and states itself. On an iPhone it has them only in English, so a control that is a radio button or checkbox, or that is checked, expanded or busy, passes them through `ui/spoken`.
 - Events stay in the language of their source. The demo events are in Spanish.
-- `app.json` declares both languages to the systems through the `expo-localization` plugin, and `apps/mobile/locales/es.json` holds the Spanish text of the iPhone's location question.
+- `app.json` declares both languages to the systems through the `expo-localization` plugin, and `apps/mobile/locales/es.json` holds the Spanish text of the iPhone's permission questions.
 
 ## Verification boundaries
 
@@ -391,6 +391,14 @@ Recommendations are an ordinary category filter on `/v1/search/events`; the API 
 `Use My Location` is part of `LocationSelector`, so it is on every screen where an area is chosen. `data/device-location` is the only user of `expo-location`: after a tap it asks for permission while the app is in use, looks once and gives up after 10 seconds. `domain/area-finder` compares the place with the boundaries in `domain/area-boundaries.json`, on the phone. The location must not be stored, logged or sent anywhere, because About promises that. An area found this way is chosen like one from the list; outside every area, the closest one is only offered.
 
 `scripts/area-boundaries.mjs` writes the boundaries from INEGI's web service, simplified to within 50 meters. A new area in the backend's `areaIds` needs a line there too; `scripts/area-boundaries.test.mjs` fails until it has one. INEGI asks for credit, which About gives.
+
+## Add to calendar
+
+`domain/calendar-entry` turns a snapshot into the entry, or into nothing when the event has no sure date still to come. `data/device-calendar` is the only user of `expo-calendar` and opens the phone's own window for a new entry, which needs no permission on Android and since iOS 17; the button is not shown on iOS 16. Only `expo-calendar/legacy` has this window without a permission.
+
+The package's plugin runs even when `app.json` does not name it, and adds the Android permissions to read and change the calendar. `android.blockedPermissions` takes them out again: keep it. The iPhone's texts for calendar and reminders are there only because Apple can ask for them; Mireqo never shows these questions.
+
+A whole day is midnight to midnight for Android, in UTC and with the zone UTC in the request: without the zone, a calendar can read it in the zone of the phone, which is the day before in Mexico. An iPhone gets its own day.
 
 ## Settings and appearance
 

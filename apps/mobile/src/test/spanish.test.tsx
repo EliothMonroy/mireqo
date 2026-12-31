@@ -13,6 +13,7 @@ import EventRoute from '../app/event';
 import InterestsRoute from '../app/interests';
 import { SearchExperience } from '../bootstrap/SearchExperience';
 import { createAreaPreference } from '../data/area-preference';
+import { openCalendarWindow } from '../data/device-calendar';
 import { locateDevice } from '../data/device-location';
 import { shareText } from '../data/event-actions';
 import {
@@ -28,6 +29,10 @@ jest.mock('../data/catalog');
 jest.mock('../data/discovery-catalog');
 jest.mock('../data/search-catalog');
 jest.mock('../data/device-location');
+jest.mock('../data/device-calendar', () => ({
+  hasCalendarWindow: () => true,
+  openCalendarWindow: jest.fn(async () => {}),
+}));
 // The root layout is only asked whether it starts the app again.
 jest.mock('../bootstrap/AppProviders', () => ({ AppProviders: () => null }));
 jest.mock('expo', () => ({
@@ -180,6 +185,7 @@ test('Mexico City has its Spanish name on every screen, also in a saved event', 
     title: 'Concierto',
     areaId: city.id,
     venue: 'Foro',
+    schedule: exactAt(start),
   });
   const snapshot = { ...old, area: city };
   globalThis.fetch = jest.fn(async () => ({
@@ -246,6 +252,11 @@ test('Mexico City has its Spanish name on every screen, also in a saved event', 
   await appears(/^Evento de demostración · Ciudad de México\./);
   inSpanish();
 
+  await press('Agregar al calendario');
+  expect(jest.mocked(openCalendarWindow).mock.calls[0]![0]).toMatchObject({
+    title: 'Demo · Concierto',
+    location: 'Foro, Calle 1, Ciudad de México',
+  });
   expect(shareText(snapshot)).toContain('Foro · Ciudad de México');
 });
 test('the tab names are small enough for a narrow phone', async () => {

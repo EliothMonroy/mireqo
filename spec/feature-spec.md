@@ -656,6 +656,18 @@ At minimum:
 
 ---
 
+## Add to Calendar
+
+Users can put an event into the calendar of their phone.
+
+- The action opens the phone's own window for a new entry, filled in with the title, start, end, place and notes. The user saves or cancels there.
+- The application asks for no permission and does not read the calendar. A later change of the event does not reach the entry, and the action says so.
+- Without a known end, the entry ends when it starts. Without a known time, it takes the whole day. The notes say what is not known.
+- While events are imagined, the title of the entry marks it as a demo.
+- The action is not offered for events without an announced date, for cancelled, postponed or past events, while the details load, or on phones where it would need permission for the whole calendar (iOS 16).
+
+---
+
 ## Additional Information
 
 When available, show useful information such as:

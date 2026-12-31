@@ -689,6 +689,14 @@ The user should not need to scroll far to understand the event basics.
 
 ---
 
+## Add to Calendar
+
+A secondary button below the date and end of the event, with one muted line under it that says what it does and that later changes do not reach the calendar.
+
+Do not confirm afterwards: the phone does not always tell whether the user saved.
+
+---
+
 # 34. Ticket Call to Action
 
 A prominent action should appear relatively early.

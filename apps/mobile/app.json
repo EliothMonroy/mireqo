@@ -18,6 +18,10 @@
     },
     "android": {
       "package": "com.mireqo.app",
+      "blockedPermissions": [
+        "android.permission.READ_CALENDAR",
+        "android.permission.WRITE_CALENDAR"
+      ],
       "adaptiveIcon": {
         "foregroundImage": "../../assets/brand/mireqo-android-adaptive-foreground.png",
         "monochromeImage": "../../assets/brand/mireqo-android-adaptive-monochrome.png",
@@ -41,6 +45,13 @@
           "locationAlwaysAndWhenInUsePermission": false,
           "locationAlwaysPermission": false,
           "motionUsagePermission": false
+        }
+      ],
+      [
+        "expo-calendar",
+        {
+          "calendarPermission": "Mireqo opens your phone's calendar so that you can add an event. It does not read your calendar.",
+          "remindersPermission": "Mireqo does not use the reminders of your iPhone."
         }
       ],
       [
