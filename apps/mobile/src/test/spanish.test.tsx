@@ -1,5 +1,10 @@
 import { act, render, waitFor } from '@testing-library/react-native';
-import { Dimensions, StyleSheet, type AccessibilityState } from 'react-native';
+import {
+  Dimensions,
+  Platform,
+  StyleSheet,
+  type AccessibilityState,
+} from 'react-native';
 import { reloadAppAsync } from 'expo';
 import { useLocales } from 'expo-localization';
 import { router } from 'expo-router';
@@ -278,6 +283,26 @@ test('the tab names are small enough for a narrow phone', async () => {
   await turnTo(320);
   expect(size()).toBe(10);
   await turnTo(window.width);
+});
+test('the hint of the search field fits on Android', async () => {
+  answerCatalog();
+  const system = jest.replaceProperty(Platform, 'OS', 'android');
+  await renderApp({ routes: { '(tabs)/search': SearchExperience } });
+  await act(async () => router.navigate('/search'));
+  await buttonAppears('Filtros');
+  const hint = () =>
+    screen.getByLabelText('Buscar eventos').props.placeholder as string;
+  const window = Dimensions.get('window');
+  const turnTo = (size: object) =>
+    act(async () => Dimensions.set({ window: { ...window, ...size } }));
+  await turnTo({ width: 360, fontScale: 1 });
+  expect(hint()).toBe('Eventos, artistas, lugares...');
+  await turnTo({ width: 360, fontScale: 2 });
+  expect(hint()).toBe('Buscar eventos');
+  await turnTo({ width: 320, fontScale: 2 });
+  expect(hint()).toBe('Buscar');
+  await turnTo({});
+  system.restore();
 });
 test('Mireqo starts again only when its own language changes', () => {
   const phone = (...languages: string[]) =>

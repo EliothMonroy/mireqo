@@ -8,6 +8,7 @@ import {
   StyleSheet,
   Text,
   TextInput,
+  useWindowDimensions,
   View,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -84,6 +85,17 @@ function ResultCard({
   );
 }
 
+// Android wraps a hint that is too long and shows only its first line, off its
+// place. An iPhone ends it with dots.
+function hintThatFits(room: number, fontScale: number) {
+  const { placeholder, field, title } = t.search;
+  if (Platform.OS !== 'android') return placeholder;
+  // About 10% more than each of these texts needs in both languages, for wider
+  // fonts. A shorter text has wider letters on average.
+  const fits = (hint: string) => (hint.length * 6.6 + 30) * fontScale <= room;
+  return [placeholder, field].find(fits) ?? title;
+}
+
 export function SearchScreen({
   data,
   onChangeArea,
@@ -116,6 +128,10 @@ export function SearchScreen({
   // Without a query, the cache can still have the rows of an earlier one.
   const items = active ? result.items : [];
   const { first } = result;
+  const clearable = text !== '' || query !== null;
+  const { width, fontScale } = useWindowDimensions();
+  // Without the space around the field and in it, and the button to clear it.
+  const hintRoom = width - 84 - (clearable ? 48 : 0);
   const suggesting = focused && text !== (query ?? '');
 
   // Android's Back button hides the keyboard but keeps the field focused, and a
@@ -183,7 +199,7 @@ export function SearchScreen({
         <TextInput
           ref={input}
           accessibilityLabel={t.search.field}
-          placeholder={t.search.placeholder}
+          placeholder={hintThatFits(hintRoom, fontScale)}
           placeholderTextColor={theme.muted}
           value={text}
           maxLength={80}
@@ -201,7 +217,7 @@ export function SearchScreen({
           onSubmitEditing={(event) => submit(event.nativeEvent.text)}
           style={[styles.input, { color: theme.text }]}
         />
-        {(text !== '' || query !== null) && (
+        {clearable && (
           <Pressable
             accessibilityRole="button"
             accessibilityLabel={t.search.clear}
