@@ -427,6 +427,8 @@ Placeholder:
 
 Search events, artists, venues...
 
+Where this does not fit on one line on Android, the field shows a shorter one: "Search events", or else "Search".
+
 The user should be able to clear their query quickly.
 
 When the user enters Search intentionally, the field may receive focus automatically if that behavior feels natural on the platform.

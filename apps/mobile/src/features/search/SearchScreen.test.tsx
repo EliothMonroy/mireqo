@@ -1,5 +1,6 @@
 import { act, fireEvent, waitFor } from '@testing-library/react-native';
 import { onlineManager } from '@tanstack/react-query';
+import { Dimensions, Platform } from 'react-native';
 import { CatalogError } from '../../data/catalog';
 import { getDiscoveryContext } from '../../data/discovery-catalog';
 import { getSearchEvents } from '../../data/search-catalog';
@@ -216,5 +217,51 @@ test('results save and open the shared event details', async () => {
   expect(mockPush).toHaveBeenCalledWith({
     pathname: '/event',
     params: { id: 'Jazz night' },
+  });
+});
+
+describe('the hint in the field', () => {
+  const full = 'Search events, artists, venues...';
+  const window = Dimensions.get('window');
+  const phone = (width: number, fontScale: number) =>
+    act(() => Dimensions.set({ window: { ...window, width, fontScale } }));
+  afterEach(() => {
+    act(() => Dimensions.set({ window }));
+    jest.restoreAllMocks();
+  });
+
+  test.each([
+    [411, 1, full],
+    [411, 1.3, full],
+    [360, 1, full],
+    [360, 1.3, 'Search events'],
+    [320, 1.15, 'Search events'],
+    [320, 2, 'Search events'],
+  ])(
+    'fits on Android, %s wide with text size %s',
+    async (width, size, hint) => {
+      jest.replaceProperty(Platform, 'OS', 'android');
+      phone(width, size);
+      const screen = await setup();
+      expect(screen.field().props.placeholder).toBe(hint);
+    },
+  );
+
+  test('leaves room for the button that clears a search', async () => {
+    jest.replaceProperty(Platform, 'OS', 'android');
+    // "Search events" needs 190 there, and 188 is left.
+    phone(320, 1.9);
+    const screen = await setup();
+    screen.submit('jazz');
+    await screen.appears('Jazz night');
+    fireEvent.changeText(screen.field(), '');
+    expect(screen.has('Clear search')).toBe(true);
+    expect(screen.field().props.placeholder).toBe('Search');
+  });
+
+  test('stays whole on an iPhone, which shortens it itself', async () => {
+    phone(320, 2);
+    const screen = await setup();
+    expect(screen.field().props.placeholder).toBe(full);
   });
 });
